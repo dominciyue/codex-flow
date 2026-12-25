@@ -437,8 +437,243 @@ dialog .actions {
   border-radius: 5px;
   padding: 2px 6px;
 }
+.view-switch {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 14px;
+  background: #e7ede9;
+  border-radius: 10px;
+}
+.view-switch button {
+  min-height: 33px;
+  padding: 7px 13px;
+  font-size: 13px;
+  border: 0;
+  color: #536862;
+  background: transparent;
+}
+.view-switch button:hover {
+  color: var(--ink);
+  background: #f3f7f5;
+}
+.view-switch [aria-pressed="true"] {
+  background: white;
+  box-shadow: 0 1px 4px #163d3022;
+  color: var(--green);
+}
+.queue-tools {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 18px;
+}
+.queue-tools select {
+  height: 36px;
+}
+.task-search {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+}
+.task-search > svg,
+.task-search button {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.task-search > svg {
+  left: 10px;
+  pointer-events: none;
+}
+.task-search input {
+  height: 36px;
+  padding: 5px 32px 5px 35px;
+  font-size: 13px;
+}
+.task-search input::-webkit-search-cancel-button {
+  display: none;
+}
+.task-search button {
+  right: 3px;
+  width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border: 0;
+}
+.task-search button[hidden] {
+  display: none;
+}
+#matchCount:not(:empty) {
+  padding: 12px 20px 0;
+  font-size: 12px;
+  color: var(--green);
+}
+.tasklist .empty button {
+  margin-top: 10px;
+}
 .tasklist {
   padding: 4px 9px 10px;
+  max-height: max(620px, 72vh);
+  overflow: auto;
+}
+#detail {
+  scroll-margin-top: 16px;
+}
+#detail:focus-visible {
+  outline: 2px solid #79bf9d;
+  outline-offset: 2px;
+}
+.graph .panelhead {
+  padding-block: 13px;
+}
+.graph-legend,
+.graph-legend span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.graph-legend {
+  flex-wrap: wrap;
+  gap: 6px 22px;
+}
+.graph-legend span::before {
+  content: "";
+  width: 22px;
+  border-top: 2px solid #9cb2ab;
+}
+.graph-legend .path-key {
+  color: var(--green);
+  font-weight: 600;
+}
+.graph-legend .path-key::before {
+  border-top: 3px solid #198361;
+}
+.graph-scroll {
+  overflow: auto;
+  overscroll-behavior-inline: contain;
+  background: radial-gradient(#dce6e0 0.8px, transparent 1px) 0 0 / 17px 17px
+    #f8fbf9;
+}
+.graph-canvas {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  width: max-content;
+  min-width: 100%;
+  padding: 18px 22px 44px;
+  gap: 54px;
+}
+.graph-edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  fill: none;
+  stroke: #94aaa1;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.graph-edge.critical {
+  stroke: #198361;
+  stroke-width: 2.7;
+}
+.graph-wave {
+  flex: 1 0 186px;
+  width: 186px;
+  max-width: 248px;
+}
+.graph-wave,
+.graph-stack,
+.graph-node {
+  display: flex;
+  flex-direction: column;
+}
+.graph-wave h3 {
+  margin-bottom: 16px;
+  text-align: center;
+  color: #4a665a;
+  font-size: 13px;
+}
+.graph-wave .number {
+  background: #e5eee8;
+}
+.graph-stack {
+  flex: 1;
+  justify-content: center;
+  gap: 16px;
+}
+.graph-node {
+  align-items: stretch;
+  justify-content: flex-start;
+  height: 98px;
+  padding: 12px;
+  gap: 8px;
+  text-align: left;
+  white-space: normal;
+  border-radius: 11px;
+  border-color: #ccdcd4;
+  box-shadow: 0 2px 5px #103e2c09;
+}
+.graph-node.critical {
+  border-color: #5ba98d;
+  box-shadow:
+    inset 3px 0 #198361,
+    0 2px 6px #103e2c0b;
+}
+.graph-node[aria-current="true"] {
+  background: #ecf9f1;
+}
+.graph-node.traced {
+  border-color: #55887a;
+}
+.graph-node:hover,
+.graph-node:focus-visible {
+  outline: 2px solid #3b9677;
+  outline-offset: 2px;
+  background: #f2faf6;
+}
+.graph-canvas.tracing .graph-edge:not(.traced) {
+  opacity: 0.18;
+}
+.graph-edge.traced:not(.critical) {
+  stroke: #466c68;
+  stroke-width: 2.3;
+}
+.node-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.node-id {
+  font: 12px var(--mono);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--muted);
+}
+.node-meta .badge {
+  font-size: 11px;
+  padding: 2px 7px;
+}
+.graph-node b {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+#graphHelp {
+  border-top: 1px solid var(--line);
+  padding: 13px 20px;
+  font-size: 12px;
 }
 .group {
   font-size: 12px;

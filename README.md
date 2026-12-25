@@ -8,14 +8,16 @@
 
 Python 3.11+ · No runtime dependencies · English and Chinese · MIT
 
-![Codex Flow showing the next three review tasks, a four-wave schedule and the acceptance criteria for the selected task](docs/images/dashboard.png)
+![A release review with three parallel starting tasks, four waves and a highlighted critical path](docs/images/graph.png)
+
+Open **Dependency graph** to see why a task is waiting. Follow an arrow or use the arrow keys, then press Enter to inspect its brief. [See the searchable task queue](docs/images/dashboard.png) or [add a plan check to GitHub Actions](docs/github-action.md).
 
 ## Try it without an account
 
-Install the [1.1.0 release](https://github.com/dominciyue/codex-flow/releases/tag/v1.1.0) in a Python virtual environment and start the local demo.
+Install the [1.2.0 release](https://github.com/dominciyue/codex-flow/releases/tag/v1.2.0) in a Python virtual environment and start the local demo.
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.1.0/codex_flow_workbench-1.1.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.2.0/codex_flow_workbench-1.2.0-py3-none-any.whl
 codex-flow serve --port 0 --open
 ```
 
@@ -36,6 +38,7 @@ Then change to your project's root and run these commands.
 ```sh
 codex-flow init --preview
 codex-flow init
+codex-flow doctor
 codex-flow status
 codex-flow serve --port 0 --open
 ```
@@ -58,15 +61,32 @@ The report includes open questions, waiting tasks, completed work and evidence. 
 | Goal | Command |
 |---|---|
 | Validate dependencies and see file conflicts | `codex-flow check` |
+| [Check local setup](docs/doctor.md) without signing in | `codex-flow doctor --json` |
+| [Export a diagram for GitHub](docs/graph.md) | `codex-flow graph --format markdown --out plan.md` |
 | Include a bounded excerpt with line numbers | `codex-flow brief config --pack --budget 2400` |
 | Inspect the next read-only prompts and commands | `codex-flow dispatch` |
-| Check Git changes against declared write scopes | `codex-flow changes` |
+| [Check committed changes against declared writes](playbooks/changes.md) | `codex-flow changes --base origin/main --strict` |
+| [Review a saved batch](docs/receipts.md) without another model call | `codex-flow review .workbench/review-01.json` |
 | Search the field guide or run a local experiment | `codex-flow search RAG` · `codex-flow lab planning` |
 | Connect a read-only MCP client | [MCP setup](playbooks/mcp.md) |
 
 **Real dispatch is opt-in.** Review the preview before adding `--execute`. Execution requires a trusted Git root, a reviewed plan and an authenticated, compatible Codex CLI. It can use the network and consume account usage. Windows execution needs a native `codex.exe`. The runner launches only eligible read-only tasks, up to six at a time. Review the answers before recording completion. Dispatch leaves task state unchanged.
 
 `--model`, `--effort` and `--speed fast` apply to one batch. Omit them to inherit your CLI settings. Read the [dispatch guide](playbooks/dispatch.md) for limits and platform requirements. For implementation work, use a [template](recipes/README.md), declare each writer's scope, and have an authorized developer or agent apply changes. File scopes coordinate work and do not enforce access control.
+
+To keep a result for later review, add `--save .workbench/review-01.json` to an explicit `dispatch --execute` command. The parent directory must exist. Each receipt uses a new filename and may contain private answers. `review` flags changes in workflow revision but cannot detect edits to the source tree.
+
+## Check a plan in a pull request
+
+After checkout and Python setup, add this step to a read-only GitHub Actions job. Replace the path with a plan committed to your repository.
+
+```yaml
+- uses: dominciyue/codex-flow@v1.2.0
+  with:
+    plan: plans/review.json
+```
+
+The action validates the plan without a Codex account. It reports task, wave and conflict counts. See the [full workflow](docs/github-action.md) for comparing commits and failing a check on changes outside the approved scope.
 
 ## How plans and data work
 

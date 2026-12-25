@@ -109,6 +109,10 @@ class ServerTests(unittest.TestCase):
             "revision": 0,
             "fingerprint": data["state"]["plan_fingerprint"],
         }
+        for invalid in (False, 0.0, "0", None):
+            status, _ = self.request("POST", "/api/action", dict(action, revision=invalid))
+            self.assertEqual(status, 400)
+            self.assertFalse(self.state_path.exists())
         status, updated = self.request("POST", "/api/action", action)
         self.assertEqual(status, 200)
         self.assertEqual(updated["state"]["revision"], 1)

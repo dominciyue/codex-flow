@@ -2,6 +2,8 @@
 const $ = (s) => document.querySelector(s);
 const paths = {
   board: "M3 4h7v7H3z M14 4h7v4h-7z M14 12h7v8h-7z M3 15h7v5H3z",
+  queue: "M3 5h2 M9 5h12 M3 12h2 M9 12h12 M3 19h2 M9 19h12",
+  graph: "M2 9h6v6H2z M16 2h6v6h-6z M16 16h6v6h-6z M8 12h4V5h4 M12 12v7h4",
   edit: "M4 20l5-1 12-12-4-4L5 15z M14 6l4 4 M13 20h8",
   report: "M6 3h9l4 4v14H5V3h1 M14 3v5h5 M9 12h6 M9 16h5",
   usage: "M4 20V9 M11 20V4 M18 20v-7 M2 20h20",
@@ -84,7 +86,7 @@ function localize() {
   $(".sub").textContent = $(".crumb span").textContent = workspace;
   $("#nav").setAttribute("aria-label", workspace);
   $("#local").textContent = local;
-  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.1";
+  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.2";
   $("#language").value = language;
   $("#language").setAttribute("aria-label", t("Language", "语言"));
   $("#refresh").title = t("Refresh status", "刷新状态");
@@ -101,10 +103,14 @@ const option = (v, label, on) =>
   `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(label)}</option>`;
 const fmt = (x) => x.toLocaleString(language, { maximumFractionDigits: 2 });
 let data,
+  tasksById,
+  graphObserver,
   key = "main",
   page = "board",
+  boardView = "queue",
   selected = "",
   filter = "",
+  taskQuery = "",
   article = "",
   category = "",
   query = "",
@@ -112,7 +118,7 @@ let data,
   editText = null,
   notes = [],
   preview = "";
-const task = (k) => data.plan.tasks.find((t) => t.id === k);
+const task = (k) => tasksById.get(k);
 const info = (k) => notes.find((n) => n.id === k);
 const handoff = () =>
   (language === "en" && data.report_en) || data.report || "";
@@ -162,10 +168,13 @@ async function api(op, extra = {}) {
 }
 function accept(result, reset = false) {
   data = result;
+  tasksById = new Map(data.plan.tasks.map((item) => [item.id, item]));
   key = data.key;
   if (reset) {
     selected = "";
     filter = "";
+    taskQuery = "";
+    boardView = "queue";
     editText = null;
     page = "board";
   }
@@ -221,20 +230,14 @@ function board() {
       );
     })
     .join("");
-  const groups = analysis.waves
-    .map((wave, i) => {
-      const tasks = wave.filter((k) => !filter || filter === statuses[k]);
-      if (!tasks.length) return "";
-      return (
-        `<div class="group">${waveName(i + 1)} · ${count(tasks.length, "task", "项")}</div>` +
-        tasks
-          .map((k) => {
-            const { role, title } = task(k);
-            return `<button data-act="select" data-val="${esc(k)}" class="task ${selected === k ? "active" : ""}"><div class="identity"><span class="tile ${role}">${icon(role)}</span><span><b>${esc(title)}</b><small>${roles[role]} · ${esc(k)}</small></span></div>${badge(statuses[k])}</button>`;
-          })
-          .join("")
-      );
-    })
+  const views = [
+    ["queue", t("Task queue", "任务队列")],
+    ["graph", t("Dependency graph", "依赖图")],
+  ]
+    .map(
+      ([id, label]) =>
+        `<button data-act="view" data-val="${id}" aria-pressed="${boardView === id}">${icon(id)}${label}</button>`,
+    )
     .join("");
   return (
     heading(
@@ -248,15 +251,213 @@ function board() {
  <div><small>${t("Completed", "已完成")}</small><div class="count">${done} <span>/ ${n}</span></div></div></div>
  <div class="wide"><div class="between"><h3>${t("Execution waves", "执行批次")}</h3><small>${t(`${batch.length} ready to assign · Up to ${plan.max_parallel} in parallel`, `可派发 ${batch.length} 项 · 并行上限 ${plan.max_parallel}`)}</small></div><div class="pipes">${waves}</div></div>
  </section>
- <div class="grid"><div class="card"><div class="between panelhead"><h2>${t("Task queue", "任务队列")} <span class="number">${n}</span></h2>
+ <div class="view-switch" role="group" aria-label="${t("Board view", "看板视图")}">${views}</div>` +
+    (boardView === "graph" ? dependencyGraph() : queue())
+  );
+}
+function queue() {
+  const searchLabel = t("Search by title or ID", "搜索任务标题或 ID");
+  return `<div class="grid"><div class="card">
+ <div class="panelhead queue-tools">
+ <div class="task-search">${icon("explore")}
+ <input type="search" id="taskSearch" autocomplete="off" aria-label="${searchLabel}" placeholder="${searchLabel}" value="${esc(taskQuery)}">
+ <button data-act="clearSearch" aria-label="${t("Clear search", "清除搜索")}" hidden>${icon("close")}</button></div>
  <select aria-label="${t("Filter by status", "筛选状态")}" id="filter">${option("", t("All statuses", "全部状态"), !filter)}${Object.keys(
    names,
  )
    .map((k) => option(k, names[k], k === filter))
    .join("")}</select></div>
- <div class="tasklist">${groups || `<div class="empty">${t("No tasks with this status", "该状态下没有任务")}</div>`}</div></div>
- <div class="card detail" id="detail">${detail()}</div></div>`
+ <div id="matchCount" role="status"></div><div class="tasklist"></div></div>
+ <div class="card detail" id="detail" tabindex="-1" aria-labelledby="taskTitle"></div></div>`;
+}
+function matches(id) {
+  const term = taskQuery.trim().toLowerCase();
+  return (
+    (!filter || filter === data.statuses[id]) &&
+    (id.includes(term) || task(id).title.toLowerCase().includes(term))
   );
+}
+function showQueue() {
+  const groups = data.analysis.waves.map((wave) => wave.filter(matches));
+  const visible = groups.flat();
+  if (visible.length && !visible.includes(selected)) selected = visible[0];
+  $('[data-act="clearSearch"]').hidden = !taskQuery;
+  $("#matchCount").textContent =
+    filter || taskQuery.trim()
+      ? t(
+          `${visible.length} of ${tasksById.size} tasks`,
+          `匹配 ${visible.length} / ${tasksById.size} 项任务`,
+        )
+      : "";
+  $(".tasklist").innerHTML =
+    groups
+      .map((tasks, i) => {
+        if (!tasks.length) return "";
+        return (
+          `<div class="group">${waveName(i + 1)} · ${count(tasks.length, "task", "项")}</div>` +
+          tasks
+            .map((k) => {
+              const { role, title } = task(k);
+              return `<button data-act="select" data-val="${esc(k)}" class="task ${selected === k ? "active" : ""}"><div class="identity"><span class="tile ${role}">${icon(role)}</span><span><b>${esc(title)}</b><small>${roles[role]} · ${esc(k)}</small></span></div>${badge(data.statuses[k])}</button>`;
+            })
+            .join("")
+        );
+      })
+      .join("") ||
+    `<div class="empty">${t("No matching tasks", "没有匹配的任务")}<div>${btn("clearFilters", t("Clear filters", "清除筛选"), "refresh", "link")}</div></div>`;
+  $("#detail").hidden = !visible.length;
+  $("#detail").innerHTML = visible.length ? detail() : "";
+}
+function dependencyGraph() {
+  const { waves, critical_path: path } = data.analysis;
+  const critical = new Set(path);
+  const columns = waves
+    .map((wave, i) => {
+      const nodes = wave
+        .map((id) => {
+          const { title, depends_on: deps } = task(id);
+          const status = data.statuses[id];
+          const label = [
+            title,
+            id,
+            names[status],
+            critical.has(id) && t("Critical path", "关键路径"),
+            deps.length &&
+              t("Depends on ", "前置任务 ") + deps.join(t(", ", "、")),
+          ]
+            .filter(Boolean)
+            .join(" · ");
+          return `<button class="graph-node${critical.has(id) ? " critical" : ""}" data-act="select" data-val="${esc(id)}" title="${esc(label)}" aria-label="${esc(label)}" aria-current="${selected === id}">
+        <span class="node-meta"><span class="node-id">${esc(id)}</span>${badge(status)}</span>
+        <b>${esc(title)}</b></button>`;
+        })
+        .join("");
+      return `<section class="graph-wave"><h3>${waveName(i + 1)}<span class="number">${wave.length}</span></h3><div class="graph-stack">${nodes}</div></section>`;
+    })
+    .join("");
+  const jump = t("Jump to wave", "跳转到批次");
+  return `<section class="card graph" aria-label="${t("Dependency graph", "依赖图")}">
+    <div class="between panelhead">
+      <div class="graph-legend"><span class="path-key">${t("Critical path", "关键路径")} · ${count(path.length, "task", "项任务")}</span>
+      <span>${t("Dependency", "依赖关系")}</span></div>
+      <select id="waveJump" aria-label="${jump}">${option("", jump, true)}${waves.map((_, i) => option(i, waveName(i + 1))).join("")}</select>
+    </div>
+    <div class="graph-scroll" role="group" aria-describedby="graphHelp">
+      <div class="graph-canvas"><svg class="graph-edges" aria-hidden="true"></svg>${columns}</div>
+    </div>
+    <p id="graphHelp">${t("Use the arrow keys to move between tasks. Select a task to open its details.", "用方向键在任务间移动，选择节点可打开任务详情。")}</p>
+  </section>`;
+}
+function drawEdges(canvas) {
+  const origin = canvas.getBoundingClientRect();
+  const positions = new Map();
+  canvas.querySelectorAll(".graph-wave").forEach((column, wave) => {
+    for (const node of column.querySelectorAll(".graph-node")) {
+      const box = node.getBoundingClientRect();
+      positions.set(node.dataset.val, {
+        left: box.left - origin.left,
+        right: box.right - origin.left,
+        y: box.top - origin.top + box.height / 2,
+        wave,
+      });
+    }
+  });
+  const path = data.analysis.critical_path;
+  const next = new Map(path.slice(1).map((id, i) => [path[i], id]));
+  const normal = [],
+    critical = [];
+  for (const { id, depends_on } of data.plan.tasks) {
+    const to = positions.get(id);
+    // Separate incoming arrowheads and keep long connections in the lower ports.
+    const incoming = [...depends_on].sort((a, b) => {
+      const left = positions.get(a),
+        right = positions.get(b);
+      return right.wave - left.wave || left.y - right.y;
+    });
+    const step = Math.min(20, 64 / Math.max(1, incoming.length - 1));
+    for (const [index, dep] of incoming.entries()) {
+      const from = positions.get(dep);
+      const x = from.right,
+        y = from.y,
+        end = to.left - 3;
+      const h = to.y + (index - (incoming.length - 1) / 2) * step;
+      const mid = (x + end) / 2;
+      // Route edges spanning intermediate waves beneath their cards.
+      const lane = origin.height - 14 - (from.wave % 4) * 5;
+      const curve =
+        to.wave === from.wave + 1
+          ? `C${mid} ${y} ${mid} ${h} ${end} ${h}`
+          : `h8 q10 0 10 10 V${lane - 10} q0 10 10 10 H${end - 28} q10 0 10 -10 V${h + 10} q0 -10 10 -10 H${end}`;
+      const onPath = next.get(dep) === id;
+      (onPath ? critical : normal).push(
+        `<path class="graph-edge${onPath ? " critical" : ""}" data-from="${esc(dep)}" data-to="${esc(id)}" d="M${x} ${y} ${curve} m-6 -4 l6 4 -6 4"/>`,
+      );
+    }
+  }
+  canvas.querySelector(".graph-edges").innerHTML =
+    normal.join("") + critical.join("");
+}
+function mountGraph() {
+  const canvas = $(".graph-canvas");
+  const nodes = new Map(
+    Array.from(canvas.querySelectorAll(".graph-node"), (node) => [
+      node.dataset.val,
+      node,
+    ]),
+  );
+  const links = new Map();
+  let traced = [];
+  const highlight = (node) => {
+    canvas.classList.toggle("tracing", !!node);
+    for (const el of traced) el.classList.remove("traced");
+    traced = links.get(node?.dataset.val) || [];
+    for (const el of traced) el.classList.add("traced");
+  };
+  graphObserver = new ResizeObserver(() => {
+    drawEdges(canvas);
+    for (const id of nodes.keys()) links.set(id, []);
+    for (const edge of canvas.querySelectorAll(".graph-edge")) {
+      const { from, to } = edge.dataset;
+      links.get(from).push(edge, nodes.get(to));
+      links.get(to).push(edge, nodes.get(from));
+    }
+    highlight(canvas.querySelector(".graph-node:is(:focus-visible, :hover)"));
+  });
+  graphObserver.observe(canvas);
+  for (const node of nodes.values()) {
+    node.onmouseenter = node.onfocus = () => highlight(node);
+    node.onmouseleave = () => highlight(canvas.querySelector(":focus-visible"));
+    node.onblur = () => highlight(null);
+    node.onkeydown = (e) => {
+      const wave = node.closest(".graph-wave");
+      const index = Array.from(node.parentNode.children).indexOf(node);
+      const neighbor = (column) => {
+        const stack = column?.querySelector(".graph-stack");
+        return stack?.children[index] || stack?.lastElementChild;
+      };
+      const target = {
+        ArrowLeft: neighbor(wave.previousElementSibling),
+        ArrowRight: neighbor(wave.nextElementSibling),
+        ArrowUp: node.previousElementSibling,
+        ArrowDown: node.nextElementSibling,
+      }[e.key];
+      if (target) {
+        e.preventDefault();
+        target.focus();
+      }
+    };
+  }
+  const viewport = $(".graph-scroll");
+  const current = nodes.get(selected);
+  viewport.scrollLeft =
+    current.offsetLeft + (current.offsetWidth - viewport.clientWidth) / 2;
+}
+function jumpToWave(index) {
+  const node = document
+    .querySelectorAll(".graph-wave")
+    [index].querySelector(".graph-node");
+  node.focus({ preventScroll: true });
+  node.scrollIntoView({ block: "nearest", inline: "center" });
 }
 function detail() {
   const item = task(selected),
@@ -273,7 +474,7 @@ function detail() {
     blocked: "retry",
   }[s];
   return `<div class="between"><span class="tag">${roles[item.role]} / ${esc(item.id)}</span>${badge(s)}</div>
- <h2>${esc(item.title)}</h2><p>${esc(item.objective)}</p>
+ <h2 id="taskTitle">${esc(item.title)}</h2><p>${esc(item.objective)}</p>
  <dl class="fields"><dt>${t("Depends on", "前置任务")}</dt><dd>${item.depends_on.map((id) => btn("select", task(id).title, "", "link", id)).join("　") || t("None", "无")}</dd>
  <dt>${t("Reads", "读取范围")}</dt><dd>${files(item.reads) || t("Unspecified", "未指定")}</dd><dt>${t("Writes", "写入范围")}</dt><dd>${files(item.writes) || t("Read only", "只读")}</dd></dl>
  <div class="divider"></div><h3>${t("Acceptance criteria", "验收条件")}</h3><ul class="checklist">${item.acceptance.map((v) => `<li>${icon("check")}<span>${esc(v)}</span></li>`).join("")}</ul>
@@ -464,6 +665,8 @@ function showNotes() {
     : `<div class="empty">${t("No matches. Try another search or filter.", "没有匹配项，请调整关键词或筛选。")}</div>`;
 }
 function render() {
+  graphObserver?.disconnect();
+  graphObserver = null;
   notes = localizedNotes();
   $("#pageName").textContent = pages[page];
   $("#nav").innerHTML = Object.entries(pages)
@@ -479,6 +682,10 @@ function render() {
   $("#content").innerHTML =
     '<div id="pageError" class="error" role="alert"></div>' +
     { board, edit: editor, report, usage, library }[page]();
+  if (page === "board") {
+    if (boardView === "graph") mountGraph();
+    else showQueue();
+  }
   if (page === "library") showNotes();
   if (page === "edit" && editText !== JSON.stringify(data.plan, null, 2))
     $("#schedule").textContent = t(
@@ -487,12 +694,18 @@ function render() {
     );
 }
 function chooseTask(id) {
+  const fromGraph = boardView === "graph";
+  if (!matches(id)) filter = taskQuery = "";
+  const top = $(".tasklist")?.scrollTop || 0;
+  boardView = "queue";
   selected = id;
-  const top = $(".tasklist").scrollTop;
   render();
   $(".tasklist").scrollTop = top;
   $(".task.active")?.scrollIntoView({ block: "nearest" });
-  if (window.innerWidth <= 755) $("#detail").scrollIntoView({ block: "start" });
+  if (fromGraph || window.innerWidth <= 755) {
+    $("#detail").focus({ preventScroll: true });
+    $("#detail").scrollIntoView({ block: "start" });
+  }
 }
 async function transition(action, note = "", evidence = []) {
   const res = await api("action", {
@@ -517,8 +730,20 @@ async function action(act, val) {
     window.scrollTo(0, 0);
   }
   if (act === "select") chooseTask(val);
+  if (act === "view") {
+    boardView = val;
+    render();
+    $('.view-switch [aria-pressed="true"]').focus({ preventScroll: true });
+  }
+  if (act === "clearSearch" || act === "clearFilters") {
+    taskQuery = $("#taskSearch").value = "";
+    if (act === "clearFilters") filter = $("#filter").value = "";
+    showQueue();
+    $("#taskSearch").focus();
+  }
   if (act === "wave") {
-    filter = "";
+    if (boardView === "graph") return jumpToWave(Number(val));
+    filter = taskQuery = "";
     chooseTask(data.analysis.waves[Number(val)][0]);
   }
   if (act === "close") $("#modal").close();
@@ -675,6 +900,20 @@ document.addEventListener("input", (e) => {
     query = value;
     showNotes();
   }
+  if (id === "taskSearch") {
+    taskQuery = value;
+    showQueue();
+    $(".tasklist").scrollTop = 0;
+  }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.target.id === "taskSearch" && e.key === "Enter" && !e.isComposing) {
+    const result = $(".task.active");
+    if (result) {
+      chooseTask(result.dataset.val);
+      $("#detail").focus({ preventScroll: true });
+    }
+  }
 });
 function hasEdits() {
   return editText !== null && editText !== JSON.stringify(data.plan, null, 2);
@@ -783,11 +1022,12 @@ document.addEventListener("change", async (e) => {
   }
   if (id === "filter") {
     filter = value;
-    const first = data.plan.tasks.find(
-      (t) => !filter || data.statuses[t.id] === filter,
-    );
-    if (first) selected = first.id;
-    render();
+    showQueue();
+    $(".tasklist").scrollTop = 0;
+  }
+  if (id === "waveJump" && value !== "") {
+    jumpToWave(Number(value));
+    e.target.value = "";
   }
   if (id === "recipe" && value) {
     if (!confirmReplace()) {

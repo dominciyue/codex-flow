@@ -8,14 +8,16 @@
 
 Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT 许可
 
-![任务看板展示四个批次、首批三项并行任务和当前任务的验收条件](docs/images/dashboard.zh-CN.png)
+![工作流依赖图展示首批三项并行任务、四个批次和高亮的关键路径](docs/images/graph.zh-CN.png)
+
+打开 **依赖图** 查看任务在等什么。用方向键切换节点，按 Enter 打开任务详情。也可以[按标题或编号搜索任务](docs/images/dashboard.zh-CN.png)，或将[计划检查接入 GitHub Actions](docs/github-action.md)。
 
 ## 先用示例试一遍
 
-在 Python 虚拟环境中安装 [1.1.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.1.0)，然后启动本地示例。
+在 Python 虚拟环境中安装 [1.2.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.2.0)，然后启动本地示例。
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.1.0/codex_flow_workbench-1.1.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.2.0/codex_flow_workbench-1.2.0-py3-none-any.whl
 codex-flow serve --port 0 --open
 ```
 
@@ -36,6 +38,7 @@ python -m workbench serve --port 0 --open
 ```sh
 codex-flow init --lang zh --preview
 codex-flow init --lang zh
+codex-flow doctor
 codex-flow status
 codex-flow serve --port 0 --open
 ```
@@ -58,15 +61,32 @@ codex-flow report --out handoff.md
 | 目标 | 命令 |
 |---|---|
 | 查看静态批次、依赖最长链和文件冲突 | `codex-flow check` |
+| [离线检查运行环境](docs/doctor.md) | `codex-flow doctor --json` |
+| [导出可在 GitHub 上渲染的依赖图](docs/graph.md) | `codex-flow graph --format markdown --out plan.md` |
 | 在简报中加入带行号的源码摘录 | `codex-flow brief config --pack --budget 2400` |
 | 预览本批只读任务的命令和提示词 | `codex-flow dispatch` |
-| 核对 Git 改动是否落在声明范围内 | `codex-flow changes` |
+| [检查已提交的改动是否在声明范围内](playbooks/changes.md) | `codex-flow changes --base origin/main --strict` |
+| [复核已保存结果](docs/receipts.md)，无需再次调用模型 | `codex-flow review .workbench/review-01.json` |
 | 查询手册或运行离线实验 | `codex-flow search 上下文` · `codex-flow lab planning` |
 | 接入只读 MCP | [配置说明](playbooks/mcp.md) |
 
 **只有明确加入 `--execute` 才会启动真实派发。** 请在可信 Git 仓库中先检查计划和预览。执行需要已登录且兼容的 Codex CLI，可能使用网络、消耗账户额度或产生费用。Windows 需要原生 `codex.exe`。可用 `--task` 限定任务，单批最多六项。派发不会替你更改进度或确认结论。
 
 `--model`、`--effort` 和 `--speed fast` 只对当批生效，省略时沿用使用者的配置。详见[派发指南](playbooks/dispatch.md)。开发任务可参考[四套模板](recipes/README.md)。为每个 build 任务声明写入路径，再由获授权的人或代理实施。路径约定用于协调工作，不能隔离系统权限。
+
+要保留结果，可在明确执行的 `dispatch --execute` 命令后加 `--save .workbench/review-01.json`。目录须已存在，每批使用一个新文件名。回答可能包含项目私密内容。`review` 能提示工作流版本变化，无法判断源文件是否已变更。
+
+## 在 Pull Request 中检查计划
+
+检出仓库并配置 Python 后，将下面的步骤加入只读 GitHub Actions 作业，替换成仓库中已提交的计划路径。
+
+```yaml
+- uses: dominciyue/codex-flow@v1.2.0
+  with:
+    plan: plans/review.json
+```
+
+这一步无需 Codex 账号，会校验计划并统计任务、批次和冲突数。如何对比提交、在改动越界时让检查失败，请参考[完整配置](docs/github-action.md)。
 
 ## 数据与边界
 

@@ -17,6 +17,9 @@ from . import (
     contextpack,
     dispatch,
     bootstrap,
+    doctor,
+    graph,
+    receipts,
     __version__,
 )
 
@@ -28,6 +31,14 @@ def parser():
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
+    diag = sub.add_parser("doctor", help="Check local setup and project readiness offline")
+    diag.add_argument("--root", type=Path, default=Path.cwd())
+    diag.add_argument("--json", action="store_true", help="Print machine-readable diagnostics")
+    diag.add_argument(
+        "--require-dispatch",
+        action="store_true",
+        help="Require a project, Git, Codex executable and eligible read-only tasks",
+    )
     init = sub.add_parser("init", help="Create a read-only review plan from project filenames")
     init.add_argument(
         "--root",
@@ -89,6 +100,12 @@ def parser():
                 help="Verifiable evidence (repeatable)",
             )
     project("report", "Export a Markdown handoff").add_argument("--out", type=Path)
+    diagram = project("graph", "Export a dependency diagram with current task statuses")
+    diagram.add_argument("--format", choices=("mermaid", "markdown", "dot"), default="mermaid")
+    diagram.add_argument("--out", type=Path, help="New file for the diagram (default: stdout)")
+    review = project("review", "Read a local dispatch receipt without running Codex")
+    review.add_argument("file", type=Path, help="Receipt created by dispatch --execute --save")
+    review.add_argument("--json", action="store_true")
     run = project("dispatch", "Preview a read-only batch, or launch Codex with --execute")
     git = project("changes", "Check Git changes against declared write paths")
     for c in (run, git):
@@ -100,6 +117,12 @@ def parser():
         help="Start actual Codex sessions. Can consume account usage.",
     )
     run.add_argument("--timeout", type=int, default=480)
+    run.add_argument(
+        "--save",
+        type=Path,
+        metavar="FILE",
+        help="Save executed results to a new local file for review",
+    )
     run.add_argument("--model", help="Request a model supported by your Codex CLI")
     run.add_argument("--speed", choices=["fast"], help="Request Fast for this batch only")
     run.add_argument(
@@ -109,6 +132,13 @@ def parser():
         "--trust-root",
         action="store_true",
         help="Trust the selected Git root for this inspection only",
+    )
+    git.add_argument(
+        "--base", metavar="REF", help="Compare committed trees instead of working tree changes"
+    )
+    git.add_argument("--head", metavar="REF", help="Target commit for --base (default: HEAD)")
+    git.add_argument(
+        "--strict", action="store_true", help="Exit 1 for unowned or ambiguous paths"
     )
     pack = sub.add_parser("pack", help="Prepare a bounded context pack with line numbers")
     pack.add_argument("paths", nargs="+")
@@ -141,9 +171,17 @@ def output(value):
 
 def main(argv=None):
     a = parser().parse_args(argv)
+    if a.cmd == "doctor":
+        result = doctor.diagnose(a.root, require_dispatch=a.require_dispatch)
+        output(result if a.json else doctor.render(result))
+        return 0 if result["ok"] else 1
+    if a.cmd == "dispatch" and a.save and not a.execute:
+        raise ValueError("--save requires --execute. Preview never writes a receipt.")
     if hasattr(a, "plan") and a.plan is None:
         a.plan = core.project_plan(getattr(a, "root", None))
-        if a.plan == core.DEFAULT and a.cmd == "dispatch" and a.execute:
+        if a.plan == core.DEFAULT and (
+            (a.cmd == "dispatch" and a.execute) or (a.cmd == "changes" and a.strict)
+        ):
             raise ValueError(
                 "No project plan. Run codex-flow init first or provide --plan explicitly."
             )
@@ -211,7 +249,12 @@ def main(argv=None):
             output(planner.analyze(plan))
             return 0
         if a.cmd == "changes":
-            output(changes.inspect_changes(a.root, plan, a.task, trust_root=a.trust_root))
+            result = changes.inspect_changes(
+                a.root, plan, a.task, trust_root=a.trust_root, base=a.base, head=a.head
+            )
+            output(result)
+            if a.strict and (result["outside"] or result["ambiguous"]):
+                return 1
             return 0
         path = a.state or core.default_state(a.plan)
         s = state.load(path, plan)
@@ -224,10 +267,19 @@ def main(argv=None):
                 text += "\n\n" + data["markdown"]
                 print("\n".join(data["warnings"]), file=sys.stderr)
             output(text)
-        elif a.cmd == "report":
-            text = core.report(plan, s)
+        elif a.cmd == "review":
+            receipt = receipts.load(a.file, plan, s)
+            output(receipt if a.json else receipts.render(receipt))
+        elif a.cmd in ("graph", "report"):
+            text = (
+                graph.render(plan, s, format=a.format)
+                if a.cmd == "graph"
+                else core.report(plan, s)
+            )
             if a.out:
-                with a.out.open("x", encoding="utf-8") as out:
+                if a.out.resolve() == path.resolve():
+                    raise ValueError("Choose an output separate from the state file.")
+                with a.out.open("x", encoding="utf-8", newline="\n") as out:
                     out.write(text)
             else:
                 output(text)
@@ -243,6 +295,10 @@ def main(argv=None):
             briefs = {k: core.task_prompt(plan, s, k) for k in selected}
             if a.execute and not (a.root / ".git").exists():
                 raise ValueError("Use --root to specify a trusted Git repository root.")
+            if a.save:
+                if a.save.resolve() == path.resolve():
+                    raise ValueError("Choose a receipt separate from the state file.")
+                receipts.check_destination(a.save)
             result = dispatch.run_batch(
                 a.root,
                 briefs,
@@ -256,6 +312,8 @@ def main(argv=None):
                 for item in result:
                     item["prompt"] = briefs[item["id"]]
             output(result)
+            if a.save:
+                receipts.save(a.save, plan, s, result)
             if any(item["status"] in {"timeout", "error"} for item in result):
                 return 1
         else:

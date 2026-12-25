@@ -34,6 +34,45 @@ nav button {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   overflow-wrap: anywhere;
 }
+.view-switch {
+  display: flex;
+}
+.view-switch button {
+  flex: 1;
+  padding: 8px 6px;
+}
+.queue-tools {
+  padding: 12px;
+  gap: 7px;
+}
+.task-search input {
+  padding-left: 30px;
+  font-size: 12px;
+}
+.task-search > svg {
+  left: 8px;
+  width: 16px;
+}
+.graph-canvas {
+  padding-inline: 15px;
+  gap: 44px;
+}
+.graph-wave {
+  flex-basis: 200px;
+  width: 200px;
+}
+.graph-legend {
+  gap: 6px 14px;
+}
+.graph-legend span {
+  font-size: 12px;
+}
+.graph .panelhead {
+  padding: 12px 14px;
+}
+#graphHelp {
+  padding: 12px 14px;
+}
 @media (max-width: 420px) {
   header {
     height: auto;

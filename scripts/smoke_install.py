@@ -58,6 +58,10 @@ def smoke(wheel: Path, folder: Path):
 
     version = cli("--version").strip()
     assert "codex-flow " in version
+    before = json.loads(cli("doctor", "--json"))
+    assert before["ok"] and any(
+        c["id"] == "plan" and c["status"] == "warn" for c in before["checks"]
+    )
     assert json.loads(cli("check"))["waves"]
     for topic in ("coding", "planning", "memory", "retrieval"):
         assert cli("lab", topic).strip()
@@ -72,6 +76,10 @@ def smoke(wheel: Path, folder: Path):
     cli("init")
     plan = project / ".workbench" / "plan.json"
     assert json.loads(plan.read_text(encoding="utf-8")) == preview
+    assert json.loads(cli("doctor", "--json"))["ok"]
+    assert cli("graph").startswith("flowchart TD")
+    assert cli("graph", "--format", "dot").startswith("digraph tasks")
+    assert cli("graph", "--format", "markdown").startswith("```mermaid")
     assert json.loads(cli("check"))["waves"]
     first = json.loads(cli("status"))["batch"][0]
     assert "Acceptance criteria" in cli("brief", first)
@@ -81,6 +89,8 @@ def smoke(wheel: Path, folder: Path):
     cli("start", first)
     cli("finish", first, "--note", "Sample reviewed", "--evidence", "app.py:1")
     assert "app.py:1" in cli("report")
+    assert f"{first} · done" in cli("graph")
+    assert "app.py:1" not in cli("graph")
 
     requests = [
         dict(id=1, method="initialize", params={"protocolVersion": "2025-11-25"}),

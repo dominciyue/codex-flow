@@ -1,0 +1,47 @@
+name: Codex Flow plan check
+description: Validate a task plan and optionally compare committed changes with declared write scopes. No model calls.
+author: Codex Flow contributors
+branding:
+  icon: git-branch
+  color: green
+inputs:
+  plan:
+    description: UTF-8 plan JSON relative to the checked-out workspace
+    required: true
+  base:
+    description: Optional base commit or ref for a scope comparison
+    default: ""
+  head:
+    description: Optional target commit or ref (defaults to HEAD when base is supplied)
+    default: ""
+  strict:
+    description: Fail on unowned or ambiguous changes (requires base)
+    default: "false"
+outputs:
+  tasks:
+    description: Task count
+    value: ${{ steps.check.outputs.tasks }}
+  waves:
+    description: Scheduled wave count
+    value: ${{ steps.check.outputs.waves }}
+  conflicts:
+    description: Independent task pairs with overlapping file scopes
+    value: ${{ steps.check.outputs.conflicts }}
+  outside:
+    description: Changed paths without a declared owner
+    value: ${{ steps.check.outputs.outside }}
+  ambiguous:
+    description: Changed paths with multiple declared owners
+    value: ${{ steps.check.outputs.ambiguous }}
+runs:
+  using: composite
+  steps:
+    - id: check
+      name: Check task plan and write scopes
+      shell: bash
+      env:
+        FLOW_PLAN: ${{ inputs.plan }}
+        FLOW_BASE: ${{ inputs.base }}
+        FLOW_HEAD: ${{ inputs.head }}
+        FLOW_STRICT: ${{ inputs.strict }}
+      run: python -I -B "$GITHUB_ACTION_PATH/scripts/ci_check.py"

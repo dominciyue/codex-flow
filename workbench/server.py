@@ -102,7 +102,8 @@ class Project:
                 return {"text": core.task_prompt(display, s, data.get("task"), lang)}
             if op == "action":
                 if (
-                    data.get("revision") != s["revision"]
+                    type(data.get("revision")) is not int
+                    or data["revision"] != s["revision"]
                     or data.get("fingerprint") != s["plan_fingerprint"]
                 ):
                     raise ValueError("该计划已更新，请刷新后检查最新状态")

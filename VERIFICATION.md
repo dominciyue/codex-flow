@@ -38,6 +38,8 @@ With Playwright CLI available, open the fresh demo in a test session and run `pl
 
 ## Scope of the local release check
 
-The 1.1.0 development checks ran on Windows with Python 3.11, 3.12, 3.13 and 3.14. Platform-specific tests may be skipped. GitHub Actions is configured for Windows, Linux and macOS. A configured job is not evidence of a successful hosted run.
+The release checks cover Python 3.11 through 3.14. Platform-specific tests may be skipped. [GitHub Actions](https://github.com/dominciyue/codex-flow/actions/workflows/ci.yml) records the results on Windows, Linux and macOS, including a test of the composite action and an isolated wheel install on each operating system.
+
+For a fresh checkout, run `python -m workbench doctor` and `python -m workbench graph --plan examples/review.en.json --format markdown`. Check the generated Mermaid block in a diagram renderer. The graph should show two initial tasks, one verification task and one handoff, with three directed edges.
 
 The [offline benchmark](experiments/benchmarks.md) counts schedule waves and source lines retained under a fixed character budget. These checks do not measure model quality, paid usage or wall-clock speedup.

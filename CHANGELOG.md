@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.0
+
+- Search the queue by title or ID. Explore dependencies, jump between waves and open tasks from the keyboard in English or Chinese.
+- Export a live plan with `graph` as Mermaid, GitHub Markdown or Graphviz DOT.
+- Run `doctor` offline to check packaged assets, plan and state files. Use `--require-dispatch` to check local dispatch prerequisites.
+- Save optional execution receipts with `dispatch --execute --save FILE`. Use `review FILE` to inspect the answers and detect changed revisions.
+- Compare committed Git trees with `changes --base REF --head REF`. Use `--strict` or the [GitHub Action](docs/github-action.md) to flag changes with missing or ambiguous ownership.
+- Reject malformed history and mismatched revisions before saving. Valid 1.1 plans and progress files keep their existing format.
+
 ## 1.1.0
 
 - Generate a read-only project review with `init` or inspect it first with `init --preview`.

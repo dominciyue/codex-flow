@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
+import re
 import tempfile
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -14,6 +16,8 @@ from pathlib import Path
 from .planner import conflict
 
 _STATUSES = {"pending", "running", "blocked", "done"}
+_ACTIONS = {"start", "finish", "block", "retry", "reopen"}
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
 
 
 def _fingerprint(plan):
@@ -72,6 +76,70 @@ def _deps_done(task, state):
     return all(state["tasks"][dep]["status"] == "done" for dep in task.get("depends_on", ()))
 
 
+def _children(by_id):
+    children = defaultdict(list)
+    for tid, item in by_id.items():
+        for dep in item.get("depends_on", ()):
+            children[dep].append(tid)
+    return children
+
+
+def _descendants(children, task_id):
+    descendants = set()
+    stack = [task_id]
+    while stack:
+        for child in children.get(stack.pop(), ()):
+            if child != task_id and child not in descendants:
+                descendants.add(child)
+                stack.append(child)
+    return descendants
+
+
+def _text(value):
+    # JSON escapes can decode to lone surrogates that cannot be sent as UTF-8.
+    return isinstance(value, str) and not _SURROGATE.search(value)
+
+
+def _strings(values):
+    return isinstance(values, list) and all(_text(x) and x.strip() for x in values)
+
+
+def _check_history(history, by_id):
+    # Older snapshots omit evidence and reset. Validate supplied fields in place
+    # without rebuilding past states or requiring a pristine initial snapshot.
+    children = None
+    downstream = {}
+    for event in history:
+        if not isinstance(event, dict) or not all(
+            _text(event.get(k)) for k in ("task", "action", "at", "note")
+        ):
+            raise ValueError("事件记录无效")
+        tid, action = event["task"], event["action"]
+        if (
+            tid not in by_id
+            or action not in _ACTIONS
+            or not event["at"].strip()
+            or (action in {"finish", "block", "reopen"} and not event["note"].strip())
+        ):
+            raise ValueError("事件记录无效")
+        if "evidence" in event:
+            evidence = event["evidence"]
+            if not _strings(evidence) or bool(evidence) != (action == "finish"):
+                raise ValueError("事件记录无效")
+        if "reset" in event:
+            reset = event["reset"]
+            if not _strings(reset) or (reset and action != "reopen"):
+                raise ValueError("事件记录无效")
+            if action == "reopen":
+                if children is None:
+                    children = _children(by_id)
+                if tid not in downstream:
+                    downstream[tid] = _descendants(children, tid)
+                expected = downstream[tid]
+                if len(reset) != len(expected) or set(reset) != expected:
+                    raise ValueError("事件记录无效")
+
+
 def _check(plan, state):
     by_id = _plan_tasks(plan)
     if (
@@ -84,19 +152,13 @@ def _check(plan, state):
         raise ValueError("状态版本或事件记录无效")
     if not isinstance(state.get("tasks"), dict):
         raise ValueError("任务状态无效")
-    for event in state["history"]:
-        if not isinstance(event, dict) or not all(
-            isinstance(event.get(k), str) for k in ("task", "action", "at", "note")
-        ):
-            raise ValueError("事件记录无效")
     for task in state["tasks"].values():
         if (
             not isinstance(task, dict)
             or not isinstance(task.get("status"), str)
             or task["status"] not in _STATUSES
-            or not isinstance(task.get("note"), str)
-            or not isinstance(task.get("evidence"), list)
-            or any(not isinstance(x, str) or not x.strip() for x in task["evidence"])
+            or not _text(task.get("note"))
+            or not _strings(task.get("evidence"))
             or (task["status"] == "done" and not (task["note"].strip() and task["evidence"]))
         ):
             raise ValueError("任务状态或证据无效")
@@ -104,6 +166,7 @@ def _check(plan, state):
         raise ValueError("计划指纹不匹配")
     if state["tasks"].keys() != by_id.keys():
         raise ValueError("状态任务与计划不匹配")
+    _check_history(state["history"], by_id)
     running = []
     for tid, item in by_id.items():
         status = state["tasks"][tid]["status"]
@@ -133,11 +196,11 @@ def statuses(plan, state):
 
 def transition(plan, state, task_id, action, note="", evidence=None):
     by_id, running = _check(plan, state)
-    if not all(isinstance(x, str) for x in (task_id, action, note)):
+    if not all(_text(x) for x in (task_id, action, note)):
         raise ValueError("任务、动作和说明应为文字")
     if task_id not in state["tasks"]:
         raise ValueError("任务不存在")
-    if action not in {"start", "finish", "block", "retry", "reopen"}:
+    if action not in _ACTIONS:
         raise ValueError("不支持的动作")
     task = by_id[task_id]
     old = state["tasks"][task_id]["status"]
@@ -154,11 +217,7 @@ def transition(plan, state, task_id, action, note="", evidence=None):
             raise ValueError("只有运行中任务才能完成")
         if not isinstance(note, str) or not note.strip():
             raise ValueError("完成必须提供总结")
-        if (
-            not isinstance(evidence, list)
-            or not evidence
-            or any(not isinstance(x, str) or not x.strip() for x in evidence)
-        ):
+        if not evidence or not _strings(evidence):
             raise ValueError("完成必须提供非空证据字符串列表")
         newstatus = "done"
     elif action == "block":
@@ -176,17 +235,7 @@ def transition(plan, state, task_id, action, note="", evidence=None):
             raise ValueError("只有已完成任务才能重开")
         if not isinstance(note, str) or not note.strip():
             raise ValueError("重开必须提供原因")
-        children = defaultdict(list)
-        for tid, item in by_id.items():
-            for dep in item.get("depends_on", ()):
-                children[dep].append(tid)
-        descendants = set()
-        stack = [task_id]
-        while stack:
-            for child in children[stack.pop()]:
-                if child not in descendants:
-                    descendants.add(child)
-                    stack.append(child)
+        descendants = _descendants(_children(by_id), task_id)
         if any(state["tasks"][x]["status"] == "running" for x in descendants):
             raise ValueError("存在运行中的下游任务，不能重开")
         newstatus = "pending"
@@ -214,18 +263,46 @@ def transition(plan, state, task_id, action, note="", evidence=None):
     return out
 
 
+def _unique_object(pairs):
+    # A hand-merged file can otherwise silently lose one history or task entry.
+    result = dict(pairs)
+    if len(result) != len(pairs):
+        raise ValueError("状态文件无效")
+    return result
+
+
+def _finite_number(raw):
+    value = float(raw)
+    if not math.isfinite(value):
+        raise ValueError("状态文件无效")
+    return value
+
+
 def load(path: Path, plan):
-    if not path.exists():
-        return initial(plan)
     try:
-        state = json.loads(path.read_text(encoding="utf-8"))
-    except Exception as e:
+        state = json.loads(
+            path.read_text(encoding="utf-8-sig"),
+            object_pairs_hook=_unique_object,
+            parse_constant=_finite_number,
+            parse_float=_finite_number,
+        )
+    except FileNotFoundError as e:
+        # A dangling link or a file that appeared after the failed read must
+        # not be treated as an empty workflow and replaced on the next save.
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            return initial(plan)
+        raise ValueError("状态文件无效") from e
+    except (OSError, ValueError, RecursionError) as e:
         raise ValueError("状态文件无效") from e
     _check(plan, state)
     return state
 
 
 def save(path: Path, plan, state: dict, expected_revision: int) -> None:
+    if type(expected_revision) is not int or expected_revision < 0:
+        raise ValueError("状态版本或事件记录无效")
     _check(plan, state)
     path.parent.mkdir(parents=True, exist_ok=True)
     # Serialize the complete compare-and-swap, including across CLI processes.
@@ -244,16 +321,17 @@ def save(path: Path, plan, state: dict, expected_revision: int) -> None:
 
 
 def _save_locked(path, plan, state, expected_revision):
-    current = load(path, plan)["revision"]
-    if current != expected_revision:
+    current = load(path, plan)
+    if current["revision"] != expected_revision:
         raise ValueError("状态版本冲突")
     if state.get("revision") != expected_revision + 1:
         raise ValueError("新状态版本不正确")
-    path.parent.mkdir(parents=True, exist_ok=True)
+    if state["history"][:-1] != current["history"]:
+        raise ValueError("状态版本冲突")
     fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(state, f, ensure_ascii=False, indent=2)
+            json.dump(state, f, ensure_ascii=False, allow_nan=False, indent=2)
             f.flush()
             os.fsync(f.fileno())
         os.replace(tmp, path)

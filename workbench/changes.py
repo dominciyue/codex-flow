@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 from pathlib import Path
 from typing import Any
@@ -18,9 +19,17 @@ def _owners(path: str, rules: list[tuple[str, str]]) -> list[str]:
 
 
 def inspect_changes(
-    root: Path, plan: dict, task_ids: list[str] | None = None, *, trust_root=False
+    root: Path,
+    plan: dict,
+    task_ids: list[str] | None = None,
+    *,
+    trust_root=False,
+    base: str | None = None,
+    head: str | None = None,
 ) -> dict:
-    """Return a snapshot of git changes, grouped by literal plan path prefixes."""
+    """Inspect the worktree or compare two commits against literal plan path prefixes."""
+    if head is not None and base is None:
+        raise ValueError("--head requires --base")
     root = Path(root).resolve()
     git = ["git", "--no-optional-locks"]
     if trust_root:
@@ -66,6 +75,30 @@ def inspect_changes(
         if isinstance(w, str)
     ]
 
+    if base is None:
+        entries = _worktree_entries(root, git)
+        warnings = ["结果是当前工作树快照，不对用户既有改动归责或清理"]
+    else:
+        entries = _committed_entries(root, git, base, "HEAD" if head is None else head)
+        warnings = ["Only committed snapshots were compared. Local edits are excluded."]
+
+    files, outside, ambiguous = [], [], []
+    for path, status in entries:
+        own = _owners(path, rules)
+        files.append({"path": path, "status": status, "owners": own})
+        if not own:
+            outside.append(path)
+        elif len(own) > 1:
+            ambiguous.append(path)
+    return {
+        "files": files,
+        "outside": outside,
+        "ambiguous": ambiguous,
+        "warnings": warnings,
+    }
+
+
+def _worktree_entries(root: Path, git: list[str]) -> list[tuple[str, str]]:
     result = subprocess.run(
         git + ["-c", "core.quotepath=false", "status", "--porcelain=v1", "-z", "-uall"],
         cwd=root,
@@ -108,18 +141,57 @@ def inspect_changes(
                 continue
         entries.append((path, status))
 
-    files, outside, ambiguous = [], [], []
-    for path, status in entries:
-        own = _owners(path, rules)
-        files.append({"path": path, "status": status, "owners": own})
-        if not own:
-            outside.append(path)
-        elif len(own) > 1:
-            ambiguous.append(path)
-    warnings = ["结果是当前工作树快照，不对用户既有改动归责或清理"]
-    return {
-        "files": files,
-        "outside": outside,
-        "ambiguous": ambiguous,
-        "warnings": warnings,
-    }
+    return entries
+
+
+def _committed_entries(
+    root: Path, git: list[str], base: str, head: str
+) -> list[tuple[str, str]]:
+    def run(*args: str) -> bytes:
+        return subprocess.run(
+            [*git, *args],
+            cwd=root,
+            # Avoid populating a partial clone as a side effect of inspection.
+            env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
+            check=True,
+            capture_output=True,
+        ).stdout
+
+    def resolve(ref: str, option: str) -> str:
+        error = f"Invalid {option}. Use a Git ref or SHA resolving to a local commit."
+        if not isinstance(ref, str) or not ref or ref.startswith("-") or "\0" in ref:
+            raise ValueError(error)
+        try:
+            # Reject revision expressions, including ranges, reflogs and tree paths.
+            run("check-ref-format", "--allow-onelevel", ref)
+            oid = run("rev-parse", "--verify", "--end-of-options", f"{ref}^{{commit}}")
+        except subprocess.CalledProcessError as exc:
+            raise ValueError(error) from exc
+        return oid.strip().decode("ascii")
+
+    base_oid = resolve(base, "--base")
+    head_oid = resolve(head, "--head")
+    data = run(
+        "diff-tree",
+        "-r",
+        "--no-commit-id",
+        "--name-status",
+        "-z",
+        "--find-renames",
+        "--no-ext-diff",
+        "--no-textconv",
+        "--ignore-submodules=none",
+        base_oid,
+        head_oid,
+        "--",
+    )
+    # Unlike porcelain status, each status and each path is a separate NUL field.
+    statuses = {b"A": "added", b"D": "deleted", b"R": "renamed", b"C": "renamed"}
+    fields = iter(data.split(b"\0")[:-1])
+    entries: list[tuple[str, str]] = []
+    for change in fields:
+        status = statuses.get(change[:1], "modified")
+        for _ in range(2 if status == "renamed" else 1):
+            path = next(fields).decode("utf-8", "surrogateescape")
+            entries.append((path, status))
+    return entries
