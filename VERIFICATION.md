@@ -1,0 +1,43 @@
+# Verifying a release
+
+Use a clean checkout with Python 3.11 or later and Git. The application and the default test suite run without a Codex account. For the optional schema validator, formatting checks and package build, install the development dependencies in a virtual environment.
+
+```sh
+python -m pip install -e ".[dev]"
+python -m unittest discover -v
+ruff check .
+ruff format --check .
+node --check web/app.js
+python experiments/benchmark.py
+python -m build
+python scripts/smoke_install.py
+```
+
+The build command creates a source distribution and builds the wheel from that distribution. If `dist/` contains multiple wheels, pass the intended wheel path to `scripts/smoke_install.py`. The script installs it in an empty temporary virtual environment with package indexes disabled. It runs in a different project directory and checks the console scripts, packaged templates, four labs, HTTP assets, state persistence and MCP results.
+
+## What to look for
+
+| Area | Reproducible check |
+|---|---|
+| First run | `init --preview` must leave no project state. A second `init` must refuse to overwrite an existing plan. |
+| Scheduling | Independent reads can run together. Overlapping writes and unmet dependencies prevent a start. Large graphs in `tests/test_integrity.py` use operation counts to detect unnecessary work. |
+| Evidence | Finish requires a summary and evidence. Reopening upstream work invalidates current downstream results while preserving event history. |
+| Local storage | Stale revisions and mismatched plan fingerprints are rejected. Simultaneous plan creation has a single winner. |
+| Localization | Language changes preserve the demo's state. Translated notes share source URLs. Custom plans retain their original text. |
+| Dispatch | Preview starts no subprocess. Tests simulate success, missing executables, empty answers and timeouts. They never spend model usage. |
+| Git | Temporary repositories exercise staged, unstaged, renamed, untracked and deleted paths. |
+| Interfaces | A real loopback HTTP server and a separate MCP stdio process exercise the request paths. |
+| Usage | The synthetic sample totals 190 tokens. Cached and reasoning subtotals are already included. |
+| Documentation | JSON examples, sample plans, template pairs and local README links are checked. |
+
+## Manual browser check
+
+Start `python -m workbench serve --port 0 --open` in a disposable checkout. Switch between English and Chinese, inspect a wave brief, validate a template, and try a narrow viewport. Record one task with evidence, refresh and check that the handoff contains it. Confirm that the console is free of runtime errors. Use only example data in screenshots.
+
+With Playwright CLI available, open the fresh demo in a test session and run `playwright-cli run-code --filename=scripts/check_dashboard.js`. It checks the board at desktop and mobile widths, template validation, editor drafts across language changes, guide search and the usage sample. It does not save progress.
+
+## Scope of the local release check
+
+The 1.1.0 development checks ran on Windows with Python 3.11, 3.12, 3.13 and 3.14. Platform-specific tests may be skipped. GitHub Actions is configured for Windows, Linux and macOS. A configured job is not evidence of a successful hosted run.
+
+The [offline benchmark](experiments/benchmarks.md) counts schedule waves and source lines retained under a fixed character budget. These checks do not measure model quality, paid usage or wall-clock speedup.

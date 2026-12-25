@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Codex Flow · Local workspace</title>
+    <link rel="icon" href="/logo.svg" />
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/mobile.css" media="(max-width:755px)" />
+    <script defer src="/app.js"></script>
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <img src="/logo.svg" width="35" height="35" alt="" />Codex Flow
+      </div>
+      <div class="sub">Workspace</div>
+      <nav id="nav" aria-label="Workspace"></nav>
+      <div class="railfoot">
+        <div class="online"><i></i><span id="local">Local workspace</span></div>
+        <span id="access">Local access only · v1.1</span>
+      </div>
+    </aside>
+    <main>
+      <header>
+        <div class="crumb">
+          <span>Workspace</span> <b> / </b><strong id="pageName"></strong>
+        </div>
+        <div class="tools">
+          <label class="selector" id="choose"></label>
+          <select id="language" aria-label="Language">
+            <option value="en" lang="en">English</option>
+            <option value="zh" lang="zh">中文</option>
+          </select>
+          <button
+            id="refresh"
+            class="square"
+            title="Refresh status"
+            aria-label="Refresh status"
+          ></button>
+        </div>
+      </header>
+      <div id="content"><div class="empty" id="loading">Loading local plan…</div></div>
+    </main>
+    <dialog id="modal" aria-labelledby="dialogTitle"><div id="dialogContent"></div></dialog>
+    <div role="status" id="toast" hidden></div>
+  </body>
+</html>

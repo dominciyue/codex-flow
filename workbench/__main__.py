@@ -1,0 +1,286 @@
+"""Codex Flow console entry points."""
+
+from __future__ import annotations
+import argparse
+import json
+from pathlib import Path
+import sys
+import subprocess
+from .messages import diagnostic
+from . import (
+    core,
+    planner,
+    state,
+    usage,
+    experiments,
+    changes,
+    contextpack,
+    dispatch,
+    bootstrap,
+    __version__,
+)
+
+
+def parser():
+    p = argparse.ArgumentParser(
+        prog="codex-flow",
+        description="Plan parallel work, dispatch read-only reviews and verify results locally.",
+    )
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    sub = p.add_subparsers(dest="cmd", required=True)
+    init = sub.add_parser("init", help="Create a read-only review plan from project filenames")
+    init.add_argument(
+        "--root",
+        type=Path,
+        default=Path.cwd(),
+        help="Project directory (default: current directory)",
+    )
+    init.add_argument(
+        "--output",
+        type=Path,
+        default=Path(".workbench/plan.json"),
+        help="New file relative to the project root",
+    )
+    init.add_argument("--language", "--lang", choices=("en", "zh"), default="en")
+    init.add_argument("--max-parallel", type=int, default=3)
+    init.add_argument(
+        "--preview", action="store_true", help="Show the generated plan without writing files"
+    )
+
+    def project(name, help_text):
+        command = sub.add_parser(name, help=help_text)
+        command.add_argument(
+            "--plan",
+            type=Path,
+            help="Plan JSON (default: .workbench/plan.json or the bundled demo)",
+        )
+        command.add_argument("--state", type=Path, help="Override the local state JSON path")
+        return command
+
+    server = project("serve", "Launch the local dashboard")
+    server.add_argument("--port", type=int, default=8765, help="Use 0 for a free port")
+    server.add_argument("--open", action="store_true", help="Open the dashboard in a browser")
+    server.add_argument(
+        "--log", type=Path, action="append", help="Selected local JSONL log (repeatable)"
+    )
+    server.add_argument("--pairs", type=Path, help="Paired experiment JSON")
+    project("check", "Validate dependencies and show schedule and conflicts")
+    project("status", "Show ready tasks, waits and state revision")
+    b = project("brief", "Print a self-contained task brief")
+    b.add_argument("id", help="Task ID")
+    b.add_argument(
+        "--pack", action="store_true", help="Include excerpts from declared read paths"
+    )
+    for verb, desc in [
+        ("start", "Mark a task in progress"),
+        ("finish", "Record completion with evidence"),
+        ("block", "Record a blocker"),
+        ("retry", "Queue a blocked task again"),
+        ("reopen", "Reopen a task and invalidate downstream results"),
+    ]:
+        c = project(verb, desc)
+        c.add_argument("id")
+        c.add_argument("--note", required=verb in ("finish", "block", "reopen"), default="")
+        if verb == "finish":
+            c.add_argument(
+                "--evidence",
+                action="append",
+                required=True,
+                help="Verifiable evidence (repeatable)",
+            )
+    project("report", "Export a Markdown handoff").add_argument("--out", type=Path)
+    run = project("dispatch", "Preview a read-only batch, or launch Codex with --execute")
+    git = project("changes", "Check Git changes against declared write paths")
+    for c in (run, git):
+        c.add_argument("--root", type=Path, default=Path.cwd())
+        c.add_argument("--task", action="append", help="Limit to a task ID (repeatable)")
+    run.add_argument(
+        "--execute",
+        action="store_true",
+        help="Start actual Codex sessions. Can consume account usage.",
+    )
+    run.add_argument("--timeout", type=int, default=480)
+    run.add_argument("--model", help="Request a model supported by your Codex CLI")
+    run.add_argument("--speed", choices=["fast"], help="Request Fast for this batch only")
+    run.add_argument(
+        "--effort", choices=dispatch.EFFORTS, help="Reasoning effort for this batch only"
+    )
+    git.add_argument(
+        "--trust-root",
+        action="store_true",
+        help="Trust the selected Git root for this inspection only",
+    )
+    pack = sub.add_parser("pack", help="Prepare a bounded context pack with line numbers")
+    pack.add_argument("paths", nargs="+")
+    pack.add_argument("--json", action="store_true")
+    for c in (b, pack):
+        c.add_argument("--root", type=Path, default=Path.cwd())
+        c.add_argument("--keyword", action="append")
+        c.add_argument("--budget", type=int, default=12000)
+    sub.add_parser("usage", help="Summarize selected local logs").add_argument(
+        "files", type=Path, nargs="+"
+    )
+    sub.add_parser("compare", help="Compare paired workflow experiments").add_argument(
+        "pairs", type=Path
+    )
+    q = sub.add_parser("quota", help="Estimate a rate from two remaining-quota readings")
+    for key in ("before", "after", "minutes", "target"):
+        q.add_argument("--" + key, type=float, required=True)
+    search = sub.add_parser("search", help="Search the local field guide")
+    search.add_argument("query")
+    search.add_argument("--language", "--lang", choices=["en", "zh"])
+    sub.add_parser("lab", help="Run a bundled offline experiment").add_argument(
+        "topic", choices=["coding", "memory", "planning", "retrieval"]
+    )
+    return p
+
+
+def output(value):
+    print(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=2))
+
+
+def main(argv=None):
+    a = parser().parse_args(argv)
+    if hasattr(a, "plan") and a.plan is None:
+        a.plan = core.project_plan(getattr(a, "root", None))
+        if a.plan == core.DEFAULT and a.cmd == "dispatch" and a.execute:
+            raise ValueError(
+                "No project plan. Run codex-flow init first or provide --plan explicitly."
+            )
+    if a.cmd == "init":
+        opts = dict(language=a.language, max_parallel=a.max_parallel)
+        if a.preview:
+            output(bootstrap.generate(a.root, **opts))
+        else:
+            plan = bootstrap.init_plan(a.root, a.output, **opts)
+            output(
+                dict(
+                    plan=str(a.root / a.output),
+                    tasks=len(plan["tasks"]),
+                    waves=planner.waves(plan),
+                )
+            )
+    elif a.cmd == "serve":
+        from .server import serve
+
+        serve(a)
+    elif a.cmd == "lab":
+        import runpy
+
+        path = core.BASE / "experiments" / "labs" / f"{a.topic}.py"
+        runpy.run_path(str(path))["main"]()
+    elif a.cmd == "pack":
+        result = contextpack.build_pack(a.root, a.paths, a.budget, a.keyword)
+        output(result if a.json else result["markdown"])
+        if not a.json:
+            print("\n".join(result["warnings"]), file=sys.stderr)
+    elif a.cmd == "search":
+        output(
+            [
+                n
+                for n in core.handbook(
+                    a.language
+                    or ("zh" if any("\u4e00" <= c <= "\u9fff" for c in a.query) else "en")
+                )
+                if a.query.casefold() in json.dumps(n, ensure_ascii=False).casefold()
+            ]
+        )
+    elif a.cmd == "compare":
+        output(experiments.compare(core.read_json(a.pairs)))
+    elif a.cmd == "usage":
+        output(usage.localize(usage.summarize(a.files), "en"))
+    elif a.cmd == "quota":
+        rate = usage.estimate_hourly_consumption(a.before, a.after, a.minutes / 60)
+        if not 0 <= a.target <= 100:
+            raise ValueError("目标剩余应在 0 至 100 之间")
+        eta = (
+            usage.estimate_remaining_hours(a.after, a.target, rate)
+            if rate
+            else (0 if a.after <= a.target else None)
+        )
+        output(
+            {
+                "points_per_hour": rate,
+                "hours_to_target": eta,
+                "note": "Linear estimate from account-wide readings. It cannot attribute usage to one task.",
+            }
+        )
+    else:
+        plan = core.read_plan(a.plan)
+        if a.cmd == "check":
+            output(planner.analyze(plan))
+            return 0
+        if a.cmd == "changes":
+            output(changes.inspect_changes(a.root, plan, a.task, trust_root=a.trust_root))
+            return 0
+        path = a.state or core.default_state(a.plan)
+        s = state.load(path, plan)
+        if a.cmd == "brief":
+            text = core.task_prompt(plan, s, a.id)
+            if a.pack:
+                data = contextpack.build_pack(
+                    a.root, core.get_task(plan, a.id)["reads"], a.budget, a.keyword
+                )
+                text += "\n\n" + data["markdown"]
+                print("\n".join(data["warnings"]), file=sys.stderr)
+            output(text)
+        elif a.cmd == "report":
+            text = core.report(plan, s)
+            if a.out:
+                with a.out.open("x", encoding="utf-8") as out:
+                    out.write(text)
+            else:
+                output(text)
+        elif a.cmd == "dispatch":
+            batch = core.schedule(plan, s)["batch"]
+            available = [tid for tid in batch if not core.get_task(plan, tid)["writes"]]
+            selected = a.task or available
+            if not selected or not set(selected).issubset(available):
+                raise ValueError(
+                    "Choose a read-only task in the suggested batch. Eligible IDs: "
+                    + ", ".join(available)
+                )
+            briefs = {k: core.task_prompt(plan, s, k) for k in selected}
+            if a.execute and not (a.root / ".git").exists():
+                raise ValueError("Use --root to specify a trusted Git repository root.")
+            result = dispatch.run_batch(
+                a.root,
+                briefs,
+                execute=a.execute,
+                timeout=a.timeout,
+                effort=a.effort,
+                model=a.model,
+                speed=a.speed,
+            )
+            if not a.execute:
+                for item in result:
+                    item["prompt"] = briefs[item["id"]]
+            output(result)
+            if any(item["status"] in {"timeout", "error"} for item in result):
+                return 1
+        else:
+            if a.cmd != "status":
+                updated = state.transition(
+                    plan, s, a.id, a.cmd, a.note, getattr(a, "evidence", None)
+                )
+                state.save(path, plan, updated, s["revision"])
+                s = updated
+            output(dict(revision=s["revision"], **core.schedule(plan, s)))
+    return 0
+
+
+def entrypoint():
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8")
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, subprocess.SubprocessError, OverflowError) as exc:
+        print(f"Error: {diagnostic(exc, 'en')}", file=sys.stderr)
+        sys.exit(2)
+    except KeyboardInterrupt:
+        sys.exit(130)
+
+
+if __name__ == "__main__":
+    entrypoint()

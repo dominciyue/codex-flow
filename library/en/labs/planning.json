@@ -1,0 +1,46 @@
+[
+  {
+    "id": "plan-lab",
+    "title": "How dependencies shape the critical path",
+    "category": "Orchestration",
+    "summary": "Give the scheduler three slots and see how chaining four tasks changes the number of waves.",
+    "body": "LLMCompiler separates planning, dispatch and execution so independent tool calls can run in parallel. The workbench also uses a dependency graph. A person or agent supplies the plan in advance, and the scheduler runs without a model.\n\nIn workbench/planner.py, the waves function checks for cycles and prioritizes ready tasks with longer downstream chains. The analyze function reports the longest chain by task count. If B needs A’s findings, declare that dependency. If B can work from a separate source, adding the same dependency makes it wait needlessly.\n\nWith max_parallel set to 3, four independent tasks take two waves. Tasks a, b and c run in the first wave and d runs in the second. The critical path spans one task. Linking the same tasks in a chain takes four waves and puts all four tasks on the critical path.",
+    "steps": [
+      "Compare the depends_on lists in the independent and chain plans.",
+      "python experiments/labs/planning.py",
+      "Count the groups in waves and the tasks in critical_path for each plan."
+    ],
+    "pitfall": "Wave counts cannot predict elapsed time. The lab leaves out task durations, differences in available resources and communication overhead.",
+    "sources": [
+      {
+        "title": "An LLM Compiler for Parallel Function Calling · ICML 2024",
+        "url": "https://proceedings.mlr.press/v235/kim24y.html"
+      }
+    ],
+    "lab": "planning"
+  },
+  {
+    "id": "parallel-lab",
+    "title": "When can agents share a file?",
+    "category": "Orchestration",
+    "summary": "Start two readers on the same file and see why a writer must wait even with a free slot.",
+    "body": "The classic readers–writers problem asks when several tasks can safely share a resource. Two agents can inspect the same file at once. If one starts rewriting it, the other could read a partial update.\n\nIn workbench/planner.py, conflict checks each task’s declared writes against the other task’s reads and writes. It compares paths case-insensitively and treats a directory and its contents as overlapping. In workbench/state.py, transition repeats the check against running tasks whenever a task starts.\n\nThe lab simulates three tasks with three slots available. Both readers, r1 and r2, declare read access to data.txt and start successfully. The workbench blocks w because it declares a write to the same file. These checks rely on declared paths. The workbench neither intercepts file operations nor guarantees a fair queue.",
+    "steps": [
+      "Inspect the reads and writes declared for r1, r2 and w.",
+      "python experiments/labs/planning.py",
+      "Find read-read=allowed and write-after-read=blocked, then check which paths overlap."
+    ],
+    "pitfall": "A test that appears read-only may write caches or snapshots. Give each task a separate output directory and declare its writes.",
+    "sources": [
+      {
+        "title": "Concurrent Control with “Readers” and “Writers” · Courtois et al.",
+        "url": "https://doi.org/10.1145/362759.362813"
+      },
+      {
+        "title": "Operating Systems: Process Synchronization (Readers-Writers)",
+        "url": "https://www.cs.uic.edu/~jbell/CourseNotes/OperatingSystems/5_Synchronization.html"
+      }
+    ],
+    "lab": "planning"
+  }
+]

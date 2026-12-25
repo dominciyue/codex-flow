@@ -1,0 +1,181 @@
+[
+  {
+    "id": "subagent-roles",
+    "title": "Give each subagent a clear role",
+    "category": "Orchestration",
+    "summary": "Split investigation, implementation, and review into assignments you can verify independently.",
+    "body": "Use subagents for cross-directory searches, independent checks, or parallel investigations. Ask one agent to locate the authentication entry point and return a file:line reference. Ask another to run the regression suite. The lead agent should spot-check the evidence before deciding whether to change the code. If both agents scan the whole repository, narrow their scopes and give each a distinct deliverable. Skip delegation for a single small file or a function you're already editing.",
+    "steps": [
+      "Specify the scope, question, and output format for each assignment.",
+      "Ask for file:line references or URLs to support findings.",
+      "Have the lead agent verify the findings that drive the decision."
+    ],
+    "pitfall": "Dividing a vague task in half produces overlapping summaries with no clear way to check either one.",
+    "sources": [
+      {"title": "Subagents | ChatGPT Learn", "url": "https://learn.chatgpt.com/docs/agent-configuration/subagents"}
+    ]
+  },
+  {
+    "id": "agents-md",
+    "title": "Layer project instructions with AGENTS.md",
+    "category": "Orchestration",
+    "summary": "Put stable project rules in the AGENTS.md file closest to where they apply.",
+    "body": "Use AGENTS.md to document build commands, coding conventions, and safety boundaries. For example, put the shared test command in the root AGENTS.md and reserve backend/AGENTS.md for backend rules. One-off requirements go stale, and embedded secrets can leak. Keep task details in the prompt and credentials in a secret manager. Maintain product requirements separately. Check how your Codex client loads nested instructions before relying on them.",
+    "steps": [
+      "Write rules that will stay relevant and that an agent can follow.",
+      "List verification commands and paths that must stay untouched.",
+      "Check for conflicts between local rules and those in parent directories."
+    ],
+    "pitfall": "A temporary workaround can become a standing instruction long after the task ends.",
+    "sources": [
+      {"title": "Best practices | ChatGPT Learn", "url": "https://learn.chatgpt.com/guides/best-practices"}
+    ]
+  },
+  {
+    "id": "skills-vs-mcp",
+    "title": "When to use a skill or MCP",
+    "category": "Extensions",
+    "summary": "Package repeatable workflows in skills and use MCP to access live data or act on external services.",
+    "body": "A skill can bundle instructions, templates, and scripts. An MCP server can handle authentication, query a service, or write changes. For example, a release skill can generate a checklist while an MCP tool fetches the current tickets. If a skill contains today's inventory count, replace that snapshot with a live query. A one-off prompt rarely warrants a server. The documentation describes each capability. Your implementation still needs permission checks and a plan for failed requests.",
+    "steps": [
+      "Separate repeatable steps from operations that need live access.",
+      "Document the stable workflow in SKILL.md.",
+      "Test when the skill triggers and how it handles successful and failed requests."
+    ],
+    "pitfall": "A value copied into a skill can look current long after it expires.",
+    "sources": [
+      {"title": "Customization | ChatGPT Learn", "url": "https://learn.chatgpt.com/docs/customization/overview"},
+      {"title": "Build skills", "url": "https://developers.openai.com/plugins/build/skills"}
+    ]
+  },
+  {
+    "id": "context-compaction",
+    "title": "What to keep during context compaction",
+    "category": "Context",
+    "summary": "Preserve the current state, supporting evidence, and unresolved risks when you shorten a conversation.",
+    "body": "As logs and coding sessions fill the context window, record the goal, changed files, test commands, exit codes, and assumptions that still need checking. After compaction, rerun critical checks such as an authorization test. If the summary says only 'tests passed,' consult the original output for the command and version. Compaction saves space without verifying facts. Consult the original API contract for exact wording and use security tests to check access controls.",
+    "steps": [
+      "Keep four headings for the goal, changes, evidence, and blockers.",
+      "Record exact paths, commands, versions, and exit codes.",
+      "Recheck high-risk assumptions after compaction."
+    ],
+    "pitfall": "Keeping the conclusion alone loses the version and conditions under which it held.",
+    "sources": [
+      {"title": "Harness engineering | OpenAI", "url": "https://openai.com/index/harness-engineering/"}
+    ]
+  },
+  {
+    "id": "usage-metering",
+    "title": "Budget for Codex usage",
+    "category": "Usage",
+    "summary": "Check your current plan and usage before budgeting for parallel agents, context, and retries.",
+    "body": "For a long task, estimate how much each agent will read and how often it might retry. For example, limit each search to a directory, set a timeout, and revisit only the findings that conflict when you combine the results. Costs can vary between runs. Check your remaining allowance before starting and consult the current product pages for Pro tiers, shared limits, credits, and prices.",
+    "steps": [
+      "Estimate the reading and retry budget for each parallel task.",
+      "Limit which files each agent can search and for how long.",
+      "Include failed attempts and verification in your usage records."
+    ],
+    "pitfall": "Adding agents without narrowing their scopes can multiply the cost of reading the same files.",
+    "sources": [
+      {"title": "About ChatGPT Pro tiers", "url": "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"},
+      {"title": "Pricing | ChatGPT Learn", "url": "https://learn.chatgpt.com/docs/pricing"}
+    ]
+  },
+  {
+    "id": "worktree-hygiene",
+    "title": "Protect changes in a shared worktree",
+    "category": "Verification",
+    "summary": "Check Git status before editing and review the diff afterward to protect existing work.",
+    "body": "Take extra care when several agents share a worktree or a build generates many files. For example, record git status --short, edit only library/notes.json, inspect git diff -- library/notes.json, and parse the file with python -m json.tool library/notes.json. If a repository-wide formatter overwrites someone else's edits, stop and preserve the current state. Avoid a reset or blanket cleanup that could discard more work. Check your client's configuration to see which worktrees are isolated.",
+    "steps": [
+      "Record the initial Git status.",
+      "Limit edits to the authorized paths.",
+      "Share the relevant diff and verification results."
+    ],
+    "pitfall": "A cleanup command can erase another agent's uncommitted work.",
+    "sources": [
+      {"title": "Harness engineering | OpenAI", "url": "https://openai.com/index/harness-engineering/"}
+    ]
+  },
+  {
+    "id": "evidence-validation",
+    "title": "Back claims with reproducible checks",
+    "category": "Verification",
+    "summary": "Tie each claim to a check someone can repeat, its output, or a source they can inspect.",
+    "body": "Make code changes, documentation, and factual claims easy to verify. After editing a JSON parser, test valid input, an object missing a required field, and empty input. Record the expected behavior, actual results, and exit codes. If lint passes but the parser accepts a record with a missing field, report both outcomes and investigate the failure. A screenshot or a model's self-assessment alone gives reviewers too little evidence to reproduce the result.",
+    "steps": [
+      "Choose the smallest set of checks that covers the change.",
+      "Save the commands and the output that supports each claim.",
+      "Spot-check the original sources for high-risk conclusions."
+    ],
+    "pitfall": "Testing only valid input leaves error handling unverified.",
+    "sources": [
+      {"title": "Codex Prompting Guide", "url": "https://developers.openai.com/cookbook/examples/gpt-5/codex_prompting_guide"}
+    ]
+  },
+  {
+    "id": "rag-grounding",
+    "title": "Ground RAG answers in traceable sources",
+    "category": "Extensions",
+    "summary": "Limit answers to evidence the user can access and that applies to the requested version.",
+    "body": "Retrieval-augmented generation (RAG) helps answer questions about private or frequently updated documents, especially when readers need citations. For an API change, return each passage with its version, paragraph ID, and access label. Filter out stale versions and flag any remaining conflicts. The RAGChecker research framework can help diagnose retrieval and generation separately. Its scores cannot guarantee that a particular answer is true.",
+    "steps": [
+      "Define how to split documents, track versions, and enforce access rules.",
+      "Return supporting passages with their source metadata.",
+      "If evidence is missing, decline to answer or state what remains uncertain."
+    ],
+    "pitfall": "Optimizing recall alone can surface outdated, conflicting, or unauthorized material.",
+    "sources": [
+      {"title": "RAGChecker | NeurIPS 2024", "url": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/27245589131d17368cccdfa990cbf16e-Abstract-Datasets_and_Benchmarks_Track.html"}
+    ]
+  },
+  {
+    "id": "planning-reflection",
+    "title": "Revise plans when the evidence changes",
+    "category": "Orchestration",
+    "summary": "Set acceptance checks for each stage and use their results to decide what to change.",
+    "body": "Plan in stages when steps depend on one another and you can observe failures. Before a database migration, plan a backup, a dry run, and a rollback procedure. Write a query to verify that every account still has an owner. If repeated reviews yield no new evidence, add a test before revising the plan again. Reflexion is a research approach to learning from feedback. You still need tests to verify a production fix.",
+    "steps": [
+      "State the goal, dependencies, and stopping conditions.",
+      "Record what you observed at each step.",
+      "Revise only the assumptions that new evidence calls into question."
+    ],
+    "pitfall": "The plan keeps growing while the evidence stays the same.",
+    "sources": [
+      {"title": "Reflexion: Language Agents with Verbal Reinforcement Learning", "url": "https://arxiv.org/abs/2303.11366"}
+    ]
+  },
+  {
+    "id": "tool-loop-react",
+    "title": "Read each tool result before acting again",
+    "category": "Orchestration",
+    "summary": "Use the latest observation to choose the next action whenever external state can change.",
+    "body": "When searching, running commands, or inspecting an environment, check the current state first. For example, see whether a port is in use before starting a development server or choosing another port. If a tool reports a permission error, read the error and pause operations that change state. Require confirmation and a rollback plan before high-risk writes. ReAct studies how to combine reasoning and action. It offers no production safety guarantee.",
+    "steps": [
+      "Give each action a goal and a stopping condition.",
+      "Read the tool's actual response before updating the plan.",
+      "Plan how to confirm and undo changes before making them."
+    ],
+    "pitfall": "Ignoring a tool's response can turn a clear permission error into a string of pointless retries.",
+    "sources": [
+      {"title": "ReAct: Synergizing Reasoning and Acting in Language Models", "url": "https://arxiv.org/abs/2210.03629"}
+    ]
+  },
+  {
+    "id": "retrieval-eval",
+    "title": "Evaluate a RAG knowledge base",
+    "category": "Verification",
+    "summary": "Test retrieval, answer quality, citations, and how the system handles unanswerable questions.",
+    "body": "Evaluate a RAG system before launch and whenever you change its reranker or prompt. For each question, inspect the retrieved documents and identify the sentences that support the answer. If the evidence falls short, check whether the system declined to answer. If the hit rate rises but citations point to the wrong passages, score context relevance, faithfulness to the evidence, and answer relevance separately. Rerun earlier cases to catch regressions. Choose metrics and thresholds that fit your project's risks.",
+    "steps": [
+      "Include common questions, edge cases, conflicting sources, and questions the collection cannot answer.",
+      "Check each answer against the passages it cites.",
+      "Track how often the system abstains or escalates when evidence is missing."
+    ],
+    "pitfall": "Retrieving the right document says little about whether the answer uses it correctly.",
+    "sources": [
+      {"title": "Evaluation of Retrieval-Augmented Generation: A Survey", "url": "https://arxiv.org/abs/2405.07437"},
+      {"title": "RAGChecker | NeurIPS 2024", "url": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/27245589131d17368cccdfa990cbf16e-Abstract-Datasets_and_Benchmarks_Track.html"}
+    ]
+  }
+]

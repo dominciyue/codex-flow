@@ -1,0 +1,12 @@
+{
+  "title": "纯只读代码审查",
+  "goal": "对目标服务进行只读、证据驱动的代码审查，不修改实现或测试；示例目录需按实际项目替换。",
+  "max_parallel": 3,
+  "tasks": [
+    {"id":"scope","title":"确定审查边界与入口","role":"explore","objective":"识别公共入口、关键模块、配置和测试边界，记录版本与未纳入范围。","depends_on":[],"reads":["src/index.ts","src/config.ts","tests/index.test.ts"],"writes":[],"acceptance":["列出入口到关键模块的 file:line 证据","明确只读边界和未覆盖目录"]},
+    {"id":"security","title":"核对输入与权限约定","role":"explore","objective":"对照服务契约，检查已有权限检查、输入校验、日志脱敏及错误响应的覆盖情况。","depends_on":["scope"],"reads":["src/index.ts","src/auth.ts","package.json"],"writes":[],"acceptance":["每项记录说明影响、证据和适用条件","区分事实与推断"]},
+    {"id":"reliability","title":"审查可靠性与资源边界","role":"explore","objective":"检查超时、重试、并发、关闭流程、资源释放和可观测性，关联已有测试缺口。","depends_on":["scope"],"reads":["src/worker.ts","src/client.ts","tests"],"writes":[],"acceptance":["给出关键控制流的 file:line","标记已有保护与缺失保护"]},
+    {"id":"synthesize","title":"合并审查发现与优先级","role":"verify","objective":"交叉核对安全和可靠性发现，去除重复项，按影响、概率和修复成本给出可复核优先级。","depends_on":["security","reliability"],"reads":["src/index.ts","src/auth.ts","src/worker.ts"],"writes":[],"acceptance":["每项结论保留原始证据位置","明确无法确认的假设和建议补测"]},
+    {"id":"report","title":"输出只读审查报告","role":"verify","objective":"整理不改文件的审查交接稿，包含范围、发现、证据、复现步骤、正向观察和未覆盖项。","depends_on":["synthesize"],"reads":["src/index.ts","src/auth.ts","src/worker.ts"],"writes":[],"acceptance":["报告不声称已实施修复","所有高优先级项均有 file:line 或符号名"]}
+  ]
+}

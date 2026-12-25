@@ -1,0 +1,150 @@
+{
+  "title": "Workflow readiness review",
+  "goal": "Check scheduling, usage accounting and documentation before handing off the release.",
+  "max_parallel": 6,
+  "tasks": [
+    {
+      "id": "map",
+      "title": "Map task dependencies",
+      "role": "explore",
+      "objective": "Trace the scheduler from validation to execution. Check cycles, concurrent access and how the longest chain is chosen.",
+      "depends_on": [],
+      "reads": [
+        "workbench/planner.py",
+        "tests/test_planner.py"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Cite the scheduler, conflict check and topological sort by file and line.",
+        "Identify one boundary case the existing tests miss."
+      ]
+    },
+    {
+      "id": "sample",
+      "title": "Verify usage totals",
+      "role": "explore",
+      "objective": "Add up the example log by hand. Check whether cached input and reasoning are counted twice.",
+      "depends_on": [],
+      "reads": [
+        "workbench/usage.py",
+        "examples/usage-demo.jsonl"
+      ],
+      "writes": [],
+      "acceptance": [
+        "List input, output and total for both snapshots.",
+        "Explain how cumulative snapshots interact with incremental events."
+      ]
+    },
+    {
+      "id": "sources",
+      "title": "Check handbook sources",
+      "role": "research",
+      "objective": "Trace the recommendations to primary sources. Separate project conventions from documented product behavior.",
+      "depends_on": [],
+      "reads": [
+        "library/notes.json",
+        "library/SOURCES.md"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Link two notes to their supporting sources.",
+        "List any claims that exceed the evidence."
+      ]
+    },
+    {
+      "id": "plan-test",
+      "title": "Test the scheduler",
+      "role": "build",
+      "objective": "Add small regression cases for out-of-order dependencies and overlapping paths.",
+      "depends_on": [
+        "map"
+      ],
+      "reads": [
+        "workbench/planner.py"
+      ],
+      "writes": [
+        "tests/test_local_schedule.py"
+      ],
+      "acceptance": [
+        "Cover two permissible combinations and one conflict.",
+        "Record the command and its result."
+      ]
+    },
+    {
+      "id": "meter-test",
+      "title": "Test usage accounting",
+      "role": "build",
+      "objective": "Use synthetic events to cover repeated snapshots, resets and broken lines.",
+      "depends_on": [
+        "sample"
+      ],
+      "reads": [
+        "workbench/usage.py"
+      ],
+      "writes": [
+        "tests/test_local_meter.py"
+      ],
+      "acceptance": [
+        "Keep personal logs and credentials out of the test.",
+        "Specify the expected totals before and after each reset."
+      ]
+    },
+    {
+      "id": "recheck",
+      "title": "Review regression coverage",
+      "role": "verify",
+      "objective": "Run the scheduling and accounting tests independently and check whether the assertions expose incorrect behavior.",
+      "depends_on": [
+        "plan-test",
+        "meter-test"
+      ],
+      "reads": [
+        "workbench",
+        "tests"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Record command, exit code and passed count.",
+        "Describe one fault and the assertion expected to detect it."
+      ]
+    },
+    {
+      "id": "docs",
+      "title": "Verify the quickstart",
+      "role": "verify",
+      "objective": "Follow the documentation as a first-time user. Locate stale commands or missing paths.",
+      "depends_on": [
+        "sources"
+      ],
+      "reads": [
+        "README.md",
+        "playbooks"
+      ],
+      "writes": [],
+      "acceptance": [
+        "List commands and prerequisites.",
+        "Check referenced examples and required files."
+      ]
+    },
+    {
+      "id": "release",
+      "title": "Prepare release handoff",
+      "role": "verify",
+      "objective": "Sort the findings into verified, outstanding and untested. Give the next reviewer a short action list.",
+      "depends_on": [
+        "recheck",
+        "docs"
+      ],
+      "reads": [
+        "tests",
+        "README.md"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Cite the upstream evidence.",
+        "Mention untested environments and remaining risks."
+      ]
+    }
+  ],
+  "language": "en"
+}

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "memory-lab",
+    "category": "Context",
+    "title": "What happens to evidence when you reopen a task?",
+    "summary": "Keep current evidence in the task brief and preserve earlier results in the history for review.",
+    "body": "In Generative Agents, agents record experiences in a memory stream and use relevance to help decide what to retrieve. In a codebase, even recent evidence can go stale. Yesterday’s passing tests can explain a decision, but an upstream API change calls for a fresh run.\n\nIn workbench/core.py, task_prompt includes the current notes and evidence from direct dependencies. When you reopen a task, transition in workbench/state.py clears its current evidence and resets all downstream tasks to pending. The history retains the earlier evidence so you can reconstruct the decision.\n\nThe lab starts and finishes map and plan-test, saving each change. After it reloads revision 4, the plan-test brief includes map.py:40. Reopening map sends plan-test back to pending and removes that reference from the brief. The workbench does not detect external file changes, so you need to reopen affected tasks yourself.",
+    "steps": [
+      "Find the assertion that checks for map.py:40 in the brief after both tasks finish.",
+      "python experiments/labs/memory.py",
+      "Confirm that plan-test returns to pending and trace map.py:40 to the earlier history entry."
+    ],
+    "pitfall": "Copying a previous test result into a new brief can make stale evidence look current. Rerun the affected checks before accepting the change.",
+    "sources": [
+      {
+        "title": "Generative Agents: Interactive Simulacra of Human Behavior",
+        "url": "https://arxiv.org/abs/2304.03442"
+      }
+    ],
+    "lab": "memory"
+  },
+  {
+    "id": "context-lab",
+    "category": "Context",
+    "title": "Fit the target function into 400 characters",
+    "summary": "Compare an excerpt from the start of a file with one centered on a known symbol.",
+    "body": "Lost in the Middle studies how the position of information affects long-context tasks. When reading code, you first need to decide which lines to include. The opening lines may cover imports and constants while the function you need sits hundreds of lines below.\n\nIn workbench/contextpack.py, _section starts at the first matching line and expands in both directions. Without a keyword, it starts at the top. Use the file opening to inspect imports or configuration and a symbol name to locate a specific function.\n\nThe lab puts the only function, exact_target, on line 301 after 300 comment lines. Both excerpts fit the 400-character budget. Only the keyword search includes the definition and its original line number. This checks whether the definition is visible. It does not measure model comprehension.",
+    "steps": [
+      "Check how memory.py places exact_target after 300 comment lines in example.py.",
+      "python experiments/labs/memory.py",
+      "Compare hit and characters for both excerpts. Check that only the keyword search reports hit=True."
+    ],
+    "pitfall": "A comment or another symbol with the same name can match first. Read the full relevant implementation before editing.",
+    "sources": [
+      {
+        "title": "Lost in the Middle: How Language Models Use Long Contexts",
+        "url": "https://arxiv.org/abs/2307.03172"
+      }
+    ],
+    "lab": "memory"
+  }
+]

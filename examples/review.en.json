@@ -1,0 +1,73 @@
+{
+  "language": "en",
+  "title": "Review the workflow planner",
+  "goal": "Check whether overlapping file scopes serialize correctly, then record the evidence.",
+  "max_parallel": 3,
+  "tasks": [
+    {
+      "id": "inspect-planner",
+      "title": "Trace conflict checks",
+      "objective": "Follow how the planner compares read and write paths.",
+      "role": "explore",
+      "depends_on": [],
+      "reads": [
+        "workbench/planner.py"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Cite the overlap rule with a file and line number."
+      ]
+    },
+    {
+      "id": "inspect-tests",
+      "title": "Inspect planner tests",
+      "objective": "Find coverage for nested paths and read-only overlap.",
+      "role": "explore",
+      "depends_on": [],
+      "reads": [
+        "tests/test_planner.py"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Identify the relevant tests and any missing case."
+      ]
+    },
+    {
+      "id": "verify-review",
+      "title": "Verify both findings",
+      "objective": "Compare the implementation with its tests and flag any discrepancy.",
+      "role": "verify",
+      "depends_on": [
+        "inspect-planner",
+        "inspect-tests"
+      ],
+      "reads": [
+        "workbench/planner.py",
+        "tests/test_planner.py"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Give a reproducible case and state which checks were run."
+      ]
+    },
+    {
+      "id": "handoff",
+      "title": "Prepare handoff",
+      "objective": "Record the verified review summary for the next engineer.",
+      "role": "build",
+      "depends_on": [
+        "verify-review"
+      ],
+      "reads": [
+        "workbench/planner.py",
+        "tests/test_planner.py"
+      ],
+      "writes": [
+        "docs/review-summary.md"
+      ],
+      "acceptance": [
+        "Include findings, evidence and a verification command."
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "title": "Agent 文献证据综述",
+  "goal": "围绕 Agent 主题形成可追溯的文献证据综述，区分原始证据、复现与推断；示例目录需按实际替换。",
+  "max_parallel": 3,
+  "tasks": [
+    {"id":"question","title":"拆解研究问题与纳入标准","role":"research","objective":"把主题拆成定义、方法、评测和局限问题，规定时间范围、来源类型与排除规则。","depends_on":[],"reads":["library/SOURCES.md","library/notes.json"],"writes":[],"acceptance":["给出可执行检索问题和纳入标准","记录已有资料的来源与空白"]},
+    {"id":"collect","title":"收集原始论文与数据证据","role":"research","objective":"按纳入标准检索论文、基准和技术报告，记录标题、版本、链接、方法、数据集和可复核定位。","depends_on":["question"],"reads":["library/SOURCES.md","library/notes.json"],"writes":[],"acceptance":["每条证据有完整书目信息和来源定位","标记预印本、同行评审和二手材料"]},
+    {"id":"extract","title":"提取方法与结果字段","role":"research","objective":"从入选来源提取任务设置、Agent 结构、基线、指标、样本量和限制，保留原文页码或段落定位。","depends_on":["collect"],"reads":["library/notes.json","library/SOURCES.md"],"writes":[],"acceptance":["使用统一字段记录可比信息","缺失值显式写为未报告而非猜测"]},
+    {"id":"counter","title":"独立检索反例与复现","role":"research","objective":"按同一纳入标准检索负面结果、独立复现和勘误，记录与原始结论冲突的条件。","depends_on":["question"],"reads":["library/SOURCES.md"],"writes":[],"acceptance":["提供检索词、日期与来源","未找到反例时说明检索覆盖面"]},
+    {"id":"synthesize","title":"比较证据并识别分歧","role":"research","objective":"按研究问题比较结果，检查指标口径、数据泄漏、复现条件和相互矛盾结论，形成证据等级。","depends_on":["extract","counter"],"reads":["library/notes.json","library/SOURCES.md"],"writes":[],"acceptance":["每个综合结论链接到至少两条证据或注明单一来源","明确相关性、因果性和外推边界"]},
+    {"id":"handoff","title":"形成综述交接提纲","role":"verify","objective":"核验引用可追溯性与数字一致性，输出主代理可直接扩写的综述结构、证据表和未覆盖问题。","depends_on":["synthesize"],"reads":["library/notes.json","library/SOURCES.md"],"writes":[],"acceptance":["逐条抽查来源定位和关键数字","列出检索日期、局限与待补证据"]}
+  ]
+}

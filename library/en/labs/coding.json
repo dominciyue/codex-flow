@@ -1,0 +1,42 @@
+[
+  {
+    "id": "coding-lab",
+    "title": "What does status=done prove?",
+    "category": "Verification",
+    "summary": "Remove the evidence from a completed task and see which check catches the error.",
+    "body": "SWE-bench uses executable tests to evaluate fixes for real repository issues. You can test a completion check the same way by giving it two records that differ only in the evidence they contain.\n\nIn workbench/state.py, transition requires a summary and evidence to finish a task. The lab copies a valid record and empties its evidence list. Checking status alone still returns True. Calling statuses runs _check, which accepts the original and raises ValueError on the copy.\n\nThe two True values in the output mean different things. The first says the narrow check passed. The second says the full check caught the injected error. To verify that the evidence supports the claim, rerun the command or inspect its original output.",
+    "steps": [
+      "Compare the good and bad records in coding_demo.",
+      "python experiments/labs/coding.py",
+      "Trace each True value back to its check and identify which one detected the missing evidence."
+    ],
+    "pitfall": "Checking status alone lets a corrupted record pass. This synthetic example tests the validator and cannot establish a model’s success rate.",
+    "sources": [
+      {
+        "title": "SWE-bench: Can Language Models Resolve Real-World GitHub Issues?",
+        "url": "https://arxiv.org/abs/2310.06770"
+      }
+    ],
+    "lab": "coding"
+  },
+  {
+    "id": "inference-lab",
+    "title": "When should you stop testing candidates?",
+    "category": "Usage",
+    "summary": "Compare taking the first candidate with testing up to three and stopping at the first pass.",
+    "body": "Research on self-consistency asks when to stop sampling answers. If you have a reliable regression test, you can use a simpler stopping rule. Check candidates in order until one passes or you exhaust the budget.\n\nIn experiments/labs/coding.py, select_demo fixes the outcomes and costs for A, B and C. Taking the first candidate gives you A, which fails. With a three-attempt limit, the loop checks A, accepts B on the second attempt and skips C. The two checks cost 120 + 150 = 270 synthetic units.\n\nBefore adopting this rule, check whether the test covers the failures you care about. A weak assertion can stop the search as soon as a flawed candidate passes.",
+    "steps": [
+      "Inspect the fixed outcomes, costs and attempt limit in select_demo.",
+      "python experiments/labs/coding.py",
+      "Confirm that the loop selects B after two attempts and excludes C from the total cost."
+    ],
+    "pitfall": "The outcomes are scripted. They cannot establish reasoning quality, and the cost units have no conversion to tokens or weekly usage.",
+    "sources": [
+      {
+        "title": "Optimal Self-Consistency for Efficient Reasoning with Large Language Models",
+        "url": "https://arxiv.org/abs/2511.12309"
+      }
+    ],
+    "lab": "coding"
+  }
+]

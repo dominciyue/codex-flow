@@ -1,0 +1,83 @@
+# Codex Flow
+
+[![CI](https://github.com/dominciyue/codex-flow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dominciyue/codex-flow/actions/workflows/ci.yml)
+
+[English](README.md) · [下载最新版](https://github.com/dominciyue/codex-flow/releases/latest) · [计划格式](docs/plan-format.md) · [工作流模板](recipes/README.md) · [贡献指南](CONTRIBUTING.md)
+
+**把一个仓库拆成可并行审查的任务，最后交付一份带证据的记录。** Codex Flow 根据依赖和文件范围安排批次，生成任务简报，记录阻塞与验收结果。你可以在网页、命令行或只读 MCP 客户端中查看进度。
+
+Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT 许可
+
+![任务看板展示四个批次、首批三项并行任务和当前任务的验收条件](docs/images/dashboard.zh-CN.png)
+
+## 先用示例试一遍
+
+在 Python 虚拟环境中安装 [1.1.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.1.0)，然后启动本地示例。
+
+```sh
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.1.0/codex_flow_workbench-1.1.0-py3-none-any.whl
+codex-flow serve --port 0 --open
+```
+
+也可以免安装运行。解压源码包，进入含有 `pyproject.toml` 的目录，运行下列命令。Windows 还可双击 [Start.cmd](Start.cmd)。
+
+```sh
+python -m workbench serve --port 0 --open
+```
+
+点 **本批简报** 查看三个相互独立的任务。选中 **核对统计口径**，对照 **用量与评测** 页的合成示例检查验收条件。网页的“开始任务”只更新进度，不调用模型。终端按 Ctrl+C 停止服务。
+
+## 在自己的项目里使用
+
+在源码目录的虚拟环境里运行 `python -m pip install .`，也可用 `pipx install .`。如果已经下载 wheel，可使用 `python -m pip install --no-index 文件路径` 离线安装。
+
+切换到**要审查的项目根目录**，运行以下命令。
+
+```sh
+codex-flow init --lang zh --preview
+codex-flow init --lang zh
+codex-flow status
+codex-flow serve --port 0 --open
+```
+
+预览只检查文件名和元数据，不写文件，也不执行项目代码。初始化会创建 `.workbench/plan.json`，已有计划不会被覆盖。扫描会选取配置、测试和最多四个源码区域，跳过隐藏项、常见依赖、链接与疑似凭据文件。请先检查所选范围。默认并行上限是 3，可在创建时用 `--max-parallel 2` 调整。
+
+如果根目录有 `README.md`、`main.py` 和 `tests/test_main.py`，首批可以并行审查配置、源码与测试。三份结果齐备后，`synthesis` 任务负责汇总。以下示例展示如何记录配置审查。录入前请核对实际行号和结论。
+
+```sh
+codex-flow brief config
+codex-flow start config
+codex-flow finish config --note "已检查文档中的项目入口" --evidence "README.md:1"
+codex-flow report --out handoff.md
+```
+
+用 `block 任务编号 --note 原因` 记录阻塞，用 `retry 任务编号` 重新排队。若结论有变，先结束运行中的下游任务，再用 `reopen 任务编号 --note 原因` 重开。下游当前证据会失效，历史仍可追溯。
+
+## 按需使用自动化
+
+| 目标 | 命令 |
+|---|---|
+| 查看静态批次、依赖最长链和文件冲突 | `codex-flow check` |
+| 在简报中加入带行号的源码摘录 | `codex-flow brief config --pack --budget 2400` |
+| 预览本批只读任务的命令和提示词 | `codex-flow dispatch` |
+| 核对 Git 改动是否落在声明范围内 | `codex-flow changes` |
+| 查询手册或运行离线实验 | `codex-flow search 上下文` · `codex-flow lab planning` |
+| 接入只读 MCP | [配置说明](playbooks/mcp.md) |
+
+**只有明确加入 `--execute` 才会启动真实派发。** 请在可信 Git 仓库中先检查计划和预览。执行需要已登录且兼容的 Codex CLI，可能使用网络、消耗账户额度或产生费用。Windows 需要原生 `codex.exe`。可用 `--task` 限定任务，单批最多六项。派发不会替你更改进度或确认结论。
+
+`--model`、`--effort` 和 `--speed fast` 只对当批生效，省略时沿用使用者的配置。详见[派发指南](playbooks/dispatch.md)。开发任务可参考[四套模板](recipes/README.md)。为每个 build 任务声明写入路径，再由获授权的人或代理实施。路径约定用于协调工作，不能隔离系统权限。
+
+## 数据与边界
+
+- 计划使用 [JSON 格式](docs/plan-format.md)。两个只读任务可以同时查看同一文件，写入与读写范围重叠时会分批。调度优先处理较长的下游依赖链，不估算实际耗时。
+- 默认查找项目中的 `.workbench/plan.json`。找不到时可体验示例，真实派发会拒绝隐式使用示例。可用 `--plan` 指定计划，用 `--state` 保存独立进度。
+- 状态保存在计划旁边的 `*.state.json`。演示进度和网页另存的计划在工作目录的 `.workbench/` 下。建议按项目需要忽略该目录。更改已验证的计划前请先另存。
+- 网页只监听 `127.0.0.1`，适合可信设备。用量和评测默认展示合成数据。仅在启动时通过 `serve --log 文件` 指定日志才会读取它。统计值仅供估算，工作台不会查询账户余额。
+- 分享前检查路径、摘录和交接记录，过滤规则可能漏掉敏感内容。证据是否成立需要人工核验。
+
+## 扩展与贡献
+
+可参考[操作规范与技能](playbooks/README.md)、[来源与论文](library/SOURCES.md)、[离线实验](experiments/benchmarks.md)和[验证清单](VERIFICATION.md)。安装 Git 后，从源码目录运行 `python -m unittest discover -v`。开发检查见[贡献指南](CONTRIBUTING.md)，敏感问题请按[安全策略](SECURITY.md)私下报告。
+
+Codex Flow 是独立社区项目，与 OpenAI 无隶属关系。项目采用 [MIT 许可证](LICENSE)。

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "memory-lab",
+    "category": "上下文",
+    "title": "重开任务后，哪些记忆还有效？",
+    "summary": "让近期简报保留有效证据，让长期记录保留决策来由。",
+    "body": "Generative Agents 把经历写入记忆流，按相关性等因素取回片段。在工程任务中，最近的记录也可能过期。比如上游刚改了接口，昨天的回归结论依然能解释历史，却不能证明今天的实现可用。\n\n工作台用两条路径读取记忆。workbench/core.py 的 task_prompt 只选直接依赖的当前摘要和证据。workbench/state.py 的 transition 在重开时清理上游当前证据、重置全部下游，同时把旧证据留在 history 中。前者适合继续工作，后者适合追查为何重新验收。\n\n实验保存两个任务共四次状态变化并重新加载。重开 map 后，plan-test 回到等待状态，旧证据从简报消失。系统不会侦测外部文件变更，仍需由负责人发起重开。",
+    "steps": [
+      "观察两项任务完成后的简报。",
+      "python experiments/labs/memory.py",
+      "比较当前证据与历史事件。"
+    ],
+    "pitfall": "把历史测试记录直接复制成新版本的验收结论。",
+    "sources": [
+      {
+        "title": "Generative Agents: Interactive Simulacra of Human Behavior",
+        "url": "https://arxiv.org/abs/2304.03442"
+      }
+    ],
+    "lab": "memory"
+  },
+  {
+    "id": "context-lab",
+    "category": "上下文",
+    "title": "把有限上下文留给目标函数",
+    "summary": "对比从文件头截取和按关键词定位两种策略。",
+    "body": "Lost in the Middle 研究了信息位置对长上下文任务的影响。已知文件里有目标内容，也需要解决把哪些行交给模型的问题。读源码时，文件头通常有导入和常量，业务函数却可能出现在数百行之后。\n\nworkbench/contextpack.py 的 _section 在有关键词时先找命中行，再向两侧扩展。没有关键词时从头开始。前者适合已知符号，后者适合查看模块开头的配置和导入。\n\n实验构造一个有 301 行的文件，把唯一的函数定义放在最后。预算均为 400 字符，普通摘录漏掉定义，定向摘录保留了原始行号。此实验只测可见性，无法证明模型理解提升。重名函数和注释也会干扰首次命中。",
+    "steps": [
+      "确认文件末尾的第 301 行是目标。",
+      "python experiments/labs/memory.py",
+      "检查 hit 和字符预算，再决定是否需要读完整实现。"
+    ],
+    "pitfall": "关键词定位适合探索。修改代码前仍需读完整相关实现。",
+    "sources": [
+      {
+        "title": "Lost in the Middle: How Language Models Use Long Contexts",
+        "url": "https://arxiv.org/abs/2307.03172"
+      }
+    ],
+    "lab": "memory"
+  }
+]

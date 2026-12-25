@@ -1,0 +1,46 @@
+[
+  {
+    "id": "plan-lab",
+    "title": "依赖图规划：拓扑波次与链式关键路径",
+    "category": "编排",
+    "summary": "用依赖图把可并行任务分波次，并观察链式依赖如何拉长关键路径。",
+    "body": "LLMCompiler 将计划、任务分发和执行拆开，让无依赖的工具调用可以并行。工作台采用其中的依赖图思路。计划由人或代理事先写出，调度器不需要模型参与。\n\nworkbench/planner.py 的 waves 先检查拓扑关系，再优先调度下游链较长的任务。analyze 按任务数给出最长链。如果 B 只读取另一份资料，把 A 写成它的前置条件就会无端增加等待。反过来，若 B 使用 A 的结论，省略依赖会让 B 过早开始。\n\n实验在上限 3 下比较四项任务。四个独立任务排成 2 批，四个串行任务排成 4 批。最长链分别为 1 和 4。仅当真实依赖允许时，拆分才有价值。",
+    "steps": [
+      "构造独立与链式依赖图",
+      "python experiments/labs/planning.py",
+      "比较 waves 与 critical_path"
+    ],
+    "pitfall": "不要把波次数当作真实墙钟时间；任务耗时、资源异构和通信开销未建模。",
+    "sources": [
+      {
+        "title": "An LLM Compiler for Parallel Function Calling · ICML 2024",
+        "url": "https://proceedings.mlr.press/v235/kim24y.html"
+      }
+    ],
+    "lab": "planning"
+  },
+  {
+    "id": "parallel-lab",
+    "title": "多代理协作：读读共享与写入互斥",
+    "category": "编排",
+    "summary": "用读写集合冲突检测展示读读可并发而写入必须互斥。",
+    "body": "经典读者与写者问题讨论共享资源何时能被多个使用者同时访问。两个代理都读同一个源文件时，串行会增加等待。如果一个代理正在写这个文件，另一个代理可能读到中间结果。\n\nworkbench/planner.py 的 conflict 双向检查写入路径与另一任务的读写范围。workbench/state.py 的 transition 在启动时还会与正在运行的任务复查。两个读取 data.txt 的任务能同时开始，随后申请写入同一文件的任务会被拒绝。\n\n这里依赖任务声明。框架没有拦截系统调用，也没有公平排队保证。如果只读测试暗中生成缓存或快照，应先把副作用移到独立目录。",
+    "steps": [
+      "建立读读与读写任务",
+      "python experiments/labs/planning.py",
+      "检查成功启动与冲突断言"
+    ],
+    "pitfall": "读取同一文件只有在不产生写入或隐含副作用时才安全；路径重叠按大小写折叠判断。",
+    "sources": [
+      {
+        "title": "Concurrent Control with “Readers” and “Writers” · Courtois 等",
+        "url": "https://doi.org/10.1145/362759.362813"
+      },
+      {
+        "title": "Operating Systems: Process Synchronization（Readers-Writers）",
+        "url": "https://www.cs.uic.edu/~jbell/CourseNotes/OperatingSystems/5_Synchronization.html"
+      }
+    ],
+    "lab": "planning"
+  }
+]

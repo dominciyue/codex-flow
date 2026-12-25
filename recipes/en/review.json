@@ -1,0 +1,102 @@
+{
+  "title": "Read-only code review",
+  "goal": "Review a service and deliver prioritized, reproducible findings without changing the working tree.",
+  "max_parallel": 3,
+  "tasks": [
+    {
+      "id": "scope",
+      "title": "Define the review scope",
+      "role": "explore",
+      "objective": "Identify public entry points, configuration and test boundaries. Record the revision and exclusions.",
+      "depends_on": [],
+      "reads": [
+        "src/index.ts",
+        "src/config.ts",
+        "tests/index.test.ts"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Trace one entry point to its implementation by file and line.",
+        "List excluded directories."
+      ]
+    },
+    {
+      "id": "security",
+      "title": "Check input and permission contracts",
+      "role": "explore",
+      "objective": "Compare existing validation, authorization, log redaction and error handling with the service contract.",
+      "depends_on": [
+        "scope"
+      ],
+      "reads": [
+        "src/index.ts",
+        "src/auth.ts",
+        "package.json"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Record evidence, impact and conditions for each finding.",
+        "Distinguish observations from inferences."
+      ]
+    },
+    {
+      "id": "reliability",
+      "title": "Review reliability",
+      "role": "explore",
+      "objective": "Trace timeouts, retries, concurrency, shutdown and resource cleanup. Identify missing test coverage.",
+      "depends_on": [
+        "scope"
+      ],
+      "reads": [
+        "src/worker.ts",
+        "src/client.ts",
+        "tests"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Cite the main control flow by file and line.",
+        "Identify existing and missing safeguards."
+      ]
+    },
+    {
+      "id": "synthesize",
+      "title": "Reconcile and prioritize findings",
+      "role": "verify",
+      "objective": "Check both reviews, remove duplicates and rank items by likelihood, impact and cost to address.",
+      "depends_on": [
+        "security",
+        "reliability"
+      ],
+      "reads": [
+        "src/index.ts",
+        "src/auth.ts",
+        "src/worker.ts"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Retain the original location for each observation.",
+        "Flag assumptions and recommend targeted tests."
+      ]
+    },
+    {
+      "id": "report",
+      "title": "Deliver the review",
+      "role": "verify",
+      "objective": "Prepare a text handoff covering scope, findings, reproduction steps, positive observations and gaps.",
+      "depends_on": [
+        "synthesize"
+      ],
+      "reads": [
+        "src/index.ts",
+        "src/auth.ts",
+        "src/worker.ts"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Describe only changes that actually happened.",
+        "Give file and line references or symbol names for high-priority items."
+      ]
+    }
+  ],
+  "language": "en"
+}

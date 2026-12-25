@@ -1,0 +1,6 @@
+[
+  {"case":"synthetic-1","variant":"baseline","seconds":2.4,"tokens":120,"passed":true,"retries":0},
+  {"case":"synthetic-1","variant":"candidate","seconds":1.8,"tokens":150,"passed":true,"retries":0},
+  {"case":"synthetic-2","variant":"baseline","seconds":3.0,"tokens":100,"passed":false,"retries":1},
+  {"case":"synthetic-2","variant":"candidate","seconds":2.9,"tokens":130,"passed":true,"retries":1}
+]

@@ -1,0 +1,103 @@
+{
+  "title": "Fix an intermittent concurrency failure",
+  "goal": "Reconstruct an intermittent failure and verify a fix with a repeatable execution order.",
+  "max_parallel": 4,
+  "tasks": [
+    {
+      "id": "reproduce",
+      "title": "Reconstruct the failure timeline",
+      "role": "explore",
+      "objective": "Compare an existing failure log with the worker and concurrency tests. Record conditions that change the outcome.",
+      "depends_on": [],
+      "reads": [
+        "src/worker.ts",
+        "tests/concurrency.test.ts",
+        "logs/failure.log"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Cite the relevant log or source lines.",
+        "Separate reproducible steps from hypotheses."
+      ]
+    },
+    {
+      "id": "race",
+      "title": "Trace shared state independently",
+      "role": "explore",
+      "objective": "Trace object lifetime, retries, cancellation and lock ordering across the queue and worker.",
+      "depends_on": [],
+      "reads": [
+        "src/worker.ts",
+        "src/queue.ts",
+        "src/state.ts"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Describe the observed sequence of calls.",
+        "Give a counterexample or an open check for each suspected cause."
+      ]
+    },
+    {
+      "id": "testcase",
+      "title": "Create a deterministic regression test",
+      "role": "build",
+      "objective": "Control scheduling in an isolated test that captures the confirmed sequence without external services.",
+      "depends_on": [
+        "reproduce",
+        "race"
+      ],
+      "reads": [
+        "tests/concurrency.test.ts",
+        "src/worker.ts"
+      ],
+      "writes": [
+        "tests/race-regression.test.ts"
+      ],
+      "acceptance": [
+        "Demonstrate the failure or state its observed frequency.",
+        "Control the order of cancellation and retries."
+      ]
+    },
+    {
+      "id": "fix",
+      "title": "Fix synchronization",
+      "role": "build",
+      "objective": "Change the smallest relevant state transition and document its locking boundary.",
+      "depends_on": [
+        "testcase"
+      ],
+      "reads": [
+        "src/worker.ts",
+        "src/queue.ts",
+        "tests/race-regression.test.ts"
+      ],
+      "writes": [
+        "src/worker.ts"
+      ],
+      "acceptance": [
+        "Show the regression failing before and passing after the fix.",
+        "Check for duplicate work, deadlock and leaked cancellation."
+      ]
+    },
+    {
+      "id": "stress",
+      "title": "Check under load and failure",
+      "role": "verify",
+      "objective": "Exercise normal operation, cancellation, timeout and retry paths. Compare error propagation and throughput.",
+      "depends_on": [
+        "fix"
+      ],
+      "reads": [
+        "src/worker.ts",
+        "tests/race-regression.test.ts",
+        "tests/concurrency.test.ts"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Report run counts, failure rate and test results.",
+        "Cover each of the four paths or mark the gap."
+      ]
+    }
+  ],
+  "language": "en"
+}

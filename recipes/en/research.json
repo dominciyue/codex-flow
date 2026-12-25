@@ -1,0 +1,114 @@
+{
+  "title": "Review evidence on AI agents",
+  "goal": "Compare original studies, replication attempts and interpretations for a focused question about AI agents.",
+  "max_parallel": 3,
+  "tasks": [
+    {
+      "id": "question",
+      "title": "Define the research question",
+      "role": "research",
+      "objective": "Set inclusion criteria, dates, source types and exclusions for a question about methods or evaluation.",
+      "depends_on": [],
+      "reads": [
+        "library/SOURCES.md",
+        "library/en/notes.json"
+      ],
+      "writes": [],
+      "acceptance": [
+        "List search questions and selection criteria.",
+        "Identify available sources and gaps."
+      ]
+    },
+    {
+      "id": "collect",
+      "title": "Collect primary evidence",
+      "role": "research",
+      "objective": "Review eligible papers, benchmarks and technical reports. Capture versions, links, methods and datasets.",
+      "depends_on": [
+        "question"
+      ],
+      "reads": [
+        "library/SOURCES.md",
+        "library/en/notes.json"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Include a citation and precise location for each claim.",
+        "Label preprints, reviewed work and secondary material."
+      ]
+    },
+    {
+      "id": "extract",
+      "title": "Extract comparable results",
+      "role": "research",
+      "objective": "Record agent design, tasks, baseline, metrics, sample size and limitations with page references.",
+      "depends_on": [
+        "collect"
+      ],
+      "reads": [
+        "library/en/notes.json",
+        "library/SOURCES.md"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Apply the same fields across sources.",
+        "Mark missing information as unreported."
+      ]
+    },
+    {
+      "id": "counter",
+      "title": "Look for counterexamples",
+      "role": "research",
+      "objective": "Check for corrections, negative results and independent replications under the same selection criteria.",
+      "depends_on": [
+        "question"
+      ],
+      "reads": [
+        "library/SOURCES.md"
+      ],
+      "writes": [],
+      "acceptance": [
+        "List queries, dates and sources.",
+        "Describe coverage even if no counterexample was found."
+      ]
+    },
+    {
+      "id": "synthesize",
+      "title": "Compare the evidence",
+      "role": "research",
+      "objective": "Compare metrics, possible leakage, replication conditions and contradictory results.",
+      "depends_on": [
+        "extract",
+        "counter"
+      ],
+      "reads": [
+        "library/en/notes.json",
+        "library/SOURCES.md"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Use two sources per conclusion or label it as single-source.",
+        "Distinguish association, causation and limits on generalization."
+      ]
+    },
+    {
+      "id": "handoff",
+      "title": "Prepare the review outline",
+      "role": "verify",
+      "objective": "Verify citations and figures, then return an outline, evidence table and unanswered questions.",
+      "depends_on": [
+        "synthesize"
+      ],
+      "reads": [
+        "library/en/notes.json",
+        "library/SOURCES.md"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Spot-check source locations and key numbers.",
+        "Include search dates, limitations and remaining evidence needs."
+      ]
+    }
+  ],
+  "language": "en"
+}

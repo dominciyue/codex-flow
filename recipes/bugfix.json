@@ -1,0 +1,12 @@
+{
+  "title": "间歇性并发故障修复",
+  "goal": "定位并修复已有服务中的间歇性并发故障，保留可重复的时序证据；示例目录需按实际项目替换。",
+  "max_parallel": 4,
+  "tasks": [
+    {"id":"reproduce","title":"收集故障时序与复现条件","role":"explore","objective":"检查日志、并发测试、锁和共享状态，提取失败时间线、概率与环境变量，尝试最小复现。","depends_on":[],"reads":["src/worker.ts","tests/concurrency.test.ts","logs/failure.log"],"writes":[],"acceptance":["给出失败样本的 file:line 或日志行","明确稳定复现与仅推断部分"]},
+    {"id":"race","title":"独立审计共享状态竞态","role":"explore","objective":"沿调用链追踪共享对象、生命周期、取消和重试路径，寻找数据竞争、重复提交或锁顺序问题。","depends_on":[],"reads":["src/worker.ts","src/queue.ts","src/state.ts"],"writes":[],"acceptance":["绘制关键调用顺序文字证据","每个候选根因包含反证或待验证点"]},
+    {"id":"testcase","title":"建立确定性回归夹具","role":"build","objective":"把已证实的时序压缩成隔离的回归测试或可控调度夹具，避免依赖真实外部服务。","depends_on":["reproduce","race"],"reads":["tests/concurrency.test.ts","src/worker.ts"],"writes":["tests/race-regression.test.ts"],"acceptance":["能在重复运行中捕获原故障或明确说明概率","夹具控制并发、取消和重试顺序"]},
+    {"id":"fix","title":"修复竞态并保持语义","role":"build","objective":"依据回归夹具实施最小同步或状态机修复，记录锁/队列边界，不顺手重构无关代码。","depends_on":["testcase"],"reads":["src/worker.ts","src/queue.ts","tests/race-regression.test.ts"],"writes":["src/worker.ts"],"acceptance":["回归测试先失败后通过的证据可复核","无新增死锁、重复处理或取消泄漏迹象"]},
+    {"id":"stress","title":"压力与反向场景验证","role":"verify","objective":"运行回归、并发压力和失败注入场景，检查吞吐、错误传播及旧行为，收集命令和结果。","depends_on":["fix"],"reads":["src/worker.ts","tests/race-regression.test.ts","tests/concurrency.test.ts"],"writes":[],"acceptance":["报告重复次数、失败率和测试输出","覆盖正常、取消、超时、重试四类路径"]}
+  ]
+}

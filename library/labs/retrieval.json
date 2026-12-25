@@ -1,0 +1,42 @@
+[
+  {
+    "id": "rag-lab",
+    "title": "RAG与知识库：局部词项检索和重排",
+    "category": "扩展",
+    "summary": "用 11 条中文笔记比较按字符匹配和按字段加权，检查前两条结果。",
+    "body": "Lewis 等人的 RAG 将外部检索与生成模型结合，使新知识可以从可更新的文档中取回。排查错误时可以先关掉生成环节，单独看检索器有没有找对材料。\n\nexperiments/labs/retrieval.py 的 retrieve 用标题和正文中与问题重复的字符数打分。候选策略额外给标题和摘要加权。两者共享一个拒答条件，所有标题与问题的重合字符都少于两个时返回空列表。\n\n本地两条可回答问题的前两名完全相同。对库外问题，两条路线均无返回。这个样本尚不足以说明加权有效。下一轮应加入同义改写和只在正文出现的术语，专门寻找误拒。",
+    "steps": [
+      "检查11条笔记和局部词项规则",
+      "python experiments/labs/retrieval.py",
+      "对照top-2命中与不可回答样本并解读"
+    ],
+    "pitfall": "把检索到片段或论文里的RAG结论误当成生成答案正确，更不能把本实验输出冒充真实模型效果。",
+    "sources": [
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "url": "https://arxiv.org/abs/2005.11401"
+      }
+    ],
+    "lab": "retrieval"
+  },
+  {
+    "id": "eval-lab",
+    "title": "模型评测：检索质量与不可回答样本",
+    "category": "验证",
+    "summary": "用配对比较同时观察两种检索路线的命中和拒答边界，避免把命中率当成完整答案质量。",
+    "body": "RAGChecker 将检索与生成的错误分开诊断。用户收到错误答案时，先确认依据有没有被取回，然后才检查模型有没有正确引用这些依据。\n\nworkbench/experiments.py 的 compare 要求每个案例同时有基线和候选结果。这里把可回答问题的前两名至少命中一个标准条目、不可回答问题返回空列表分别定义为通过。候选和基线均通过 3 项，差值为 0。实验没有调用模型，模型 token 数为 0，耗时字段没有采集，填 0 占位。\n\n只保存总通过数会丢失互相抵消的进步和退步，所以脚本也输出各题结果。真正评测模型时还要盲审引用、支持句以及无答案时的行为。",
+    "steps": [
+      "阅读compare的配对字段和校验规则",
+      "python experiments/labs/retrieval.py",
+      "查看每个top-2、passed及delta，记录小样本局限"
+    ],
+    "pitfall": "只看命中率会掩盖错引、幻觉和应拒答却强答的情况；不可回答集不能被当作真实生产分布。",
+    "sources": [
+      {
+        "title": "RAGChecker: A Fine-grained Framework for Diagnosing Retrieval-Augmented Generation",
+        "url": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/27245589131d17368cccdfa990cbf16e-Abstract-Datasets_and_Benchmarks_Track.html"
+      }
+    ],
+    "lab": "retrieval"
+  }
+]

@@ -1,0 +1,13 @@
+{
+  "title": "已有服务新增 CSV 导出",
+  "goal": "在不破坏现有 API 的前提下，为服务增加可复核的 CSV 导出能力；示例目录需按实际项目替换。",
+  "max_parallel": 3,
+  "tasks": [
+    {"id":"locate","title":"定位导出入口与契约","role":"explore","objective":"检查服务路由、数据模型、序列化约定和现有测试，标出导出入口及兼容性约束。","depends_on":[],"reads":["src/service.ts","tests/service.test.ts","docs/api.md"],"writes":[],"acceptance":["返回准确的 file:line、符号名和调用链","列出空值、逗号、引号和编码的现有约束"]},
+    {"id":"design","title":"核对 CSV 边界样例","role":"research","objective":"基于仓库依赖和既有格式工具，整理 RFC 4180 风格转义、列顺序、换行与错误响应的可执行样例。","depends_on":[],"reads":["package.json","src/service.ts","tests/fixtures.csv"],"writes":[],"acceptance":["每条建议绑定仓库证据或明确标为待确认","给出至少三类边界输入及预期输出"]},
+    {"id":"implement","title":"实现独立 CSV 导出模块","role":"build","objective":"按已确认契约新增导出实现和必要的单元测试，保持既有响应路径与公共签名不变。","depends_on":["locate","design"],"reads":["src/service.ts","src/models.ts","tests/service.test.ts"],"writes":["src/csv-export.ts","tests/csv-export.test.ts"],"acceptance":["覆盖字段顺序、引号转义、空值和换行","导出模块不改动既有 API 文件","测试可由项目现有测试入口运行"]},
+    {"id":"connect","title":"接入服务路由","role":"build","objective":"根据定位的路由契约调用导出模块，保持既有响应行为，增加服务级回归测试。","depends_on":["implement","locate"],"reads":["src/csv-export.ts","src/service.ts"],"writes":["src/service.ts","tests/service.test.ts"],"acceptance":["新增导出路径可从服务入口调用","既有请求的响应格式保持兼容"]},
+    {"id":"compat","title":"检查接入与兼容回归","role":"verify","objective":"独立检查新模块的调用接入、类型错误、旧接口响应和大数据量处理风险，并运行最小相关测试。","depends_on":["connect"],"reads":["src/csv-export.ts","tests/csv-export.test.ts","src/service.ts","tests/service.test.ts"],"writes":[],"acceptance":["报告实际命令与输出摘要","验证旧接口和新增导出各一条成功路径","指出未覆盖的性能或编码风险"]},
+    {"id":"handoff","title":"汇总证据与集成清单","role":"verify","objective":"依据前序结果整理主代理可执行的集成步骤、冲突检查和残余疑点，不直接修改文件。","depends_on":["compat"],"reads":["src/csv-export.ts","tests/csv-export.test.ts"],"writes":[],"acceptance":["提供 file:line 证据和测试结果","明确示例路径必须按实际替换"]}
+  ]
+}

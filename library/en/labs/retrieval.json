@@ -1,0 +1,42 @@
+[
+  {
+    "id": "rag-lab",
+    "title": "Does field weighting change the top two results?",
+    "category": "Extensions",
+    "summary": "Compare character overlap with field weighting on 11 Chinese notes and inspect the two highest-ranked matches.",
+    "body": "Lewis and colleagues combined retrieval with generation so a model could draw on an updatable collection of documents. When debugging a RAG system, first run retrieval on its own to see which sources the model would receive.\n\nIn experiments/labs/retrieval.py, retrieve counts distinct alphanumeric characters that the query shares with each note’s title and body combined. The candidate multiplies that score by 10, then adds 3 points per shared title character and 1 per shared summary character. Both methods return an empty list unless at least one title shares two distinct characters with the query.\n\nBoth methods return the same two notes in the same order for each answerable query. Both return an empty list for the question about rocket fuel. These cases show no ranking gain from weighting. Try paraphrases and terms found only in the body to see when the title rule filters out useful results.",
+    "steps": [
+      "Review the 11 notes in library/notes.json and the scoring rules in retrieve.",
+      "python experiments/labs/retrieval.py",
+      "Compare the baseline and candidate top2 lists for each query, including the empty lists for the rocket fuel question."
+    ],
+    "pitfall": "A relevant passage cannot guarantee a correct answer. This lab runs retrieval alone, so it cannot measure a model’s use of the evidence.",
+    "sources": [
+      {
+        "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+        "url": "https://arxiv.org/abs/2005.11401"
+      }
+    ],
+    "lab": "retrieval"
+  },
+  {
+    "id": "eval-lab",
+    "title": "Score retrieval when the collection has no answer",
+    "category": "Verification",
+    "summary": "Pair results by query to check both relevant hits and cases where the retriever should return nothing.",
+    "body": "RAGChecker diagnoses retrieval and generation errors separately. When an answer is wrong, first check whether the retriever found supporting material. Then check whether the model used and cited it accurately.\n\nIn workbench/experiments.py, compare requires one baseline and one candidate result per case. An answerable query passes if either of the top two results matches a reference ID. An unanswerable query passes only if the list is empty. Both methods pass all three cases, so the difference in pass counts is zero. The script uses zero tokens because it calls no model. Zero seconds is a placeholder for unmeasured runtime.\n\nAn improvement on one query can cancel out a regression on another. Inspect the per-query results alongside the totals. For a model evaluation, have reviewers assess citations, supporting passages and responses to unanswerable questions without knowing which system produced each answer.",
+    "steps": [
+      "Check how compare pairs rows by case and rejects missing or duplicate variants.",
+      "python experiments/labs/retrieval.py",
+      "Review top2 and passed for each pair, then verify that delta.passed is zero across the three cases."
+    ],
+    "pitfall": "Hit rates can hide incorrect citations, invented claims and unsupported answers. One synthetic unanswerable query cannot represent production traffic.",
+    "sources": [
+      {
+        "title": "RAGChecker: A Fine-grained Framework for Diagnosing Retrieval-Augmented Generation",
+        "url": "https://proceedings.neurips.cc/paper_files/paper/2024/hash/27245589131d17368cccdfa990cbf16e-Abstract-Datasets_and_Benchmarks_Track.html"
+      }
+    ],
+    "lab": "retrieval"
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "coding-lab",
+    "title": "自动化编程：证据驱动的状态验收",
+    "category": "验证",
+    "summary": "用单一路径与多样化断言对合成实现做可复现验收。",
+    "body": "SWE-bench 使用真实仓库问题和可执行测试评估代码修复。工作台借用它的一条经验，验收需要能区分正确与错误行为。在这里，任务显示完成和任务具备可检查的证据是两个独立条件。\n\nworkbench/state.py 的 transition 在完成时要求总结和证据。statuses 重新加载状态时还会通过 _check 核查约束。实验构造了一份完整状态，再清空证据列表。只检查 done 的断言会通过，读取完整状态的检查会拒绝坏样本。\n\n这是一次人为注入错误的离线实验。证据非空并不代表它支持结论，还要复跑命令或核对原始输出。",
+    "steps": [
+      "步骤一：构造正确与合成错误状态",
+      "python experiments/labs/coding.py",
+      "结果解读：比较单一路径和多样化断言的识别差异"
+    ],
+    "pitfall": "把 status=done 当作充分证据，或把合成实验的通过率冒充模型效果。",
+    "sources": [
+      {
+        "title": "SWE-bench: Can Language Models Resolve Real-World GitHub Issues?",
+        "url": "https://arxiv.org/abs/2310.06770"
+      }
+    ],
+    "lab": "coding"
+  },
+  {
+    "id": "inference-lab",
+    "title": "推理优化：有限预算下的候选筛选",
+    "category": "计量",
+    "summary": "模拟单次生成与测试反馈驱动的候选选择，并明确预算边界。",
+    "body": "关于自一致性采样的研究讨论了何时可以停止生成更多候选。本例采用另一种可解释的停止信号，在有可信回归测试时，按顺序检查候选，遇到首个通过者即停。\n\nexperiments/labs/coding.py 的 select_demo 固定了 A、B、C 三个合成候选。只取第一个会选择失败的 A。如果上限为三次，先验 A 再验 B，第二次通过后停止，合成成本为 120 + 150 = 270。第三个候选无需检查。\n\n提前停止要求测试足以代表真实目标。若断言漏掉了关键错误，更快通过反而会掩盖缺陷。合成成本仅用于比较策略，无法折算为真实 token 或周用量。",
+    "steps": [
+      "步骤一：冻结候选、反馈和预算",
+      "python experiments/labs/coding.py",
+      "结果解读：核对通过候选、尝试次数与提前停止"
+    ],
+    "pitfall": "把离线候选的回归通过当成模型推理质量，或忽略预算与测试 oracle 的前提。",
+    "sources": [
+      {
+        "title": "Optimal Self-Consistency for Efficient Reasoning with Large Language Models",
+        "url": "https://arxiv.org/abs/2511.12309"
+      }
+    ],
+    "lab": "coding"
+  }
+]

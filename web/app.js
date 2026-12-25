@@ -1,0 +1,820 @@
+"use strict";
+const $ = (s) => document.querySelector(s);
+const paths = {
+  board: "M3 4h7v7H3z M14 4h7v4h-7z M14 12h7v8h-7z M3 15h7v5H3z",
+  edit: "M4 20l5-1 12-12-4-4L5 15z M14 6l4 4 M13 20h8",
+  report: "M6 3h9l4 4v14H5V3h1 M14 3v5h5 M9 12h6 M9 16h5",
+  usage: "M4 20V9 M11 20V4 M18 20v-7 M2 20h20",
+  library: "M12 6Q7 2 2 5v15q5-3 10 0 5-3 10 0V5q-5-3-10 1v14",
+  explore: "M16 16l5 5 M18 10.5a7.5 7.5 0 1 1-15 0 7.5 7.5 0 1 1 15 0",
+  build: "M8 6l-6 6 6 6 M16 6l6 6-6 6 M14 3l-4 18",
+  verify: "M12 2l8 3v7q0 6-8 10-8-4-8-10V5z M8 12l3 3 5-6",
+  research: "M5 3h14v18H5z M9 7h6 M9 11h6 M9 15h3",
+  down: "M12 3v12 M7 10l5 5 5-5 M4 16v4h16v-4",
+  go: "M5 12h14 M14 7l5 5-5 5",
+  close: "M6 6l12 12M18 6L6 18",
+  plus: "M5 12h14 M12 5v14",
+  folder: "M3 6V4h7l2 3h9v13H3z M3 10h18",
+  refresh: "M21 4v6h-6 M3 20v-6h6 M20 10A8 8 0 0 0 5 7 M4 14a8 8 0 0 0 15 3",
+  copy: "M9 9h11v12H9z M5 15H3V3h11v2",
+  play: "M6 4l13 8-13 8z",
+  check: "M21 12a9 9 0 1 1-9-9 M9 11l3 3 8-9",
+  branch: "M5 4v12q0 3 3 3h11 M5 5h14 M16 2l3 3-3 3 M16 16l3 3-3 3",
+};
+const icon = (id, cls = "") =>
+  `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[id]}"/></svg>`;
+const esc = (v) =>
+  String(v ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
+const languageKey = "codex-flow.language";
+function preferredLanguage() {
+  try {
+    const saved = localStorage.getItem(languageKey);
+    if (saved === "en" || saved === "zh") return saved;
+  } catch {
+    // Storage may be disabled in a private browser session.
+  }
+  return /^zh/i.test(navigator.language || navigator.languages?.[0])
+    ? "zh"
+    : "en";
+}
+let language = preferredLanguage();
+const t = (en, zh) => (language === "zh" ? zh : en);
+const count = (n, noun, zh) =>
+  t(`${n} ${noun}${n === 1 ? "" : "s"}`, `${n} ${zh}`);
+const waveName = (n) => t(`Wave ${n}`, `第 ${n} 批`);
+let pages, names, verbs, roles;
+function localize() {
+  pages = {
+    board: t("Board", "任务看板"),
+    edit: t("Plan editor", "计划编排"),
+    report: t("Handoff", "交接记录"),
+    usage: t("Usage", "用量与评测"),
+    library: t("Guides", "技术手册"),
+  };
+  names = {
+    ready: t("Ready", "可开始"),
+    running: t("In progress", "进行中"),
+    blocked: t("Blocked", "已阻塞"),
+    done: t("Done", "已完成"),
+    pending: t("Waiting", "等待依赖"),
+  };
+  verbs = {
+    start: t("Start task", "开始任务"),
+    finish: t("Submit for review", "提交验收"),
+    block: t("Mark as blocked", "标记阻塞"),
+    retry: t("Requeue", "重新排队"),
+    reopen: t("Reopen task", "重开任务"),
+  };
+  roles = {
+    explore: t("Explore", "探索"),
+    build: t("Build", "开发"),
+    research: t("Research", "研究"),
+    verify: t("Verify", "验证"),
+  };
+  document.documentElement.lang = language;
+  const workspace = t("Workspace", "工作空间");
+  const local = t("Local workspace", "本地工作台");
+  document.title = "Codex Flow · " + local;
+  $(".sub").textContent = $(".crumb span").textContent = workspace;
+  $("#nav").setAttribute("aria-label", workspace);
+  $("#local").textContent = local;
+  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.1";
+  $("#language").value = language;
+  $("#language").setAttribute("aria-label", t("Language", "语言"));
+  $("#refresh").title = t("Refresh status", "刷新状态");
+  $("#refresh").setAttribute("aria-label", $("#refresh").title);
+  if ($("#loading"))
+    $("#loading").textContent = t("Loading local plan…", "正在读取本地计划…");
+}
+const btn = (act, title, ico = "", cls = "", val = "") =>
+  `<button class="${cls}" data-act="${act}" data-val="${esc(val)}">${ico ? icon(ico) : ""}${esc(title)}</button>`;
+const badge = (k) => `<span class="badge ${k}"><i></i>${names[k]}</span>`;
+const heading = (title, desc, actions = "") =>
+  `<div class="between heading"><div><h1>${esc(title)}</h1><p>${esc(desc)}</p></div><div class="actions">${actions}</div></div>`;
+const option = (v, label, on) =>
+  `<option value="${esc(v)}" ${on ? "selected" : ""}>${esc(label)}</option>`;
+const fmt = (x) => x.toLocaleString(language, { maximumFractionDigits: 2 });
+let data,
+  key = "main",
+  page = "board",
+  selected = "",
+  filter = "",
+  article = "",
+  category = "",
+  query = "",
+  timer,
+  editText = null,
+  notes = [],
+  preview = "";
+const task = (k) => data.plan.tasks.find((t) => t.id === k);
+const info = (k) => notes.find((n) => n.id === k);
+const handoff = () =>
+  (language === "en" && data.report_en) || data.report || "";
+function localizedNotes() {
+  const original = data.notes || [];
+  if (language !== "en" || !Array.isArray(data.notes_en)) return original;
+  const english = new Map(data.notes_en.map((n) => [n.id, n]));
+  return original.length
+    ? original.map((n) => ({ ...n, ...english.get(n.id) }))
+    : data.notes_en;
+}
+const alertUser = (msg) => {
+  const el = $("#toast");
+  el.textContent = msg;
+  el.hidden = false;
+  clearTimeout(timer);
+  timer = setTimeout(() => (el.hidden = true), 3800);
+};
+function error(err) {
+  const target = $("#modal").open ? $("#modalError") : $("#pageError");
+  if (target) target.textContent = err.message;
+  else alertUser(err.message);
+}
+async function api(op, extra = {}) {
+  let r, result;
+  try {
+    r = await fetch("/api/" + op, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Flow": "local" },
+      body: JSON.stringify({ key, language, ...extra }),
+    });
+  } catch {
+    throw Error(t("Could not reach the local server.", "无法连接本地服务器。"));
+  }
+  try {
+    result = await r.json();
+  } catch {
+    throw Error(
+      t(
+        "Invalid response from the local server.",
+        "本地服务器返回的数据无效。",
+      ),
+    );
+  }
+  if (!r.ok) throw Error(result.error || t("Request failed.", "请求失败。"));
+  return result;
+}
+function accept(result, reset = false) {
+  data = result;
+  key = data.key;
+  if (reset) {
+    selected = "";
+    filter = "";
+    editText = null;
+    page = "board";
+  }
+  if (!task(selected))
+    selected =
+      data.batch[0] ||
+      data.plan.tasks.find((t) => data.statuses[t.id] === "running")?.id ||
+      data.plan.tasks[0].id;
+  render();
+}
+function download(text, filename) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([text], { type: "text/plain;charset=utf-8" }),
+  );
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+    alertUser(t("Copied to clipboard", "已复制到剪贴板"));
+  } catch {
+    modal(
+      t("Copy content", "复制内容"),
+      '<textarea aria-labelledby="dialogTitle" rows="12" readonly>' +
+        esc(text) +
+        "</textarea>",
+    );
+    $("#modal textarea").select();
+  }
+}
+function modal(title, body) {
+  $("#dialogContent").innerHTML =
+    `<div class="between"><h2 id="dialogTitle">${esc(title)}</h2>${btn("close", t("Close", "关闭"), "close", "link")}</div>${body}<div class="error" role="alert" id="modalError"></div>`;
+  $("#modal").showModal();
+}
+function board() {
+  const { plan, analysis, statuses, batch } = data;
+  const done = Object.values(statuses).filter((s) => s === "done").length,
+    n = plan.tasks.length,
+    pct = Math.round((done / n) * 100);
+  const waves = analysis.waves
+    .map((wave, i) => {
+      const left = wave.filter((k) => statuses[k] !== "done").length;
+      const active = wave.some(
+        (k) => batch.includes(k) || statuses[k] === "running",
+      );
+      return (
+        (i ? icon("go", "connector") : "") +
+        `<button class="phase ${active ? "active" : ""}" data-act="wave" data-val="${i}"><b>${waveName(i + 1)}</b><span>${left ? count(wave.length, "task", "项任务") : t("All done", "全部完成")}</span></button>`
+      );
+    })
+    .join("");
+  const groups = analysis.waves
+    .map((wave, i) => {
+      const tasks = wave.filter((k) => !filter || filter === statuses[k]);
+      if (!tasks.length) return "";
+      return (
+        `<div class="group">${waveName(i + 1)} · ${count(tasks.length, "task", "项")}</div>` +
+        tasks
+          .map((k) => {
+            const { role, title } = task(k);
+            return `<button data-act="select" data-val="${esc(k)}" class="task ${selected === k ? "active" : ""}"><div class="identity"><span class="tile ${role}">${icon(role)}</span><span><b>${esc(title)}</b><small>${roles[role]} · ${esc(k)}</small></span></div>${badge(statuses[k])}</button>`;
+          })
+          .join("")
+      );
+    })
+    .join("");
+  return (
+    heading(
+      plan.title,
+      plan.goal,
+      btn("briefs", t("Wave briefs", "本批简报"), "copy") +
+        btn("page", t("Edit plan", "编排计划"), "edit", "primary", "edit"),
+    ) +
+    `<section class="card summary space">
+ <div class="progress"><div class="ring"><svg viewBox="0 0 72 72"><circle cx="36" cy="36" r="31" fill="none" stroke="#e8efeb" stroke-width="6"/><circle cx="36" cy="36" r="31" fill="none" stroke="#218361" stroke-width="6" pathLength="100" stroke-dasharray="${pct} 100"/></svg><b>${pct}%</b></div>
+ <div><small>${t("Completed", "已完成")}</small><div class="count">${done} <span>/ ${n}</span></div></div></div>
+ <div class="wide"><div class="between"><h3>${t("Execution waves", "执行批次")}</h3><small>${t(`${batch.length} ready to assign · Up to ${plan.max_parallel} in parallel`, `可派发 ${batch.length} 项 · 并行上限 ${plan.max_parallel}`)}</small></div><div class="pipes">${waves}</div></div>
+ </section>
+ <div class="grid"><div class="card"><div class="between panelhead"><h2>${t("Task queue", "任务队列")} <span class="number">${n}</span></h2>
+ <select aria-label="${t("Filter by status", "筛选状态")}" id="filter">${option("", t("All statuses", "全部状态"), !filter)}${Object.keys(
+   names,
+ )
+   .map((k) => option(k, names[k], k === filter))
+   .join("")}</select></div>
+ <div class="tasklist">${groups || `<div class="empty">${t("No tasks with this status", "该状态下没有任务")}</div>`}</div></div>
+ <div class="card detail" id="detail">${detail()}</div></div>`
+  );
+}
+function detail() {
+  const item = task(selected),
+    s = data.statuses[item.id],
+    r = data.state.tasks[item.id];
+  const files = (arr) => arr.map((p) => "<code>" + esc(p) + "</code>").join("");
+  const links = (data.related?.[item.role] || [])
+    .map((id) => btn("article", info(id)?.title || id, "library", "link", id))
+    .join("");
+  const primary = {
+    ready: "start",
+    running: "finish",
+    done: "reopen",
+    blocked: "retry",
+  }[s];
+  return `<div class="between"><span class="tag">${roles[item.role]} / ${esc(item.id)}</span>${badge(s)}</div>
+ <h2>${esc(item.title)}</h2><p>${esc(item.objective)}</p>
+ <dl class="fields"><dt>${t("Depends on", "前置任务")}</dt><dd>${item.depends_on.map((id) => btn("select", task(id).title, "", "link", id)).join("　") || t("None", "无")}</dd>
+ <dt>${t("Reads", "读取范围")}</dt><dd>${files(item.reads) || t("Unspecified", "未指定")}</dd><dt>${t("Writes", "写入范围")}</dt><dd>${files(item.writes) || t("Read only", "只读")}</dd></dl>
+ <div class="divider"></div><h3>${t("Acceptance criteria", "验收条件")}</h3><ul class="checklist">${item.acceptance.map((v) => `<li>${icon("check")}<span>${esc(v)}</span></li>`).join("")}</ul>
+ ${r.note ? `<div class="hint"><b>${t("Latest update", "最近记录")}</b><p>${esc(r.note)}</p>${r.evidence.map((v) => "<p>· " + esc(v) + "</p>").join("")}</div>` : ""}
+ ${data.wait[item.id] ? '<div class="hint">' + esc(data.wait[item.id]) + "</div>" : ""}
+ <div class="actions">${btn("brief", t("View brief", "查看简报"), "report")}${s === "running" ? btn("act", t("Block", "阻塞"), "", "danger", "block") : ""}${primary ? btn("act", verbs[primary], primary === "start" ? "play" : "", primary === "reopen" ? "danger" : "primary", primary) : ""}</div>
+ <div class="fine">${t("Starting a task only updates its status. Copy the brief to the agent to assign it.", "开始仅记录任务状态。派发时请复制简报给代理。")}</div>
+ <div class="divider"></div><h3>${t("Related guides", "相关手册")}</h3><div class="related">${links}</div>`;
+}
+function editor() {
+  const plan = data.plan;
+  if (editText === null) editText = JSON.stringify(plan, null, 2);
+  return (
+    heading(
+      pages.edit,
+      t(
+        "Start with a template or the current plan. Saving a new plan keeps the original history intact.",
+        "从模板或当前计划开始。另存为独立计划，原始记录会保留。",
+      ),
+      btn("import", t("Import JSON", "导入 JSON"), "folder") +
+        btn("export", t("Export JSON", "导出 JSON"), "down") +
+        btn("create", t("Save as new plan", "另存计划"), "plus", "primary"),
+    ) +
+    `<div class="grid"><div class="card pad"><div class="between"><h2>${t("Edit plan", "编辑计划")}</h2>${btn("check", t("Validate and schedule", "校验与排程"), "check")}</div>
+ <input type="file" id="planImport" accept="application/json,.json" hidden>
+ <label class="field">${t("Load template", "导入模板")}<select id="recipe">${option("", t("Choose a plan template…", "选择计划模板…"), true)}${option("current", t("Restore current plan", "恢复当前计划"))}${Object.entries(
+   data.templates,
+ )
+   .map(([k, t]) => option(k, t.title))
+   .join("")}</select></label>
+ <textarea class="editor code" id="json" aria-label="${t("Plan JSON", "计划 JSON")}" spellcheck="false">${esc(editText)}</textarea><div id="invalid" role="alert" class="error"></div></div>
+ <div class="card pad"><h2>${t("Schedule preview", "排程预览")}</h2><div id="schedule">${scheduleHtml(plan, data.analysis)}</div><div class="divider"></div>
+ <h3>${t("Scheduling rules", "编排规则")}</h3><div class="prose">
+ <p>${t("Use depends_on to set dependencies. Set the parallel task limit between 1 and 6. Only build tasks can write files.", "用 depends_on 指定依赖，并行上限为 1 到 6。只有 build 任务可写入文件。")}</p>
+ <p>${t("Use project-relative paths without trailing slashes or wildcards. Tasks run in separate waves when one writes to a path the other reads or writes.", "路径使用项目内相对路径，不带尾部斜杠或通配符。读写、写写范围重叠时，任务会分批执行。")}</p>
+ <p>${t("Adjust template paths to your project. Validation checks structure and dependencies only. It skips file existence checks.", "模板路径需要按实际项目调整。校验只检查结构和依赖，不检查文件是否存在。")}</p></div></div></div>`
+  );
+}
+function scheduleHtml(plan, a) {
+  const title = (k) => esc(plan.tasks.find((t) => t.id === k).title);
+  return (
+    `<p class="hint">${count(a.task_count, "task", "项任务")} · ${count(a.waves.length, "wave", "个批次")} · ${count(a.conflicts.length, "conflict", "处需错开")}</p>` +
+    a.waves
+      .map(
+        (w, i) =>
+          `<div class="fields"><span class="muted">${waveName(i + 1)}</span><span>${w.map(title).join(t(", ", "、"))}</span></div>`,
+      )
+      .join("") +
+    `<div class="divider"></div><h3>${t("Longest dependency chain", "最长依赖链")}</h3><p class="hint">` +
+    a.critical_path.map(title).join(" → ") +
+    "</p>" +
+    a.conflicts
+      .map((c) => '<p class="warn hint">' + c.map(title).join(" ↔ ") + "</p>")
+      .join("")
+  );
+}
+function report() {
+  return (
+    heading(
+      pages.report,
+      t(
+        "Review outstanding work, acceptance evidence and past events for the current plan.",
+        "按当前状态汇总未决事项、验收证据和历史事件。",
+      ),
+      btn("copyReport", t("Copy handoff", "复制交接"), "copy") +
+        btn(
+          "saveReport",
+          t("Export Markdown", "导出 Markdown"),
+          "down",
+          "primary",
+        ),
+    ) +
+    `<div class="grid"><div class="card pad"><h2>${t("Event timeline", "事件时间线")}</h2>${
+      data.state.history
+        .slice()
+        .reverse()
+        .map(
+          (e) =>
+            `<div class="divider"></div><div class="between"><h3>${esc(task(e.task)?.title)}</h3><span class="badge">${esc(verbs[e.action])}</span></div><small>${esc(new Date(e.at).toLocaleString(language))}</small><p>${esc(e.note)}</p>${(e.evidence || []).map((v) => "<code>" + esc(v) + "</code>").join("")}${e.reset?.length ? "<p>" + t("Downstream tasks reset: ", "重置下游 ") + esc(e.reset.join(t(", ", "、"))) + "</p>" : ""}`,
+        )
+        .join("") ||
+      `<div class="empty">${t("Events appear here once you start a task.", "开始一项任务后，事件将在这里显示。")}</div>`
+    }</div>
+ <div class="card pad"><h2>${t("Handoff preview", "交接预览")}</h2><pre>${esc(handoff())}</pre></div></div>`
+  );
+}
+function usage() {
+  const u = data.usage,
+    p = data.pairs;
+  return (
+    heading(
+      t("Usage and evaluations", "用量与评测"),
+      t(
+        "Local token counts and weekly account quotas are tracked separately. Evaluations compare runs on the same cases.",
+        "本地 token 计数和账户周额度分别记录。对照评测按相同案例配对。",
+      ),
+    ) +
+    `<div class="grid"><div>
+ <section class="card pad space"><div class="between"><h2>${t("Log summary", "日志汇总")}</h2><span class="badge">${data.demo.usage ? t("Sample data", "合成示例") : t("Selected logs", "指定日志")}</span></div>
+ <div class="hint">${count(u.files, "file", "个文件")} · ${count(u.events, "usage event", "条用量事件")} · ${t(count(u.skipped_lines, "line", "行") + " skipped", `跳过 ${u.skipped_lines} 行`)}</div>
+ <div class="stats">${[
+   [t("Total", "总计"), u.total_tokens],
+   [t("Input", "输入"), u.input_tokens],
+   [t("Output", "输出"), u.output_tokens],
+   [t("Cached input", "缓存输入"), u.cached_input_tokens],
+   [t("Reasoning output", "推理输出"), u.reasoning_output_tokens],
+ ]
+   .map(([k, v]) => `<div><small>${k}</small><strong>${fmt(v)}</strong></div>`)
+   .join("")}</div>
+ <div class="divider"></div>${u.warnings.map((w) => '<p class="fine">' + esc(w) + "</p>").join("")}
+ <p class="fine">${t("Start with <code>serve --log file.jsonl</code> to load a log. Repeat --log for more files.", "启动时用 <code>serve --log 文件.jsonl</code> 读取指定日志，可重复传入。")}</p></section>
+ <section class="card pad"><div class="between"><h2>${t("Paired evaluation", "配对评测")}</h2><span class="badge">${data.demo.pairs ? t("Sample data", "合成示例") : t("Selected experiment", "指定实验")}</span></div>
+ <div class="wide"><table><thead><tr><th>${t("Metric", "指标")}</th><th>${t("Baseline", "基线")}</th><th>${t("Candidate", "候选")}</th><th>${t("Difference", "差值")}</th></tr></thead><tbody>
+ ${Object.entries({
+   seconds: t("Seconds", "秒数"),
+   tokens: t("Tokens", "Token"),
+   passed: t("Passed", "通过数"),
+   retries: t("Retries", "重试数"),
+ })
+   .map(
+     ([k, v]) =>
+       `<tr><td>${v}</td><td>${fmt(p.baseline[k])}</td><td>${fmt(p.candidate[k])}</td><td>${fmt(p.delta[k])}</td></tr>`,
+   )
+   .join("")}</tbody></table></div>
+ <p class="fine">${count(p.cases, "case", "组案例")}${t(". Difference is candidate minus baseline. Load your own data with <code>serve --pairs file.json</code>.", "，差值为候选减去基线。用 <code>serve --pairs 文件.json</code> 替换样例。")}</p></section></div>
+ <section class="card pad"><h2>${t("Weekly quota estimate", "周额度估算")}</h2><p class="hint">${t("Enter two remaining quota readings from the same period. Calculations stay in your browser. Other sessions and rounding can affect the estimate.", "输入同一计量周期的两次剩余读数。计算仅在浏览器内进行，结果受其他会话和读数取整影响。")}</p>
+ <form id="quota">
+ ${[
+   ["before", t("Initially remaining (%)", "开始时剩余（%）")],
+   ["after", t("Currently remaining (%)", "当前剩余（%）")],
+   ["minutes", t("Elapsed time (minutes)", "间隔（分钟）")],
+   ["target", t("Target remaining (%)", "目标剩余（%）")],
+ ]
+   .map(
+     ([k, v]) =>
+       `<label class="field">${v}<input type="number" required name="${k}" step="any" min="0" ${k === "minutes" ? "" : 'max="100"'}></label>`,
+   )
+   .join("")}
+ <button type="submit" class="primary">${t("Calculate usage rate", "计算消耗速率")}</button></form><div id="estimate" aria-live="polite"></div>
+ <div class="divider"></div>${btn("article", t("Understanding quotas and metering", "如何理解额度与计量"), "library", "link", "usage-metering")}</section></div>`
+  );
+}
+function library() {
+  return (
+    heading(
+      pages.library,
+      t(
+        "Find practical steps, common pitfalls and primary sources for your task.",
+        "按当前任务查找实践建议、常见误区和一手来源。",
+      ),
+    ) +
+    `<div class="grid"><div class="card pad"><input type="search" aria-label="${t("Search guides", "搜索手册")}" id="search" placeholder="${t("Search titles, steps or keywords…", "搜索标题、步骤或关键词…")}" value="${esc(query)}">
+ <div class="filters">${["", "@labs", ...new Set(notes.map((n) => n.category))].map((c) => btn("category", c === "@labs" ? t("Labs", "实验") : c || t("All", "全部"), "", category === c ? "active" : "", c)).join("")}</div><div id="results"></div></div><article class="card detail prose" id="article"></article></div>`
+  );
+}
+function showNotes() {
+  const rows = notes.filter(
+    (n) =>
+      (!category ||
+        n.category === category ||
+        (category === "@labs" && n.lab)) &&
+      JSON.stringify(n).toLowerCase().includes(query.trim().toLowerCase()),
+  );
+  if (!rows.some((n) => n.id === article)) article = rows[0]?.id;
+  $("#results").innerHTML =
+    '<div class="group">' +
+    count(rows.length, "note", "条笔记") +
+    "</div>" +
+    rows
+      .map(
+        (n) =>
+          `<button class="article ${n.id === article ? "active" : ""}" data-act="read" data-val="${esc(n.id)}"><span><b>${esc(n.title)}</b><small>${esc(n.summary)}</small></span></button>`,
+      )
+      .join("");
+  const n = info(article);
+  $("#article").innerHTML = n
+    ? `<span class="tag">${esc(n.category)}</span><h2>${esc(n.title)}</h2><p>${esc(n.body)}</p>
+ <h3>${t("Steps", "操作步骤")}</h3><ol>${(n.steps || []).map((x) => "<li>" + esc(x) + "</li>").join("")}</ol>
+ ${n.lab ? btn("labCopy", t("Copy lab command", "复制实验命令"), "copy", "", n.id) : ""}
+ <div class="hint"><b>${t("Common pitfalls", "常见误区")}</b><p>${esc(n.pitfall)}</p></div><h3>${t("Sources and further reading", "依据与延伸阅读")}</h3>
+ ${(n.sources || [])
+   .filter((s) => s.url.startsWith("https://"))
+   .map(
+     (s) =>
+       `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)} ↗</a>`,
+   )
+   .join("")}`
+    : `<div class="empty">${t("No matches. Try another search or filter.", "没有匹配项，请调整关键词或筛选。")}</div>`;
+}
+function render() {
+  notes = localizedNotes();
+  $("#pageName").textContent = pages[page];
+  $("#nav").innerHTML = Object.entries(pages)
+    .map(([k, v]) => btn("page", v, k, k === page ? "on" : "", k))
+    .join("");
+  $("#choose").innerHTML =
+    icon("folder") +
+    `<select id="project" aria-label="${t("Choose plan", "选择计划")}">${Object.entries(
+      data.choices,
+    )
+      .map(([k, v]) => option(k, (k === "main" ? "" : "· ") + v, k === key))
+      .join("")}</select>`;
+  $("#content").innerHTML =
+    '<div id="pageError" class="error" role="alert"></div>' +
+    { board, edit: editor, report, usage, library }[page]();
+  if (page === "library") showNotes();
+  if (page === "edit" && editText !== JSON.stringify(data.plan, null, 2))
+    $("#schedule").textContent = t(
+      "Validate the plan to see the new schedule.",
+      "校验后显示新排程。",
+    );
+}
+function chooseTask(id) {
+  selected = id;
+  const top = $(".tasklist").scrollTop;
+  render();
+  $(".tasklist").scrollTop = top;
+  $(".task.active")?.scrollIntoView({ block: "nearest" });
+  if (window.innerWidth <= 755) $("#detail").scrollIntoView({ block: "start" });
+}
+async function transition(action, note = "", evidence = []) {
+  const res = await api("action", {
+    task: selected,
+    action,
+    note,
+    evidence,
+    revision: data.state.revision,
+    fingerprint: data.state.plan_fingerprint,
+  });
+  $("#modal").close();
+  filter = "";
+  accept(res);
+  alertUser(
+    t("Status saved · Revision ", "状态已保存 · 版本 ") + res.state.revision,
+  );
+}
+async function action(act, val) {
+  if (act === "page") {
+    page = val;
+    render();
+    window.scrollTo(0, 0);
+  }
+  if (act === "select") chooseTask(val);
+  if (act === "wave") {
+    filter = "";
+    chooseTask(data.analysis.waves[Number(val)][0]);
+  }
+  if (act === "close") $("#modal").close();
+  if (act === "import") {
+    const input = $("#planImport");
+    if (input) input.click();
+  }
+  if (act === "article") {
+    article = val;
+    category = query = "";
+    page = "library";
+    render();
+    window.scrollTo(0, 0);
+  }
+  if (act === "category") {
+    category = val;
+    render();
+  }
+  if (act === "labCopy") await copy(info(val).command);
+  if (act === "read") {
+    article = val;
+    showNotes();
+    if (window.innerWidth <= 755)
+      $("#article").scrollIntoView({ block: "start" });
+  }
+  if (act === "brief" || act === "briefs") {
+    const ids = act === "brief" ? [selected] : data.batch;
+    if (!ids.length)
+      return alertUser(t("No tasks are ready to assign.", "没有可派发的任务"));
+    const requestedLanguage = language;
+    const briefs = await Promise.all(
+      ids.map((task) => api("brief", { task, language })),
+    );
+    if (language !== requestedLanguage) return;
+    preview = briefs.map((b) => b.text).join("\n\n---\n\n");
+    modal(
+      t("Task briefs · ", "任务简报 · ") + count(ids.length, "task", "项"),
+      `<pre>${esc(preview)}</pre><div class="actions">${btn("saveBrief", t("Export brief", "导出简报"), "down")}${btn("copyBrief", t("Copy brief", "复制简报"), "copy", "primary")}</div>`,
+    );
+  }
+  if (act === "saveBrief") download(preview, "brief.md");
+  if (act === "copyBrief") {
+    await copy(preview);
+    if ($("#modal").open && !$("#modal textarea")) $("#modal").close();
+  }
+  if (act === "act") {
+    if (val === "start" || val === "retry") return transition(val);
+    modal(
+      verbs[val] + " · " + task(selected).title,
+      `<form id="event" data-action="${val}">${val === "reopen" ? `<div class="warn hint">${t("Reopening resets the status and current evidence of all downstream tasks. Event history is kept. You cannot reopen while any downstream task is running.", "此操作会重置所有下游任务的状态与当前证据，历史事件仍会保留。有下游任务进行中时无法重开。")}</div>` : ""}
+   <label class="field">${val === "finish" ? t("Review summary", "验收总结") : t("Reason", "原因")}<textarea required rows="3" name="note"></textarea></label>
+   ${val === "finish" ? `<label class="field">${t("Verifiable evidence (one item per line)", "可复核证据（每行一条）")}<textarea required rows="4" name="evidence" placeholder="${t("Files and line numbers, commands and exit codes, sources…", "文件与行号、命令及退出码、引用来源…")}"></textarea></label>` : ""}
+   <button type="submit" class="primary">${t(verbs[val], "确认" + verbs[val])}</button></form>`,
+    );
+  }
+  if (act === "copyReport") await copy(handoff());
+  if (act === "saveReport") download(handoff(), "handoff.md");
+  if (["create", "check", "export"].includes(act)) {
+    $("#invalid").textContent = "";
+    try {
+      const plan = JSON.parse(editText);
+      if (act === "create") {
+        accept(await api("create", { plan }), true);
+        alertUser(t("Plan saved locally", "计划已保存到本地"));
+        return;
+      }
+      const analysis = await api("validate", { plan });
+      $("#schedule").innerHTML = scheduleHtml(plan, analysis);
+      if (act === "export")
+        download(JSON.stringify(plan, null, 2), "plan.json");
+      else alertUser(t("Plan validated", "计划校验通过"));
+    } catch (err) {
+      $("#invalid").textContent = planError(err);
+      $("#schedule").textContent = t("Fix the plan first.", "请先修正计划。");
+    }
+  }
+}
+function planError(err) {
+  return err instanceof SyntaxError
+    ? t("Invalid JSON. ", "JSON 格式无效。") + err.message
+    : err.message;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-act]");
+  if (!b) return;
+  b.disabled = true;
+  action(b.dataset.act, b.dataset.val)
+    .catch(error)
+    .finally(() => (b.disabled = false));
+});
+function showEstimate(fields) {
+  const { before, after, minutes, target } = Object.fromEntries(
+    Object.entries(fields).map(([k, v]) => [k, Number(v)]),
+  );
+  const result = $("#estimate");
+  result.className = "hint";
+  if (minutes <= 0 || before < after) {
+    result.textContent = t(
+      "Check the elapsed time and quota reset period.",
+      "请检查时间间隔与重置周期。",
+    );
+    return;
+  }
+  const used = before - after;
+  const rate = (used * 60) / minutes;
+  let forecast;
+  if (after <= target) {
+    forecast = t("You have reached the target.", "已到达目标剩余量。");
+  } else if (rate > 0) {
+    const remaining = fmt(((after - target) * 60) / rate);
+    forecast = t(
+      `At this rate, you will reach the target in about ${remaining} minutes.`,
+      `按此速率约需 ${remaining} 分钟达到目标。`,
+    );
+  } else {
+    forecast = t(
+      "The readings are unchanged, so an estimate is unavailable.",
+      "读数未变化，暂时无法外推。",
+    );
+  }
+  result.textContent =
+    t(
+      `Used ${fmt(used)} percentage points, averaging ${fmt(rate)} per hour. `,
+      `已消耗 ${fmt(used)} 个百分点，平均每小时 ${fmt(rate)} 个百分点。`,
+    ) + forecast;
+}
+document.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const fields = Object.fromEntries(new FormData(e.target));
+  if (e.target.id === "event") {
+    const a = e.target.dataset.action;
+    transition(
+      a,
+      fields.note.trim(),
+      (fields.evidence || "")
+        .split("\n")
+        .map((s) => s.trim())
+        .filter(Boolean),
+    ).catch(error);
+  } else if (e.target.id === "quota") {
+    showEstimate(fields);
+  }
+});
+document.addEventListener("input", (e) => {
+  const { id, value } = e.target;
+  if (id === "json") {
+    editText = value;
+    $("#schedule").textContent = t(
+      "Changes have not been validated.",
+      "有未校验的修改。",
+    );
+  }
+  if (id === "search") {
+    query = value;
+    showNotes();
+  }
+});
+function hasEdits() {
+  return editText !== null && editText !== JSON.stringify(data.plan, null, 2);
+}
+function confirmReplace() {
+  return (
+    !hasEdits() ||
+    window.confirm(
+      t("Discard unsaved changes in the editor?", "放弃编辑器中的未保存修改？"),
+    )
+  );
+}
+window.addEventListener("beforeunload", (e) => {
+  if (hasEdits()) {
+    e.preventDefault();
+    e.returnValue = true;
+  }
+});
+document.addEventListener("change", async (e) => {
+  const { id, value } = e.target;
+  if (id === "language") {
+    const edited = hasEdits();
+    const quota = $("#quota");
+    const fields = quota && new FormData(quota);
+    const estimated = $("#estimate")?.textContent;
+    const categoryId = notes.find((n) => n.category === category)?.id;
+    language = value;
+    try {
+      localStorage.setItem(languageKey, language);
+    } catch {
+      // Keep the selected language for this session.
+    }
+    $("#toast").hidden = true;
+    localize();
+    if (!data) {
+      if (!$("#loading")) loadPlan();
+      return;
+    }
+    if (!edited) editText = null;
+    if (categoryId)
+      category =
+        localizedNotes().find((n) => n.id === categoryId)?.category || "";
+    await loadPlan();
+    if (fields) {
+      for (const [name, v] of fields) $("#quota").elements[name].value = v;
+      if (estimated && $("#quota").checkValidity())
+        showEstimate(Object.fromEntries(fields));
+    }
+    return;
+  }
+  if (id === "planImport") {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const current = JSON.stringify(data.plan, null, 2);
+    if (
+      editText !== current &&
+      !window.confirm(
+        t(
+          "Importing will replace your unsaved changes in the editor. Continue?",
+          "当前计划有未保存修改，导入将替换编辑器内容。继续吗？",
+        ),
+      )
+    )
+      return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result));
+        if (
+          !parsed ||
+          typeof parsed !== "object" ||
+          !Array.isArray(parsed.tasks)
+        )
+          throw Error(
+            t(
+              "The JSON must contain a tasks array.",
+              "JSON 必须包含 tasks 数组。",
+            ),
+          );
+        editText = JSON.stringify(parsed, null, 2);
+        if (page === "edit") render();
+        alertUser(
+          t(
+            "Plan imported. Validate it before saving a new plan.",
+            "已导入计划，请校验后另存",
+          ),
+        );
+      } catch (err) {
+        alertUser(t("Import failed: ", "导入失败：") + planError(err));
+      }
+    };
+    reader.onerror = () =>
+      alertUser(t("Could not read the file.", "无法读取该文件"));
+    reader.readAsText(file);
+    return;
+  }
+  if (id === "project") {
+    if (!confirmReplace()) {
+      e.target.value = key;
+      return;
+    }
+    api("data", { key: value })
+      .then((d) => accept(d, true))
+      .catch(error);
+  }
+  if (id === "filter") {
+    filter = value;
+    const first = data.plan.tasks.find(
+      (t) => !filter || data.statuses[t.id] === filter,
+    );
+    if (first) selected = first.id;
+    render();
+  }
+  if (id === "recipe" && value) {
+    if (!confirmReplace()) {
+      e.target.value = "";
+      return;
+    }
+    editText = JSON.stringify(
+      value === "current" ? data.plan : data.templates[value],
+      null,
+      2,
+    );
+    $("#json").value = editText;
+    action("check").catch(error);
+  }
+});
+async function loadPlan(refresh = false) {
+  try {
+    accept(await api("data"));
+    if (refresh) alertUser(t("Task status refreshed", "已刷新任务状态"));
+  } catch (err) {
+    if (data) error(err);
+    else
+      $("#content").textContent =
+        t("Could not load the plan. ", "无法读取计划。") + err.message;
+  }
+}
+localize();
+$("#refresh").innerHTML = icon("refresh");
+$("#refresh").onclick = () => loadPlan(true);
+loadPlan();

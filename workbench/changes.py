@@ -1,0 +1,125 @@
+"""Non-destructive inspection of git changes and their planned ownership."""
+
+from __future__ import annotations
+
+import subprocess
+from pathlib import Path
+from typing import Any
+
+
+def _owners(path: str, rules: list[tuple[str, str]]) -> list[str]:
+    p = path.casefold()
+    out = []
+    for task, rule in rules:
+        r = rule.rstrip("/").casefold()
+        if (p == r or p.startswith(r + "/")) and task not in out:
+            out.append(task)
+    return out
+
+
+def inspect_changes(
+    root: Path, plan: dict, task_ids: list[str] | None = None, *, trust_root=False
+) -> dict:
+    """Return a snapshot of git changes, grouped by literal plan path prefixes."""
+    root = Path(root).resolve()
+    git = ["git", "--no-optional-locks"]
+    if trust_root:
+        git.extend(["-c", f"safe.directory={root.as_posix()}"])
+    try:
+        probe = subprocess.run(
+            git + ["rev-parse", "--show-toplevel"],
+            cwd=root,
+            check=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+        )
+    except (subprocess.CalledProcessError, FileNotFoundError) as exc:
+        if b"dubious ownership" in (getattr(exc, "stderr", b"") or b""):
+            raise ValueError(
+                "Git 无法核实仓库所有权。若你信任该目录，可在此命令追加 --trust-root，仅本次检查有效。"
+            ) from exc
+        raise ValueError("指定目录不是 Git 仓库") from exc
+    if Path(probe.stdout.decode().strip()).resolve() != root:
+        raise ValueError("只允许检查仓库根目录")
+
+    tasks = plan.get("tasks") if isinstance(plan, dict) else None
+    if not isinstance(tasks, list):
+        raise ValueError("plan.tasks 必须是列表")
+    by_id: dict[str, dict[str, Any]] = {}
+    for task in tasks:
+        if not isinstance(task, dict) or not isinstance(task.get("id"), str):
+            raise ValueError("任务必须包含字符串 id")
+        if task["id"] in by_id or not isinstance(task.get("writes"), list):
+            raise ValueError("任务 id 重复或 writes 不是列表")
+        by_id[task["id"]] = task
+    if task_ids is not None:
+        if not task_ids or any(x not in by_id for x in task_ids):
+            raise ValueError("task_ids 不能为空且必须全部已知")
+        selected = set(task_ids)
+    else:
+        selected = set(by_id)
+    rules = [
+        (tid, w)
+        for tid, t in by_id.items()
+        if tid in selected
+        for w in t["writes"]
+        if isinstance(w, str)
+    ]
+
+    result = subprocess.run(
+        git + ["-c", "core.quotepath=false", "status", "--porcelain=v1", "-z", "-uall"],
+        cwd=root,
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    parts = result.stdout.split(b"\0")
+    entries: list[tuple[str, str]] = []
+    i = 0
+    while i < len(parts) - 1:
+        rec = parts[i]
+        i += 1
+        if len(rec) < 4:
+            continue
+        xy, raw = rec[:2].decode("ascii", "replace"), rec[3:]
+        code = xy
+        status = (
+            "conflicted"
+            if code in {"DD", "AU", "UD", "UA", "DU", "AA", "UU"}
+            else "untracked"
+            if code == "??"
+            else "renamed"
+            if "R" in code or "C" in code
+            else "deleted"
+            if "D" in code
+            else "added"
+            if "A" in code
+            else "conflicted"
+            if code[0] == code[1] == "U" or "U" in code
+            else "modified"
+        )
+        path = raw.decode("utf-8", "surrogateescape")
+        if "R" in code or "C" in code:
+            if i < len(parts):
+                old = path
+                path = parts[i].decode("utf-8", "surrogateescape")
+                i += 1
+                entries.extend([(old, status), (path, status)])
+                continue
+        entries.append((path, status))
+
+    files, outside, ambiguous = [], [], []
+    for path, status in entries:
+        own = _owners(path, rules)
+        files.append({"path": path, "status": status, "owners": own})
+        if not own:
+            outside.append(path)
+        elif len(own) > 1:
+            ambiguous.append(path)
+    warnings = ["结果是当前工作树快照，不对用户既有改动归责或清理"]
+    return {
+        "files": files,
+        "outside": outside,
+        "ambiguous": ambiguous,
+        "warnings": warnings,
+    }

@@ -1,0 +1,127 @@
+{
+  "title": "Add CSV export to an existing service",
+  "goal": "Implement CSV export while preserving existing response formats and public interfaces.",
+  "max_parallel": 3,
+  "tasks": [
+    {
+      "id": "locate",
+      "title": "Locate the export entry point",
+      "role": "explore",
+      "objective": "Trace routing, data models and serialization rules through the existing tests.",
+      "depends_on": [],
+      "reads": [
+        "src/service.ts",
+        "tests/service.test.ts",
+        "docs/api.md"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Cite the call chain with file and line references.",
+        "Identify constraints on nulls, commas, quotes and text encoding."
+      ]
+    },
+    {
+      "id": "design",
+      "title": "Define CSV edge cases",
+      "role": "research",
+      "objective": "Use existing fixtures and dependencies to specify escaping, column order, newlines and error handling.",
+      "depends_on": [],
+      "reads": [
+        "package.json",
+        "src/service.ts",
+        "tests/fixtures.csv"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Tie each rule to evidence or mark it as an open question.",
+        "Give expected output for at least three edge cases."
+      ]
+    },
+    {
+      "id": "implement",
+      "title": "Implement the CSV module",
+      "role": "build",
+      "objective": "Build a standalone export function and unit tests for the agreed contract.",
+      "depends_on": [
+        "locate",
+        "design"
+      ],
+      "reads": [
+        "src/service.ts",
+        "src/models.ts",
+        "tests/service.test.ts"
+      ],
+      "writes": [
+        "src/csv-export.ts",
+        "tests/csv-export.test.ts"
+      ],
+      "acceptance": [
+        "Cover field order, quotes, nulls and newlines.",
+        "Leave public API files unchanged.",
+        "Use the project's existing test runner."
+      ]
+    },
+    {
+      "id": "connect",
+      "title": "Connect the service route",
+      "role": "build",
+      "objective": "Call the export function from the service and cover the route in integration tests.",
+      "depends_on": [
+        "implement",
+        "locate"
+      ],
+      "reads": [
+        "src/csv-export.ts",
+        "src/service.ts"
+      ],
+      "writes": [
+        "src/service.ts",
+        "tests/service.test.ts"
+      ],
+      "acceptance": [
+        "Show that a request reaches the new export path.",
+        "Preserve existing response formats."
+      ]
+    },
+    {
+      "id": "compat",
+      "title": "Check compatibility",
+      "role": "verify",
+      "objective": "Exercise the new route and a legacy request. Check types and large-input behavior.",
+      "depends_on": [
+        "connect"
+      ],
+      "reads": [
+        "src/csv-export.ts",
+        "tests/csv-export.test.ts",
+        "src/service.ts",
+        "tests/service.test.ts"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Include each command and its outcome.",
+        "Verify a success case for each route.",
+        "State any remaining encoding or performance risks."
+      ]
+    },
+    {
+      "id": "handoff",
+      "title": "Prepare the integration checklist",
+      "role": "verify",
+      "objective": "Summarize tested behavior, file boundaries and open questions for the maintainer.",
+      "depends_on": [
+        "compat"
+      ],
+      "reads": [
+        "src/csv-export.ts",
+        "tests/csv-export.test.ts"
+      ],
+      "writes": [],
+      "acceptance": [
+        "Link evidence to code locations and test results.",
+        "Flag example paths that still need replacement."
+      ]
+    }
+  ],
+  "language": "en"
+}

@@ -1,0 +1,73 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "codex-flow-workbench"
+dynamic = ["version"]
+description = "Plan parallel code reviews, dispatch read-only Codex tasks, and track verification evidence locally."
+requires-python = ">=3.11"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{name = "Codex Flow contributors"}]
+keywords = ["codex", "workflow", "code-review", "mcp", "developer-tools"]
+dependencies = []
+classifiers = [
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
+]
+
+[project.urls]
+Repository = "https://github.com/dominciyue/codex-flow"
+Issues = "https://github.com/dominciyue/codex-flow/issues"
+Changelog = "https://github.com/dominciyue/codex-flow/blob/main/CHANGELOG.md"
+
+[project.optional-dependencies]
+dev = ["ruff==0.15.7", "jsonschema>=4.18,<5", "build>=1.2,<2"]
+
+[project.scripts]
+codex-flow = "workbench.__main__:entrypoint"
+codex-flow-mcp = "flow_mcp:main"
+
+[tool.hatch.version]
+path = "workbench/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["workbench", "flow_mcp.py"]
+exclude = ["**/__pycache__", "*.pyc", "*.state.json", "*.lock"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"web" = "workbench/assets/web"
+"library" = "workbench/assets/library"
+"recipes" = "workbench/assets/recipes"
+"examples/plan.json" = "workbench/assets/examples/plan.json"
+"examples/plan.en.json" = "workbench/assets/examples/plan.en.json"
+"examples/review.en.json" = "workbench/assets/examples/review.en.json"
+"examples/usage-demo.jsonl" = "workbench/assets/examples/usage-demo.jsonl"
+"experiments/example.json" = "workbench/assets/experiments/example.json"
+"experiments/labs/coding.py" = "workbench/assets/experiments/labs/coding.py"
+"experiments/labs/memory.py" = "workbench/assets/experiments/labs/memory.py"
+"experiments/labs/planning.py" = "workbench/assets/experiments/labs/planning.py"
+"experiments/labs/retrieval.py" = "workbench/assets/experiments/labs/retrieval.py"
+"schema/plan.schema.json" = "workbench/assets/schema/plan.schema.json"
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/workbench/*.py", "/flow_mcp.py", "/web", "/library", "/recipes",
+    "/examples/plan.json", "/examples/plan.en.json", "/examples/review.en.json",
+    "/examples/usage-demo.jsonl", "/schema", "/experiments", "/tests/*.py",
+    "/playbooks", "/scripts/*.py", "/scripts/check_dashboard.js", "/docs", "/README*.md", "/CONTRIBUTING.md",
+    "/SECURITY.md", "/Start.cmd", "/CHANGELOG.md", "/VERIFICATION.md",
+]
+exclude = ["**/__pycache__", "*.pyc", "*.state.json", "*.lock", "*.log", ".workbench"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 96

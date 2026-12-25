@@ -1,0 +1,149 @@
+{
+  "title": "工作流引擎验收",
+  "goal": "检查调度、用量统计和文档的一致性，为下一次交付留下可复现的测试与交接记录。",
+  "max_parallel": 6,
+  "tasks": [
+    {
+      "id": "map",
+      "title": "梳理任务依赖",
+      "role": "explore",
+      "objective": "找出计划从校验到调度的入口，说明关键路径、同批冲突和循环依赖各自如何处理。",
+      "depends_on": [],
+      "reads": [
+        "workbench/planner.py",
+        "tests/test_planner.py"
+      ],
+      "writes": [],
+      "acceptance": [
+        "给出调度入口、冲突判定与拓扑计算的文件行号",
+        "指出至少一个现有测试尚未验证的边界"
+      ]
+    },
+    {
+      "id": "sample",
+      "title": "核对统计口径",
+      "role": "explore",
+      "objective": "对照示例日志手算总量，检查缓存和推理分项是否存在重复计算。",
+      "depends_on": [],
+      "reads": [
+        "workbench/usage.py",
+        "examples/usage-demo.jsonl"
+      ],
+      "writes": [],
+      "acceptance": [
+        "列出两次快照的输入、输出与总量",
+        "说明增量与累计事件混合时的处理顺序"
+      ]
+    },
+    {
+      "id": "sources",
+      "title": "检查手册来源",
+      "role": "research",
+      "objective": "逐条检查手册是否引用与决策直接对应的一手资料，标记具体案例与通用事实的边界。",
+      "depends_on": [],
+      "reads": [
+        "library/notes.json",
+        "library/SOURCES.md"
+      ],
+      "writes": [],
+      "acceptance": [
+        "给出至少两条笔记和对应来源",
+        "列出无法从资料直接推出的说法"
+      ]
+    },
+    {
+      "id": "plan-test",
+      "title": "补充调度回归",
+      "role": "build",
+      "objective": "用最小计划验证乱序依赖、目录读写冲突与同前缀兄弟目录，补上探索阶段发现的缺口。",
+      "depends_on": [
+        "map"
+      ],
+      "reads": [
+        "workbench/planner.py"
+      ],
+      "writes": [
+        "tests/test_local_schedule.py"
+      ],
+      "acceptance": [
+        "测试覆盖至少两种合法并发和一种互斥",
+        "提交测试命令及结果"
+      ]
+    },
+    {
+      "id": "meter-test",
+      "title": "补充用量回归",
+      "role": "build",
+      "objective": "加入包含重复快照、重置和破损行的离线用例，保持日志脱敏。",
+      "depends_on": [
+        "sample"
+      ],
+      "reads": [
+        "workbench/usage.py"
+      ],
+      "writes": [
+        "tests/test_local_meter.py"
+      ],
+      "acceptance": [
+        "不读取真实账号或日志",
+        "举出每个计数器重置前后的预期值"
+      ]
+    },
+    {
+      "id": "recheck",
+      "title": "交叉验证测试",
+      "role": "verify",
+      "objective": "独立执行调度和用量测试，核实断言是否真的能暴露错误。",
+      "depends_on": [
+        "plan-test",
+        "meter-test"
+      ],
+      "reads": [
+        "workbench",
+        "tests"
+      ],
+      "writes": [],
+      "acceptance": [
+        "回报命令、退出码和通过数",
+        "说明一次故障注入会触发哪条断言，保持只读"
+      ]
+    },
+    {
+      "id": "docs",
+      "title": "复核操作手册",
+      "role": "verify",
+      "objective": "从首次使用者角度走查文档命令与路径，逐一定位过期内容。",
+      "depends_on": [
+        "sources"
+      ],
+      "reads": [
+        "README.md",
+        "playbooks"
+      ],
+      "writes": [],
+      "acceptance": [
+        "指出可复制执行的命令与所需环境",
+        "核实示例路径和运行前提"
+      ]
+    },
+    {
+      "id": "release",
+      "title": "汇总验收结果",
+      "role": "verify",
+      "objective": "对照全部证据，按已满足、待跟进和无法核实分类生成交接建议。",
+      "depends_on": [
+        "recheck",
+        "docs"
+      ],
+      "reads": [
+        "tests",
+        "README.md"
+      ],
+      "writes": [],
+      "acceptance": [
+        "引用上游已复核的证据",
+        "明确说明未测环境和下一步建议"
+      ]
+    }
+  ]
+}

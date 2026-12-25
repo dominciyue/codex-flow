@@ -1,0 +1,59 @@
+nav {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 2px;
+}
+nav button {
+  flex-direction: column;
+  padding: 7px 1px;
+  font-size: 12px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.brand {
+  margin-bottom: 8px;
+}
+.crumb {
+  flex-shrink: 0;
+}
+#language {
+  padding: 0 4px;
+}
+.selector {
+  padding-right: 4px;
+}
+.selector select {
+  text-overflow: ellipsis;
+}
+.grid,
+.summary {
+  grid-template-columns: minmax(0, 1fr);
+}
+.stats {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  overflow-wrap: anywhere;
+}
+@media (max-width: 420px) {
+  header {
+    height: auto;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    padding-block: 8px;
+  }
+  .selector {
+    flex: 1;
+  }
+  .selector select {
+    max-width: none;
+  }
+  .card .between {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 340px) {
+  nav button {
+    font-size: 11px;
+  }
+}
