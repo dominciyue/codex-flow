@@ -35,14 +35,18 @@ def serve(host):
 def main():
     sys.path.insert(0, str(ROOT))
     from scripts import build_site
-    from workbench import core, server
+    from workbench import core, server, state
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--channel", help="Installed Chromium channel, e.g. chrome or msedge")
     args = parser.parse_args()
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp).resolve()
-        project = server.Project(core.DEFAULT, setup_root=root)
+        sample = root / "Example project"
+        (sample / "tests").mkdir(parents=True)
+        for name in ("README.md", "main.py", "tests/test_main.py"):
+            (sample / name).touch()
+        project = server.Project(core.DEFAULT, setup_root=sample)
         copy = project.handle("create", {"plan": core.read_plan(core.DEFAULT)})
         # Match the GitHub Pages subdirectory, including language switches and links.
         public = root / "public"
@@ -65,8 +69,9 @@ def main():
                 timeout=180,
                 cwd=ROOT,
             )
-        # Only the final test submits evidence. The saved copy must be untouched.
-        snapshot = project.current("main")[1]
+        # Demo evidence, the saved copy and the newly created plan are separate.
+        workspace = sample / ".workbench"
+        snapshot = state.load(workspace / "demo.state.json", core.read_plan(core.DEFAULT))
         assert snapshot["revision"] == 5
         assert snapshot["history"][1]["evidence"] == ["planner.py:42"]
         assert snapshot["tasks"]["map"]["evidence"] == []
@@ -74,6 +79,10 @@ def main():
         assert snapshot["tasks"]["sample"]["note"] == "Verified totals"
         assert snapshot["tasks"]["sources"]["status"] == "pending"
         assert project.current(copy["key"])[1]["revision"] == 0
+        assert project.current("main")[1]["revision"] == 0
+        plan = core.read_plan(workspace / "plan.json")
+        assert plan["language"] == "zh" and plan["max_parallel"] == 2
+        assert not (workspace / "plan.state.json").exists()
 
 
 if __name__ == "__main__":

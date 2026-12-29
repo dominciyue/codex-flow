@@ -366,7 +366,7 @@ function modal(title, body) {
   $("#modal").showModal();
 }
 function lockDialog(dialog) {
-  const controls = dialog.querySelectorAll("button:enabled, textarea:enabled");
+  const controls = dialog.querySelectorAll("button:enabled, textarea:enabled, select:enabled");
   const preventClose = (event) => event.preventDefault();
   dialog.addEventListener("cancel", preventClose);
   dialog.setAttribute("aria-busy", "true");
@@ -451,11 +451,22 @@ function setupBanner() {
     ${btn("setup", t("Preview project", "预览当前项目"), "go", "primary")}
   </section>`;
 }
+function retrySetup(panel, limit, err) {
+  if (!panel.isConnected || !$("#modal").open) return;
+  panel.innerHTML = btn("setup-retry", t("Preview again", "重新预览"), "refresh", "", String(limit));
+  error(err);
+}
 async function previewSetup(limit = 3) {
   setupDraft = null;
   const panel = $("#setupPanel");
+  $("#modalError").textContent = "";
   panel.textContent = t("Checking filenames…", "正在检查文件名…");
-  const draft = await api("setup-preview", { max_parallel: limit });
+  let draft;
+  try {
+    draft = await api("setup-preview", { max_parallel: limit });
+  } catch (err) {
+    return retrySetup(panel, limit, err);
+  }
   if (!panel.isConnected || !$("#modal").open) return;
   setupDraft = draft;
   const { plan } = draft;
@@ -1373,14 +1384,26 @@ async function action(act, val) {
     );
     return previewSetup();
   }
+  if (act === "setup-retry") return previewSetup(Number(val));
   if (act === "setup-create" && setupDraft && confirmReplace() && confirmReviewDiscard()) {
-    const result = await api("setup-create", {
-      token: setupDraft.token,
-      max_parallel: setupDraft.plan.max_parallel,
-    });
-    $("#modal").close();
-    accept(result, true);
-    alertUser(t("Created .workbench/plan.json", "已创建 .workbench/plan.json"));
+    const dialog = $("#modal"),
+      panel = $("#setupPanel"),
+      { token, plan } = setupDraft;
+    setupDraft = null;
+    ++viewRequest;
+    ++reviewRequest;
+    const unlock = lockDialog(dialog);
+    try {
+      const result = await api("setup-create", { token, max_parallel: plan.max_parallel });
+      dialog.close();
+      accept(result, true);
+      alertUser(t("Created .workbench/plan.json", "已创建 .workbench/plan.json"));
+    } catch (err) {
+      retrySetup(panel, plan.max_parallel, err);
+    } finally {
+      unlock();
+    }
+    return;
   }
   if (act === "editMode" && editMode !== val) {
     editMode = val;
@@ -1861,6 +1884,7 @@ window.addEventListener("focus", checkRevision);
 $("#modal").addEventListener("close", () => {
   if (!$("#modal").open) {
     preview = "";
+    setupDraft = null;
     $("#dialogContent").replaceChildren();
   }
 });

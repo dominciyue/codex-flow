@@ -49,7 +49,7 @@ async function main() {
   assert.match(copy, /^[0-9a-f]{16}$/);
   const browser = await chromium.launch({ channel: channel || undefined });
   try {
-    for (const name of ["dashboard", "capacity", "recovery", "plan_switch", "review", "save", "home", "site"]) {
+    for (const name of ["dashboard", "capacity", "recovery", "plan_switch", "review", "save", "setup", "home", "site"]) {
       const page = await browser.newPage({ locale: "en-US" });
       const errors = [];
       page.on("pageerror", (err) => errors.push(err.message));

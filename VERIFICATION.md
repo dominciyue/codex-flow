@@ -60,7 +60,7 @@ Start `python -m workbench serve --port 0 --open` in a disposable checkout. Swit
 
 With Playwright CLI available, open the fresh demo in a test session and run `playwright-cli run-code --filename=scripts/check_dashboard.js`. It checks the board at desktop and mobile widths, quick find, keyboard focus, form and JSON draft preservation, templates, guide search and the usage sample. It does not save progress.
 
-For the first-run flow, start in a temporary copy of the [three-file project](docs/share/README.md#demo-files). Preview and cancel, check that no plan exists, then preview again and confirm. Record the README review. Check that `next` shows the remaining two independent tasks and `brief` selects the first. Save a copy in the editor, reload it, and switch to the main plan to verify that the original evidence is intact.
+The automated first-run flow uses a temporary [three-file project](docs/share/README.md#demo-files). It cancels a preview, retries a lost connection, opens a second preview in another tab, and creates a plan with a limit of two. It checks that the new project, demo and saved copy keep separate progress. For a manual check, record the README review and verify that `next` shows the remaining two independent tasks and `brief` selects the first.
 
 With a ready task in the main plan and a saved copy available, run `playwright-cli run-code --filename=scripts/check_plan_switch.js` from a fresh board. It delays plan loads, a simulated status update and a brief. Check that the latest selection wins, new edits survive and a late brief leaves the editor open. The simulated update only reads plan data.
 
