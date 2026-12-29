@@ -3,6 +3,7 @@
 ## Unreleased
 
 - When saved copies share a title, the plan menu shows the beginning of each copy's key. Match it to `codex-flow plans` or choose **Copy CLI command** to resume the selected copy.
+- A leading `..` in `--root` now works from a subdirectory or an extracted ZIP. Preview, initialization, the plan menu and `plans` all use the same project.
 
 ## 1.10.1
 

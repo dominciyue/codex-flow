@@ -30,6 +30,21 @@ from . import (
 )
 
 
+def _project_root(value):
+    """Expand leading parent steps relative to the process working directory."""
+    path = Path(value)
+    if path.parts[:1] != ("..",):
+        return path
+    base = Path.cwd()
+    for index, part in enumerate(path.parts):
+        if part != "..":
+            # Leave the named components intact for the normal link checks.
+            # In particular, never simplify a user-supplied "link/.." pair.
+            return base.joinpath(*path.parts[index:])
+        base = base.parent
+    return base
+
+
 def parser():
     p = argparse.ArgumentParser(
         prog="codex-flow",
@@ -40,11 +55,11 @@ def parser():
     plans = sub.add_parser(
         "plans", help="Find the main plan and dashboard copies in this project"
     )
-    plans.add_argument("--root", type=Path, default=Path.cwd())
+    plans.add_argument("--root", type=_project_root, default=Path.cwd())
     plans.add_argument("--language", "--lang", choices=("en", "zh"), default="en")
     plans.add_argument("--json", action="store_true")
     diag = sub.add_parser("doctor", help="Check local setup and project readiness offline")
-    diag.add_argument("--root", type=Path, default=Path.cwd())
+    diag.add_argument("--root", type=_project_root, default=Path.cwd())
     diag.add_argument("--json", action="store_true", help="Print machine-readable diagnostics")
     diag.add_argument(
         "--require-dispatch",
@@ -54,7 +69,7 @@ def parser():
     init = sub.add_parser("init", help="Create a read-only review plan from project filenames")
     init.add_argument(
         "--root",
-        type=Path,
+        type=_project_root,
         default=Path.cwd(),
         help="Project directory (default: current directory)",
     )
@@ -74,7 +89,7 @@ def parser():
         command = sub.add_parser(name, help=help_text)
         command.add_argument(
             "--root",
-            type=Path,
+            type=_project_root,
             default=Path.cwd(),
             help="Project folder (default: current directory). Relative file arguments resolve from the working directory.",
         )
@@ -199,7 +214,7 @@ def parser():
     pack = sub.add_parser("pack", help="Prepare a bounded context pack with line numbers")
     pack.add_argument("paths", nargs="+")
     pack.add_argument("--json", action="store_true")
-    pack.add_argument("--root", type=Path, default=Path.cwd())
+    pack.add_argument("--root", type=_project_root, default=Path.cwd())
     for c in (b, pack):
         c.add_argument("--keyword", action="append")
         c.add_argument("--budget", type=int, default=12000)

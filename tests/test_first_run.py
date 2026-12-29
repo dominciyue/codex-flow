@@ -180,6 +180,49 @@ class FirstRunTests(unittest.TestCase):
         self.assertEqual(json.loads(output("next", "--json"))["revision"], 0)
         self.assertFalse(Path(".workbench").exists())
 
+    def test_parent_and_sibling_roots_work_from_the_extracted_directory(self):
+        target = self.root / "审查 project"
+        tool = self.root / "downloads" / "Codex-Flow"
+        target.mkdir()
+        tool.mkdir(parents=True)
+        (target / "README.md").touch()
+        (target / "main.py").touch()
+        flags = ["--root", "../../审查 project"]
+        with chdir(tool):
+            preview = json.loads(output("init", "--preview", *flags))
+            self.assertFalse((target / ".workbench").exists())
+            output("init", *flags)
+            plan = target / ".workbench" / "plan.json"
+            self.assertEqual(core.read_plan(plan), preview)
+            listing = json.loads(output("plans", "--json", *flags))
+            self.assertEqual(listing["skipped"], 0)
+            self.assertEqual([p["key"] for p in listing["plans"]], ["main"])
+            batch = json.loads(output("next", "--json", *flags))["batch"]
+            self.assertEqual(batch, listing["plans"][0]["batch"])
+            self.assertTrue(output("brief", "--batch", *flags))
+            with patch("workbench.server.make_server") as host:
+                output("serve", *flags)
+            project = host.call_args.args[0]
+            self.assertEqual(project.setup_root, target)
+            self.assertEqual(project.handle("data", {})["plan"], preview)
+            saved = project.handle("create", {"plan": preview})
+            copy = target / ".workbench" / "plans" / (saved["key"] + ".json")
+            self.assertTrue(copy.is_file())
+            self.assertFalse((tool / ".workbench").exists())
+        child = target / "src"
+        child.mkdir()
+        with chdir(child):
+            self.assertEqual(
+                len(json.loads(output("plans", "--json", "--root", ".."))["plans"]), 2
+            )
+
+    def test_parent_prefix_does_not_simplify_named_components(self):
+        tool = self.root / "tool"
+        tool.mkdir()
+        with chdir(tool), self.assertRaises(ValueError):
+            output("init", "--root", "../tool/..")
+        self.assertFalse((self.root / ".workbench").exists())
+
     def test_brief_explains_when_no_work_can_start(self):
         Path("main.py").touch()
         output("init")
