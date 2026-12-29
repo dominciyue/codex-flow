@@ -44,8 +44,10 @@ def main():
                 thread.join(timeout=5)
         # Only the final test submits evidence. The saved copy must be untouched.
         snapshot = project.current("main")[1]
-        assert snapshot["revision"] == 4
-        assert snapshot["tasks"]["map"]["evidence"] == ["planner.py:42"]
+        assert snapshot["revision"] == 5
+        assert snapshot["history"][1]["evidence"] == ["planner.py:42"]
+        assert snapshot["tasks"]["map"]["evidence"] == []
+        assert snapshot["tasks"]["map"]["status"] == "pending"
         assert snapshot["tasks"]["sample"]["note"] == "Verified totals"
         assert snapshot["tasks"]["sources"]["status"] == "pending"
         assert project.current(copy["key"])[1]["revision"] == 0

@@ -255,6 +255,7 @@ def dashboard(plan, s, language=None, display=None):
         state=s,
         analysis=info,
         **current,
+        superseded_reviews=[i for i, (_, old) in enumerate(handoff_history(s)) if old],
         report=report(display or plan, s, language, info=info, current=current),
         related=RECOMMEND,
     )

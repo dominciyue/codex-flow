@@ -1074,6 +1074,28 @@ function mountReview() {
   });
 }
 function report() {
+  const past = new Set(data.superseded_reviews);
+  const actions = {
+    start: t("Started", "已开始"),
+    finish: t("Completed", "已完成"),
+    block: t("Blocked", "已阻塞"),
+    retry: t("Requeued", "已重新排队"),
+    reopen: t("Reopened", "已重开"),
+  };
+  const timeline = data.state.history.map((event, index) => {
+    const label = past.has(index) ? t("Superseded", "已失效") : actions[event.action];
+    const reset = event.reset?.length
+      ? "<p>" + t("Downstream tasks reset: ", "重置下游 ") + esc(event.reset.join(t(", ", "、"))) + "</p>"
+      : "";
+    const evidence = (event.evidence || [])
+      .map((value) => "<div><code>" + esc(value) + "</code></div>")
+      .join("");
+    return `<div class="divider"></div><div class="between">
+      <h3>${esc(task(event.task).title)}</h3>
+      <span class="badge${past.has(index) ? " blocked" : ""}">${esc(label)}</span></div>
+      <small>${esc(new Date(event.at).toLocaleString(language))}</small>
+      <p>${esc(event.note)}</p>${evidence}${reset}`;
+  });
   return (
     heading(
       pages.report,
@@ -1087,14 +1109,7 @@ function report() {
     ) +
     `<p class="handoff-reminder">${t("HTML opens offline and includes prior evidence. Review the full history before sharing.", "HTML 可离线打开，内含历史证据。分享前请检查完整记录。")}</p>` +
     `<div class="grid"><div class="card pad"><h2>${t("Event timeline", "事件时间线")}</h2>${
-      data.state.history
-        .slice()
-        .reverse()
-        .map(
-          (e) =>
-            `<div class="divider"></div><div class="between"><h3>${esc(task(e.task)?.title)}</h3><span class="badge">${esc(verbs[e.action])}</span></div><small>${esc(new Date(e.at).toLocaleString(language))}</small><p>${esc(e.note)}</p>${(e.evidence || []).map((v) => "<code>" + esc(v) + "</code>").join("")}${e.reset?.length ? "<p>" + t("Downstream tasks reset: ", "重置下游 ") + esc(e.reset.join(t(", ", "、"))) + "</p>" : ""}`,
-        )
-        .join("") ||
+      timeline.reverse().join("") ||
       `<div class="empty">${t("Events appear here once you start a task.", "开始一项任务后，事件将在这里显示。")}</div>`
     }</div>
  <div class="card pad"><h2>${t("Handoff preview", "交接预览")}</h2><pre>${esc(handoff())}</pre></div></div>`

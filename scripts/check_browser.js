@@ -25,7 +25,17 @@ async function verifySave(page) {
   const report = await page.locator("#content").innerText();
   assert.match(report, /Verified dependencies/);
   assert.match(report, /Verified totals/);
-  return "PASS · two reviews saved together and visible in the handoff";
+  assert.equal(await page.locator("#content .badge").filter({hasText: "Completed"}).count(), 2);
+  await page.locator('#nav [data-val="board"]').click();
+  await page.locator('.task[data-val="map"]').click();
+  await page.locator('#detail [data-val="reopen"]').click();
+  await page.locator('#event [name="note"]').fill("Dependency changed");
+  await page.locator('#event button[type="submit"]').click();
+  await page.locator("#modal").waitFor({state: "hidden"});
+  await page.locator('#nav [data-val="report"]').click();
+  assert.equal(await page.locator("#content .badge").filter({hasText: "Superseded"}).count(), 1);
+  assert.equal(await page.locator("#content .badge").filter({hasText: "Completed"}).count(), 1);
+  return "PASS · saved both reviews, reopened one and checked the handoff";
 }
 
 async function main() {

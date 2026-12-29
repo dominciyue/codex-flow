@@ -157,6 +157,7 @@ class HtmlReportTests(unittest.TestCase):
         self.apply("map", "start")
         self.apply("map", "finish", "second review", ["new-map:3"])
         before = copy.deepcopy(self.snapshot)
+        self.assertEqual(core.dashboard(self.plan, self.snapshot)["superseded_reviews"], [1, 3])
         for language, label in (("en", "Superseded"), ("zh", "已失效")):
             with self.subTest(language=language):
                 html = htmlreport.render(self.plan, self.snapshot, language)
