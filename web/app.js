@@ -1305,6 +1305,30 @@ function showNotes() {
    .join("")}`
     : `<div class="empty">${t("No matches. Try another search or filter.", "没有匹配项，请调整关键词或筛选。")}</div>`;
 }
+function projectOptions(active) {
+  const entries = Object.entries(data.choices);
+  const groups = new Map();
+  for (const [id, title] of entries) {
+    if (id === "main") continue;
+    // Native selects collapse whitespace. Match those labels, even after import.
+    const name = title.trim().replace(/\s+/g, " ").normalize();
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(id);
+  }
+  const tags = new Map();
+  for (const ids of groups.values()) {
+    if (ids.length < 2) continue;
+    // Use a recognizable prefix from `codex-flow plans`, extending on collision.
+    let length = 6;
+    while (length < 16 && new Set(ids.map((id) => id.slice(0, length))).size < ids.length)
+      length++;
+    for (const id of ids) tags.set(id, id.slice(0, length));
+  }
+  return entries.map(([id, title]) => {
+    const label = tags.has(id) ? tags.get(id) + " · " + title : title;
+    return option(id, (id === "main" ? "" : "· ") + label, id === active);
+  }).join("");
+}
 function render() {
   if (page !== "review") ++reviewRequest;
   graphObserver?.disconnect();
@@ -1316,11 +1340,7 @@ function render() {
     .join("");
   $("#choose").innerHTML =
     icon("folder") +
-    `<select id="project" aria-label="${t("Choose plan", "选择计划")}">${Object.entries(
-      data.choices,
-    )
-      .map(([k, v]) => option(k, (k === "main" ? "" : "· ") + v, k === key))
-      .join("")}</select>`;
+    `<select id="project" aria-label="${t("Choose plan", "选择计划")}">${projectOptions(key)}</select>`;
   if (page === "edit") draftPending = false;
   $("#content").innerHTML =
     '<div id="pageError" class="error" role="alert"></div>' +
@@ -1620,9 +1640,9 @@ async function action(act, val) {
           hasNewReviewEdits(reviews)
         ) {
           if (!data.choices[saved.key]) {
-            const title = saved.plan.title;
-            data.choices[saved.key] = title;
-            $("#project").add(new Option("· " + title, saved.key));
+            data.choices[saved.key] = saved.plan.title;
+            const project = $("#project");
+            project.innerHTML = projectOptions(project.value);
           }
           alertUser(
             t(

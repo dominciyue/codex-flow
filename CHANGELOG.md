@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- When saved copies share a title, the plan menu shows the beginning of each copy's key. Match it to `codex-flow plans` or choose **Copy CLI command** to resume the selected copy.
+
 ## 1.10.1
 
 - Compare all six parallel limits with one dependency graph and one file conflict check. Large conflict lists now expand by task. Changing the limit keeps the inspected task open.

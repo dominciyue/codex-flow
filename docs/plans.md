@@ -22,6 +22,23 @@ Run the printed commands from the selected project directory. If you used
 `--lang zh` for Simplified Chinese labels. Plan titles keep their original
 language.
 
+## Reopen a copy on the board
+
+Open the plan menu at the top of the board and choose a title marked with
+**·**. Each copy has independent progress. The address ends in
+`#plan=0123456789abcdef` for the example above. Match the full key to the
+terminal listing, or choose **Copy CLI command** on the selected board.
+After restarting the server, open the new local address and use the menu again.
+
+If you run from the extracted ZIP, stay in the extracted directory. Use
+the full project path, such as `C:/projects/my-project` on Windows. Replace
+the example key with the one from the first command.
+
+```sh
+python -m workbench plans --root "/path/to/my-project"
+python -m workbench next --plan "/path/to/my-project/.workbench/plans/0123456789abcdef.json"
+```
+
 The dashboard uses the same directory for **Save as new plan**, even when
 `serve --root` also specifies a custom `--plan` or `--state`. Those explicit
 paths still refer to the original plan and state. Relative arguments are

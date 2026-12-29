@@ -73,5 +73,28 @@ async (page) => {
   await edit.click();
   if (await title.inputValue() !== "Checked copy" || (await draft()).max_parallel !== 2)
     throw Error("Reopened copy did not match the submitted snapshot");
-  return "PASS · retry, mode changes, later edits and saved parallel limit after reload";
+  // Saving another limit without renaming is common. Keep the two boards distinct.
+  await limit(4).click();
+  await save.click();
+  await page.waitForURL(url => url.hash.startsWith("#plan=") && url.hash !== "#plan=" + key);
+  const second = await project.inputValue();
+  const label = id => project.locator('option[value="' + id + '"]').textContent();
+  for (const id of [key, second]) {
+    if (!(await label(id)).includes(id.slice(0, 6)))
+      throw Error("A same-name copy has no matching CLI key prefix");
+  }
+  if (await label(key) === await label(second))
+    throw Error("The selector cannot distinguish two limits of the same plan");
+  await project.selectOption(key);
+  await page.waitForURL(url => url.hash === "#plan=" + key);
+  await page.evaluate(() => Object.defineProperty(navigator, "clipboard", {
+    value: {writeText: async value => { window.copiedCommand = value; }},
+  }));
+  await page.locator("[data-act=nextCommand]").click();
+  if (await page.evaluate(() => window.copiedCommand) !==
+      "codex-flow next --plan .workbench/plans/" + key + ".json")
+    throw Error("The command points to another copy");
+  await edit.click();
+  if ((await draft()).max_parallel !== 2) throw Error("Selected the wrong saved limit");
+  return "PASS · import, retry, delayed save, reload and CLI selection of same-name copies";
 }

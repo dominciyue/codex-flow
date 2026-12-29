@@ -61,7 +61,8 @@ Open a project with recorded progress to see [the last activity and a shortcut b
 - **Changed progress in a terminal?** Return to the tab and choose **Refresh status** when prompted. Your editor draft stays in place.
 - **Switched projects or restarted the server?** Cancel the discard prompt and choose **Download draft** to keep your plan, even with unfinished JSON. Copy any unsaved review notes before refreshing.
 - **Reloaded while editing?** Choose **Resume draft** in the same tab. Recovery uses browser session storage tied to the running server and plan. Save a copy or export JSON before closing the tab or stopping the server.
-- **Several copies?** Use **Copy CLI command** on a saved copy or [`codex-flow plans`](docs/plans.md) to find it. Run the command from the project folder. Press **Ctrl+K** or **⌘K** on the board to jump to a task.
+- **Several copies?** Open the plan menu at the top of the board. Saved copies start with a dot (·). Select one and choose **Copy CLI command** to see its next batch from the project folder. [`codex-flow plans`](docs/plans.md) lists all saved plans and their progress.
+- **Looking for a task?** Press **Ctrl+K** or **⌘K** on the board to jump to it.
 - **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.10.1/handoff.en.html) or see [what the export contains](docs/html-report.md).
 
 ## Work from the terminal

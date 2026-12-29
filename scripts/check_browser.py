@@ -80,10 +80,14 @@ def main():
         assert snapshot["tasks"]["sources"]["status"] == "pending"
         assert project.current(copy["key"])[1]["revision"] == 0
         saved = set(project.choices()) - {"main", copy["key"]}
-        assert len(saved) == 1
-        captured, progress, _ = project.current(saved.pop())
-        assert captured["title"] == "Checked copy" and captured["max_parallel"] == 2
-        assert progress["revision"] == 0
+        assert len(saved) == 2
+        limits = set()
+        for key in saved:
+            captured, progress, _ = project.current(key)
+            assert captured["title"] == "Checked copy"
+            assert progress["revision"] == 0
+            limits.add(captured["max_parallel"])
+        assert limits == {2, 4}
         assert project.current("main")[1]["revision"] == 0
         plan = core.read_plan(workspace / "plan.json")
         assert plan["language"] == "zh" and plan["max_parallel"] == 2
