@@ -8,9 +8,11 @@
 
 Python 3.11+ · No runtime dependencies · English and Chinese · MIT
 
-[![Three reviews of the documentation, source and tests lead to one handoff](site/cover-en.png)](https://dominciyue.github.io/codex-flow/)
+[![Codex Flow — Parallel code review with Codex](site/cover-en.png)](https://dominciyue.github.io/codex-flow/)
 
-**Would six agents help?** [Try three, then six](https://dominciyue.github.io/codex-flow/demo/). Both schedules need four waves. Make the two test tasks [write to the same file](https://dominciyue.github.io/codex-flow/demo/?limit=6&shared=1&task=plan-test) and a fifth wave appears. Download the example or copy a link to your selection. The demo runs without an account or repository access.
+**[Plan a review in your browser](https://dominciyue.github.io/codex-flow/#workflow).** Each column shows tasks that can run together. Select a row to see the files and acceptance criteria. Make the two tests [write to the same file](https://dominciyue.github.io/codex-flow/demo/?limit=6&shared=1&task=plan-test) and the schedule grows from four waves to five.
+
+**Take the example with you.** Choose **Download plan** and, after installation, run `codex-flow brief --batch --plan flow-demo.json` in the download folder. A fresh plan prints the same briefs as **Copy first wave briefs** on the website. No account, repository access or model call is needed to try the example.
 
 **Share your own schedule.** Choose **Export schedule** in the editor or run `codex-flow capacity --out schedule.html`. Open the [example](https://dominciyue.github.io/codex-flow/schedule.en.html) to switch limits and print the selected schedule. Check task IDs and short titles before sharing. [How the website is deployed](docs/deployment.md).
 
@@ -18,10 +20,10 @@ On your own plan, run [`codex-flow capacity`](docs/capacity.md) or open **Plan e
 
 ## Open a board in your project
 
-In your project's directory, install [1.7.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.7.0) in a Python virtual environment. No account is needed.
+In your project's directory, install [1.8.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.8.0) in a Python virtual environment. No account is needed.
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.7.0/codex_flow_workbench-1.7.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.8.0/codex_flow_workbench-1.8.0-py3-none-any.whl
 codex-flow
 ```
 
@@ -54,7 +56,7 @@ Open a project with recorded progress to see [the last activity and a shortcut b
 - **Changed progress in a terminal?** Return to the tab and choose **Refresh status** when prompted. Your editor draft stays in place.
 - **Reloaded while editing?** Choose **Resume draft** in the same tab. Recovery uses browser session storage tied to the running server and plan. Save a copy or export JSON before closing the tab or stopping the server.
 - **Several copies?** Run [`codex-flow plans`](docs/plans.md) to see progress and copy the command for the right plan.
-- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.7.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
+- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.8.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
 
 ## Work from the terminal
 
@@ -71,7 +73,7 @@ codex-flow brief
 
 The preview inspects filenames and metadata, writes nothing and runs no project code. Initialization creates `.workbench/plan.json` once. It samples configuration, tests and up to four source areas. It skips hidden entries, common dependencies, links and likely credential names. Check what it found before sharing anything. Use `--lang zh` to generate a Chinese plan or `--max-parallel 2` to lower the default limit of three.
 
-[`next`](docs/next.md) suggests a batch or explains why work is waiting. `brief` prints instructions for the first suggested task. Both leave progress unchanged.
+[`next`](docs/next.md) suggests a batch or explains why work is waiting. `brief` prints instructions for the first suggested task. `brief --batch` prints every currently suggested brief, separated by a line containing `---`. Review each brief before sharing it. It may include upstream notes and evidence. Use a single task for `--pack`. These commands leave progress unchanged.
 
 A project with `README.md`, `main.py` and `tests/test_main.py` gets three initial tasks. A fourth task, `synthesis`, waits for all three. The following example records the documentation review. Use it only after verifying the referenced line yourself.
 
@@ -114,7 +116,7 @@ To keep a result for later review, add `--save .workbench/review-01.json` to an 
 After checkout and Python setup, add this step to a read-only GitHub Actions job. Replace the path with a plan committed to your repository.
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.7.0
+- uses: dominciyue/codex-flow@v1.8.0
   with:
     plan: plans/review.json
 ```

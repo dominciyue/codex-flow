@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import build_site
-from workbench import __version__, planner
+from workbench import __version__, core, nextstep, planner, state
 
 
 class DemoSiteTests(unittest.TestCase):
@@ -23,6 +23,13 @@ class DemoSiteTests(unittest.TestCase):
                 for row in rows:
                     plan = {**scenario["plan"], "max_parallel": row["limit"]}
                     self.assertEqual(row["waves"], planner.waves(plan))
+                    snapshot = state.initial(plan)
+                    batch = nextstep.suggest(plan, snapshot)["batch"]
+                    self.assertEqual(row["waves"][0], batch)
+                    for tid in batch:
+                        self.assertEqual(
+                            scenario["briefs"][tid], core.task_prompt(plan, snapshot, tid)
+                        )
             self.assertEqual(samples[0]["report"]["conflicts"], [])
             self.assertEqual(samples[1]["report"]["conflicts"], [["plan-test", "meter-test"]])
 
@@ -50,15 +57,20 @@ class DemoSiteTests(unittest.TestCase):
                 self.assertIn("codex-flow-theme", html)
                 self.assertIn('name="description"', html)
                 self.assertIn('property="og:image"', html)
+                self.assertIn('id="workflow"', html)
+                self.assertIn('id="fixtures"', html)
+                self.assertIn('id="batch"', html)
+                self.assertIn("codex-flow brief --batch --plan flow-demo.json", html)
+                self.assertIn("Manrope Project Authors", html)
                 if "demo/" in filename:
                     self.assertIn("flow-demo.json", html)
                     self.assertIn('id="home" href="../"', html)
+                    self.assertNotIn('<section class="hero">', html)
                 else:
                     self.assertIn('href="./demo/"', html)
-                    self.assertIn('id="workflow"', html)
-                    self.assertNotIn('id="fixtures"', html)
+                    self.assertIn('href="#workflow"', html)
+                    self.assertIn('<section class="hero">', html)
                     self.assertIn("location.replace", html)
-                    self.assertIn("Manrope Project Authors", html)
                 canonical = build_site.URL + filename.removesuffix("index.html")
                 self.assertIn(f'rel="canonical" href="{canonical}"', html)
                 self.assertIn(f"<loc>{canonical}</loc>", (root / "sitemap.xml").read_text())

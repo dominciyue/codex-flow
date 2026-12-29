@@ -105,9 +105,13 @@ def parser():
     recommendation = project("next", "Show what to do next without changing any tasks")
     recommendation.add_argument("--language", "--lang", choices=["en", "zh"])
     recommendation.add_argument("--json", action="store_true")
-    b = project("brief", "Print a self-contained task brief")
+    b = project("brief", "Print one task brief or the next batch")
     b.add_argument("id", nargs="?", help="Task ID (default: first task in the next batch)")
-    b.add_argument(
+    mode = b.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--batch", action="store_true", help="Print separate briefs for all suggested tasks"
+    )
+    mode.add_argument(
         "--pack", action="store_true", help="Include excerpts from declared read paths"
     )
     for verb, desc in [
@@ -352,10 +356,19 @@ def main(argv=None):
                     )
                 output(nextstep.render(result))
         elif a.cmd == "brief":
+            if a.batch and a.id is not None:
+                raise ValueError("Choose a task ID or --batch, not both.")
             if a.id is None:
                 result = nextstep.suggest(plan, s)
                 if not result["batch"]:
                     output(nextstep.render(result))
+                    return 0
+                if a.batch:
+                    output(
+                        "\n\n---\n\n".join(
+                            core.task_prompt(plan, s, k) for k in result["batch"]
+                        )
+                    )
                     return 0
                 a.id = result["batch"][0]
             text = core.task_prompt(plan, s, a.id)

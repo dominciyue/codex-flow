@@ -1,0 +1,39 @@
+<svg class="flight" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 414" aria-hidden="true" fill="none">
+  <defs>
+    <pattern id="hatch" width="3" height="3" patternUnits="userSpaceOnUse" patternTransform="rotate(39)">
+      <path d="M0 0V3" stroke="#1e1d19" stroke-width="1.4"/>
+    </pattern>
+    <pattern id="fine" width="2" height="2" patternUnits="userSpaceOnUse" patternTransform="rotate(63)">
+      <path d="M0 0V2" stroke="#1e1d19" stroke-width=".7"/>
+    </pattern>
+    <filter id="print" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency=".54" numOctaves="3" seed="17" stitchTiles="stitch"/>
+      <feColorMatrix type="saturate" values="0"/>
+      <feComponentTransfer><feFuncA type="linear" slope=".45"/></feComponentTransfer>
+      <feComposite in2="SourceGraphic" operator="in"/>
+      <feBlend in2="SourceGraphic" mode="multiply"/>
+    </filter>
+    <g id="plane" stroke="#20201d" stroke-width="1.8" stroke-linejoin="round" fill="#fffcf1">
+      <path d="M109 122 0 67 372 0 206 240 149 166 117 201Z" />
+      <path d="M109 122 372 0 117 201Z" fill="#23221e"/>
+      <path d="M117 201 372 0 149 166Z" fill="url(#hatch)"/>
+      <path d="M149 166 372 0 206 240Z"/>
+      <path d="M149 166 372 0 162 183Z" fill="url(#fine)" stroke="none"/>
+      <path d="M109 122 0 67 372 0Z" fill="url(#fine)" stroke="none" opacity=".47"/>
+      <path d="M1 67 372 0 30 82Z" fill="#fffef9" stroke="none"/>
+      <path d="M1 67 372 0 206 240M115 148 372 0" fill="none" stroke-width="1"/>
+      <path d="M116 157 340 22 117 164Z" stroke="none" fill="#f8f6ea"/>
+      <path d="M12 69 335 9M202 229 354 22" stroke-width=".8" fill="none"/>
+    </g>
+  </defs>
+  <g filter="url(#print)">
+    <circle cx="363" cy="206" r="160" fill="#ff5024"/>
+    <g stroke="currentColor" stroke-linecap="round">
+      <path stroke-width="1.35" d="M3 260 297 155M64 257l252-94M162 229l150-58M94 137l44-15M75 145l62-19M60 368l167-58M25 385l203-71"/>
+      <path stroke-width=".7" d="M67 229 305 149M180 203l127-49M82 255l180-68M150 238l183-67M131 251l193-71M31 151l110-33M14 162l132-40M98 142l32-11M7 377l194-65M71 373l143-51M107 367l124-49"/>
+    </g>
+    <use href="#plane" transform="translate(78 75) scale(.362) rotate(-2 372 0)"/>
+    <use href="#plane" transform="translate(151 251) scale(.52) rotate(-1 372 0)"/>
+    <use href="#plane" transform="translate(225 46)"/>
+  </g>
+</svg>

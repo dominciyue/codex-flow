@@ -29,11 +29,19 @@ async (site) => {
       }
       await page.locator(".task").filter({has: page.locator(".tag", {hasText:"release"})}).click();
       await page.locator("#task code").filter({hasText:"recheck + docs"}).waitFor();
+      if (await page.locator("#task li").count() !== 2) throw Error("Missing acceptance criteria");
       const [download] = await Promise.all([page.waitForEvent("download"), page.locator("#download").click()]);
       if (download.suggestedFilename() !== "flow-demo.json" || await download.failure())
         throw Error("Plan download failed");
+      const stream = await download.createReadStream();
+      let body = "";
+      stream.setEncoding("utf8");
+      for await (const chunk of stream) body += chunk;
+      const plan = JSON.parse(body);
+      if (plan.max_parallel !== 6 || !plan.tasks.find(task => task.id === "plan-test").writes.includes("tests/test_local_meter.py"))
+        throw Error("Download did not reflect edits");
       await page.locator("#language").click();
-      await page.locator(".task[aria-pressed=true] .tag", {hasText:"release"}).waitFor();
+      await page.locator("#task-id", {hasText:"release"}).waitFor();
       if (!await page.locator("#shared").isChecked() || !page.url().includes("limit=6"))
         throw Error("Language switch lost schedule");
     }

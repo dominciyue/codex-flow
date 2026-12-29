@@ -1,93 +1,145 @@
 <!doctype html>
-<html lang="$locale">
+<html lang="$locale" class="$layout" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>$title</title>
   <meta name="description" content="$description">
-  <meta property="og:title" content="Codex Flow · $headline">
+  <meta property="og:title" content="$title">
   <meta property="og:description" content="$description">
   <meta property="og:url" content="$local_url">
   <meta property="og:image" content="${url}cover-$lang.png">
-  <meta property="og:image:alt" content="$description">
+  <meta property="og:image:alt" content="$title">
   <meta property="og:type" content="website">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="theme-color" content="#090b0e">
   <link rel="canonical" href="$local_url">
-  <link rel="alternate" hreflang="en" href="${url}demo/">
-  <link rel="alternate" hreflang="zh-CN" href="${url}zh/demo/">
-  <link rel="icon" href="data:,">
-  <style>$css</style>
+  <link rel="alternate" hreflang="en" href="$url$route">
+  <link rel="alternate" hreflang="zh-CN" href="${url}zh/$route">
+  <link rel="icon" type="image/svg+xml" href="${root}favicon.svg">
+  <script>
+    try {
+      if (localStorage.getItem("codex-flow-theme") === "dark")
+        document.documentElement.dataset.theme = "dark";
+    } catch {}
+    // Preserve links to the original planner at the root.
+    const previous = new URLSearchParams(location.search);
+    if (document.documentElement.classList.contains("landing") &&
+        ["limit","shared","task"].some(k => previous.has(k)))
+      location.replace("./demo/" + location.search + location.hash);
+  </script>
+  <style>@font-face{font-family:Manrope;font-style:normal;font-weight:200 800;font-display:swap;src:url(data:font/woff2;base64,$font) format('woff2')}
+/* $license_text */
+$css</style>
 </head>
 <body>
+<svg class="defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <symbol id="down" viewBox="0 0 24 24"><path d="M12 3v17m-7-7 7 7 7-7"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="terminal" viewBox="0 0 24 24"><path d="m3 6 6 6-6 6m8 0h10"/></symbol>
+  <symbol id="duplicate" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></symbol>
+  <symbol id="download-icon" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="m9 15 6-6m0 5 4-4a4.2 4.2 0 0 0-6-6L9 8m6 8-4 4a4.2 4.2 0 0 1-6-6l4-4"/></symbol>
+  <symbol id="expand" viewBox="0 0 24 24"><path d="M14 4h6v6m0-6-6 6M4 14v6h6m-6 0 6-6"/></symbol>
+  <symbol id="branch" viewBox="0 0 24 24"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M6 7.5v9M18 8.5c0 8-12 1-12 8"/></symbol>
+</svg>
 <header>
-  <a class="brand" id="home" href="$home" aria-label="$homeLabel">$logo Codex Flow</a>
-  <nav>
-    <a class="primary" href="#install">$get</a>
-    <a class="guide" href="$repo/blob/main/$readme">$guide</a>
+  <nav class="wrap" aria-label="$nav">
+    <a class="brand" id="home" href="$home">$logo Codex Flow</a>
+    <div class="navlinks">
+      <a href="#workflow">$workflow</a><a href="#install">$install</a>
+      <a href="$repo/blob/main/$readme">$docs <svg class="icon"><use href="#external"/></svg></a>
+      <a href="$repo/releases/tag/v$version">$changes</a>
+    </div>
+    <div class="tools">
+      <button id="theme" aria-label="$theme">
+        <svg class="icon sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+        <svg class="icon moon" viewBox="0 0 24 24"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg>
+      </button>
+      <a id="language" href="$other" aria-label="$language">$otherLabel</a>
+      <a class="github" href="$repo" aria-label="GitHub">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.6.1.8-.3.8-.6v-2.2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.7.4-1.2.7-1.5-2.6-.3-5.3-1.4-5.3-5.8 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.4 3.2 1.2a11 11 0 0 1 5.8 0C17.1 5 18.1 5.4 18.1 5.4c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.1c0 .3.2.7.8.6A11.6 11.6 0 0 0 12 .7Z"/></svg>
+        <span>GitHub</span>
+      </a>
+    </div>
   </nav>
-  <div class="tools">
-    <button id="theme" aria-label="$theme" title="$theme">
-      <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
-      <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3a9.1 9.1 0 1 0 11 11Z"/></svg>
-    </button>
-    <a id="language" href="$other">$otherLabel</a>
-    <a class="github" href="$repo" aria-label="GitHub">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 .7a11.6 11.6 0 0 0-3.7 22.6c.6.1.8-.3.8-.6v-2.2c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.7-1.3-1.7-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.7 1.3 3.4 1 .1-.7.4-1.2.7-1.5-2.6-.3-5.3-1.3-5.3-5.8 0-1.3.4-2.3 1.2-3.1-.1-.3-.5-1.5.1-3.1 0 0 1-.4 3.2 1.2a11 11 0 0 1 5.8 0C17.1 5 18.1 5.4 18.1 5.4c.6 1.6.2 2.8.1 3.1.8.8 1.2 1.8 1.2 3.1 0 4.5-2.7 5.5-5.3 5.8.4.4.8 1.1.8 2.2v3.1c0 .3.2.7.8.6A11.6 11.6 0 0 0 12 .7Z"/></svg>
-    </a>
-  </div>
 </header>
-<main>
-  <section class="hero">
-    <div>
-      <div class="eyebrow">$eyebrow <span>v$version</span></div>
-      <h1>$headline</h1>
-      <p>$lead</p>
+<main class="wrap">
+  $hero
+  <section id="workflow" aria-labelledby="planner-title">
+    <div class="section-title">
+      <div><$heading id="planner-title">$planner</$heading><p>$hint</p></div>
+      <a href="$expanded" id="explore" class="text-link">$expand <svg class="icon"><use href="#expand"/></svg></a>
     </div>
-    <div class="links"><button id="share">$share</button><button id="download"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>$plan</button></div>
-  </section>
-  <noscript>$nojs</noscript>
-  <section class="workbench" aria-label="$titleGraph">
-    <div class="controls">
-      <div class="control"><strong>$limit</strong><div id="limits" role="group" aria-label="$limit"></div></div>
-      <label class="toggle" title="$toggleNote"><input id="shared" type="checkbox" role="switch"><span></span>$toggle</label>
-      <div class="total" aria-live="polite"><b id="total"></b> $waves</div>
-    </div>
-    <div class="diagram">
-      <div class="diagram-title">
-        <h2>$titleGraph <small>$tasks</small></h2>
-        <div class="key"><span>$longest</span><span id="conflict" hidden>$overlap</span></div>
+    <noscript>$nojs <a href="${root}schedule.$suffix.html">$offline</a></noscript>
+    <div class="workspace">
+      <div class="toolbar">
+        <div class="project"><svg class="icon"><use href="#branch"/></svg><code>codex-flow</code><span>/</span><strong>$review</strong></div>
+        <div class="exports">
+          <button id="share"><svg class="icon"><use href="#link"/></svg>$share</button>
+          <button id="download"><svg class="icon"><use href="#download-icon"/></svg>$download</button>
+        </div>
       </div>
-      <div id="canvas">
-        <svg id="edges" aria-hidden="true"></svg>
-        <div id="waves"></div>
+      <div class="panes">
+        <div class="schedule">
+          <div class="controls">
+            <div class="control">$limit<div id="limits" role="group" aria-label="$limit"></div></div>
+            <label class="toggle"><input id="shared" type="checkbox" role="switch"><span></span>$toggle</label>
+          </div>
+          <div id="canvas">
+            <div class="legend"><span>$tasks</span><span class="axis-key">$waveLabel</span><div id="axis"></div></div>
+            <svg id="edges" aria-hidden="true"></svg>
+            <div id="waves"></div>
+          </div>
+          <div class="notice" role="status"><strong><b id="total"></b> $waves</strong><span id="insight"></span></div>
+        </div>
+        <aside class="brief" id="detail" tabindex="-1" aria-label="$brief">
+          <div class="brief-head"><span>$brief</span><code id="task-id"></code></div>
+          <div id="task" aria-live="polite"></div>
+          <div class="brief-actions">
+            <button id="copy-brief" class="primary copy"><svg class="icon"><use href="#duplicate"/></svg>$copyBrief</button>
+            <a class="return" href="#workflow">$back ↑</a>
+          </div>
+        </aside>
       </div>
-      <div class="notice"><span id="insight" role="status"></span></div>
     </div>
-    <div class="detail">
-      <div id="task" aria-live="polite"></div>
-      <p class="tip">$pick</p>
+    <div class="caption"><span>$sample</span><button id="batch" class="text-link"><svg class="icon"><use href="#duplicate"/></svg>$copyBatch</button></div>
+    <details class="local">
+      <summary>$takeHome</summary>
+      <p>$howLocal</p>
+      <div class="snippet"><code id="reproduce">codex-flow next --plan flow-demo.json
+codex-flow brief --batch --plan flow-demo.json</code><button class="secondary" id="copy-local">$copy</button></div>
+    </details>
+  </section>
+  <section id="install" class="split">
+    <div><h2>$howTitle</h2><p>$howCopy</p><a class="text-link" href="$repo/blob/main/$readme">$guide <svg class="icon"><use href="#external"/></svg></a></div>
+    <div class="terminal">
+      <div class="bar">
+        <div id="methods" role="group" aria-label="$method"><button aria-pressed="true">pip</button><button aria-pressed="false">$portable</button></div>
+        <button class="copy" id="copy"><svg class="icon"><use href="#duplicate"/></svg>$copy</button>
+      </div>
+      <div id="pip" class="install-option"><code>python -m pip install $repo/releases/download/v$version/codex_flow_workbench-$version-py3-none-any.whl
+codex-flow</code></div>
+      <div class="install-option" id="zip" hidden><a class="text-link" href="$repo/releases/download/v$version/Codex-Flow.zip">Codex-Flow.zip ↓</a>
+        <p>$zipIntro</p><code>python -m workbench</code>
+      </div>
+      <div class="terminal-bottom"><span>Python 3.11+ · MIT</span><a href="$repo/releases/tag/v$version">v$version ↗</a></div>
     </div>
   </section>
-  <p class="fine">$offline</p>
-  <section id="install">
+  <section class="split faq">
+    <h2>$faq</h2>
     <div>
-      <h2>$install</h2>
-      <p>$how</p>
-      <a class="download" href="$repo/releases/latest/download/Codex-Flow.zip">$direct ↗</a>
-      <small>$run</small>
-    </div>
-    <div class="commands">
-      <div><code id="pip">python -m pip install $repo/releases/download/v$version/codex_flow_workbench-$version-py3-none-any.whl
-codex-flow</code><button id="copy">$copy</button></div>
-      <p>$command <code>codex-flow capacity --plan flow-demo.json --lang $lang</code></p>
+      <details><summary>$q1</summary><p>$a1</p></details>
+      <details><summary>$q2</summary><p>$a2</p></details>
+      <details><summary>$q3</summary><p>$a3</p><a href="$repo/releases/download/v$version/handoff.$suffix.html">$viewReport ↓</a></details>
+      <details><summary>$q4</summary><p>$a4</p><a href="${root}schedule.$suffix.html">$offline →</a></details>
     </div>
   </section>
 </main>
-<footer>
-  <div><strong>$privacy</strong><p>$foot</p></div>
-  <a href="$repo/issues/new/choose">$issue ↗</a>
+<footer class="wrap">
+  <div><strong>Codex Flow</strong><a href="$repo/blob/main/LICENSE">MIT</a><a href="$repo/blob/main/$readme">$docs</a><a href="$repo/blob/main/docs/deployment.md">$deployment</a><a href="$repo/issues/new/choose">$feedback</a><a href="$repo">GitHub ↗</a></div>
+  <small>$privacy</small>
 </footer>
+<div role="status" id="message" hidden></div>
 <script type="application/json" id="fixtures">$data</script>
 <script>$js</script>
 </body>

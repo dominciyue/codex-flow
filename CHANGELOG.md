@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+- [Plan a review on the homepage](https://dominciyue.github.io/codex-flow/#workflow). The inline and expanded planners now share one timeline, task inspector and set of sample plans. Both preserve the selected task, file conflict and agent limit across languages.
+- Copy one agent's brief or the whole first wave, including file boundaries and acceptance criteria. Download the same plan and run `codex-flow brief --batch --plan flow-demo.json` to reproduce the first wave locally.
+- Use `codex-flow brief --batch` on a project to print only the tasks suggested by its current progress. It does not start agents, update progress or include source excerpts. Existing `brief` and `brief ID --pack` workflows are unchanged.
+
 ## 1.7.0
 
 - Explore the [new website](https://dominciyue.github.io/codex-flow/) in English and Chinese, try example review briefs and toggle conflicting writes. The [full planner](https://dominciyue.github.io/codex-flow/demo/) has its own page. Previous links with a selected task, limit or file conflict still work.

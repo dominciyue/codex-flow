@@ -8,9 +8,11 @@
 
 Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT 许可
 
-[![将文档、源码和测试的三份审查结果汇成一份交接记录](site/cover-zh.png)](https://dominciyue.github.io/codex-flow/zh/)
+[![Codex Flow — 让 Codex 并行审查你的代码](site/cover-zh.png)](https://dominciyue.github.io/codex-flow/zh/)
 
-**三个代理够用吗？** [把并行上限从 3 调到 6](https://dominciyue.github.io/codex-flow/zh/demo/)，这份计划依然需要 4 批。再让两项测试[写入同一个文件](https://dominciyue.github.io/codex-flow/zh/demo/?limit=6&shared=1&task=plan-test)，就得多排一批。可以下载当前计划，或复制链接让同事看到相同的排程。演示无需登录，也不读取你的仓库。
+**[在浏览器里编排一次审查](https://dominciyue.github.io/codex-flow/zh/#workflow)**。同一列的任务可以并行。点选一行，查看该任务的文件范围和验收条件。让两项测试[写入同一个文件](https://dominciyue.github.io/codex-flow/zh/demo/?limit=6&shared=1&task=plan-test)，排程就会从 4 批变成 5 批。
+
+**在本地复现这份计划**。点「下载计划」，安装后在下载目录运行 `codex-flow brief --batch --plan flow-demo.json`。全新计划的输出与网页「复制首批简报」一致。体验示例无需登录、读取仓库或调用模型。
 
 **分享自己的排程。** 在计划编排页点 **导出排程**，或运行 `codex-flow capacity --out schedule.html --lang zh`。打开[中文示例](https://dominciyue.github.io/codex-flow/schedule.zh-CN.html)即可切换六档并行上限，并打印当前排程。转发前请核对任务编号和短标题。[查看官网部署说明](docs/deployment.md#简体中文)。
 
@@ -18,10 +20,10 @@ Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT �
 
 ## 在自己的项目里打开看板
 
-进入项目目录，在 Python 虚拟环境中安装 [1.7.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.7.0)。打开本地看板无需登录。
+进入项目目录，在 Python 虚拟环境中安装 [1.8.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.8.0)。打开本地看板无需登录。
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.7.0/codex_flow_workbench-1.7.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.8.0/codex_flow_workbench-1.8.0-py3-none-any.whl
 codex-flow
 ```
 
@@ -54,7 +56,7 @@ python -m workbench
 - **在终端更新了进度**，切回网页后按提示点 **刷新状态**。编辑器里的草稿会保留。
 - **编辑时误刷新**，在同一标签页点 **恢复草稿**。草稿由浏览器临时保存，只适用于当前服务和计划。关闭标签页或停止服务前，请另存计划或导出 JSON。
 - **另存了好几份计划**，运行 [`codex-flow plans --lang zh`](docs/plans.md) 查看每份计划的进度，复制对应命令即可继续。
-- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.7.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
+- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.8.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
 
 ## 在终端里工作
 
@@ -71,7 +73,7 @@ codex-flow brief
 
 预览只检查文件名和元数据，不写文件，也不执行项目代码。初始化会创建 `.workbench/plan.json`，已有计划不会被覆盖。扫描会选取配置、测试和最多四个源码区域，跳过隐藏项、常见依赖、链接与疑似凭据文件。请先检查所选范围。默认并行上限是 3，可在创建时用 `--max-parallel 2` 调整。
 
-[`next`](docs/next.md) 会推荐下一批任务，或者解释当前需要等待什么。`brief` 省略编号时直接显示推荐首项的简报。两条命令都不会改变进度。
+[`next`](docs/next.md) 会推荐下一批任务，或者解释当前需要等待什么。`brief` 默认显示推荐首项的简报。`brief --batch` 会依次打印当前建议开工的所有简报，用单独一行 `---` 分隔。简报可能包含上游备注和证据，分享前请逐份核对。若需附上源码片段，请对单项任务使用 `--pack`。这些命令都不会改变进度。
 
 如果根目录有 `README.md`、`main.py` 和 `tests/test_main.py`，首批可以并行审查配置、源码与测试。三份结果齐备后，`synthesis` 任务负责汇总。以下示例展示如何记录配置审查。录入前请核对实际行号和结论。
 
@@ -114,7 +116,7 @@ codex-flow report --out handoff.md
 检出仓库并配置 Python 后，将下面的步骤加入只读 GitHub Actions 作业，替换成仓库中已提交的计划路径。
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.7.0
+- uses: dominciyue/codex-flow@v1.8.0
   with:
     plan: plans/review.json
 ```

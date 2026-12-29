@@ -14,7 +14,7 @@ if __name__ == "__main__" and not __package__:
 
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from workbench import __version__, capacity, core, schedule_report
+from workbench import __version__, capacity, core, schedule_report, state
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
@@ -26,45 +26,8 @@ def _source(name: str) -> str:
     return (SITE / name).read_text(encoding="utf-8")
 
 
-def _trails():
-    """Draw two sets of merging paths using the same geometry as the brand mark."""
-    paths = []
-    for i, start in enumerate((35, 81, 127, 172, 218, 263, 309)):
-        y = 171 + (i - 3) * 9
-        path = f"M-6 {start} H58 C156 {start}, 164 {y}, 269 {y} H456"
-        paths.append(f'<path d="{path}" opacity=".25"/>')
-        if i in (1, 3, 5):
-            paths.append(
-                f'<path class="pulse" d="{path}" pathLength="100" stroke-width="2"/>'
-                f'<circle cx="{260 + i * 13}" cy="{y}" r="2.5" fill="currentColor"/>'
-            )
-    return (
-        '<svg viewBox="0 0 460 344" fill="none" stroke="currentColor" stroke-width="1" '
-        'stroke-linecap="round">' + "".join(paths) + "</svg>"
-    ) * 2
-
-
 def homepage(language):
-    text = json.loads(_source("home.json"))[language]
-    zh = language == "zh"
-    return Template(_source("home.html")).substitute(
-        **text,
-        url=URL,
-        repo=REPO,
-        root="../" if zh else "./",
-        local_url=URL + ("zh/" if zh else ""),
-        other="../" if zh else "./zh/",
-        locale="zh-CN" if zh else "en",
-        lang=language,
-        suffix="zh-CN" if zh else "en",
-        version=__version__,
-        logo=_source("mark.svg").strip(),
-        trails=_trails(),
-        font=b64encode((SITE / "manrope-latin.woff2").read_bytes()).decode(),
-        license_text=_source("Manrope-OFL.txt"),
-        css=_source("home.css"),
-        js=_source("home.js"),
-    )
+    return render(language, standalone=False)
 
 
 def demo(language):
@@ -73,26 +36,50 @@ def demo(language):
     shared = deepcopy(original)
     tasks = {task["id"]: task for task in shared["tasks"]}
     tasks["plan-test"]["writes"] = tasks["meter-test"]["writes"].copy()
-    return [{"plan": plan, "report": capacity.analyze(plan)} for plan in (original, shared)]
+    samples = []
+    for plan in (original, shared):
+        snapshot = state.initial(plan)
+        prompts = {
+            task["id"]: core.task_prompt(plan, snapshot, task["id"]) for task in plan["tasks"]
+        }
+        samples.append({"plan": plan, "report": capacity.analyze(plan), "briefs": prompts})
+    return samples
 
 
-def render(language):
-    text = json.loads((SITE / "copy.json").read_text(encoding="utf-8"))[language]
+def render(language, *, standalone=True):
+    text = json.loads(_source("copy.json"))[language]
+    zh = language == "zh"
+    prefix = "zh/" if zh else ""
+    route = "demo/" if standalone else ""
+    root = "../" * (int(zh) + int(standalone)) or "./"
     data = json.dumps(demo(language), ensure_ascii=False, separators=(",", ":"))
-    return Template((SITE / "index.html").read_text(encoding="utf-8")).substitute(
-        **text,
+    values = dict(
+        text,
+        title=text["demoTitle" if standalone else "homeTitle"],
+        layout="standalone" if standalone else "landing",
         repo=REPO,
         version=__version__,
         url=URL,
-        local_url=URL + ("zh/demo/" if language == "zh" else "demo/"),
-        locale="zh-CN" if language == "zh" else "en",
-        other="../../demo/" if language == "zh" else "../zh/demo/",
-        home="../",
+        local_url=URL + prefix + route,
+        heading="h1" if standalone else "h2",
+        route=route,
+        root=root,
+        locale="zh-CN" if zh else "en",
+        suffix="zh-CN" if zh else "en",
+        lang=language,
+        other=root + ("" if zh else "zh/") + route,
+        home="../" if standalone else "./",
+        expanded="./" if standalone else "./demo/",
         logo=_source("mark.svg").strip(),
-        css=(SITE / "style.css").read_text(encoding="utf-8"),
-        js=(SITE / "demo.js").read_text(encoding="utf-8"),
+        artwork=_source("flight.svg") if not standalone else "",
+        font=b64encode((SITE / "manrope-latin.woff2").read_bytes()).decode(),
+        license_text=_source("Manrope-OFL.txt"),
+        css=_source("style.css"),
+        js=_source("demo.js"),
         data=data.replace("<", "\\u003c"),
     )
+    hero = "" if standalone else Template(_source("home.html")).substitute(values)
+    return Template(_source("index.html")).substitute(values, hero=hero)
 
 
 def build(folder):

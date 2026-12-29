@@ -1,195 +1,232 @@
 (() => {
   "use strict";
-  const el = (id) => document.getElementById(id);
-  const zh = document.documentElement.lang === "zh-CN";
-  const t = (en, cn) => zh ? cn : en;
-  const themeKey = "codex-flow-theme";
-  function applyTheme(value) {
-    const light = value === "light";
-    document.documentElement.dataset.theme = light ? "light" : "dark";
-    document.querySelector('meta[name="theme-color"]').content = light ? "#f4f7fa" : "#090b0e";
-    const label = light ? t("Use dark theme", "切换到深色模式") : t("Use light theme", "切换到浅色模式");
-    el("theme").title = label;
-    el("theme").setAttribute("aria-label", label);
-  }
-  let savedTheme;
-  try { savedTheme = localStorage.getItem(themeKey); } catch { /* Storage may be disabled. */ }
-  applyTheme(savedTheme);
-  el("theme").addEventListener("click", () => {
-    const value = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    applyTheme(value);
-    try { localStorage.setItem(themeKey, value); } catch { /* Keep the in-page choice. */ }
-  });
-  const [separate, shared] = JSON.parse(el("fixtures").textContent);
-  const params = new URLSearchParams(location.search);
-  let limit = /^[1-6]$/.test(params.get("limit")) ? Number(params.get("limit")) : 3;
-  let selected = params.get("task") || "plan-test";
-  el("shared").checked = params.get("shared") === "1";
-  const current = () => el("shared").checked ? shared : separate;
-  const create = (tag, text, cls) => {
+  const el = id => document.getElementById(id);
+  const root = document.documentElement;
+  const landing = root.classList.contains("landing");
+  const t = (en, zh) => root.lang === "zh-CN" ? zh : en;
+  const make = (tag, text, cls = "") => {
     const node = document.createElement(tag);
     node.textContent = text;
-    if (cls) node.className = cls;
+    node.className = cls;
     return node;
   };
-  const nodes = new Map();
-  const hosted = /^https?:$/.test(location.protocol);
-  const canonical = document.querySelector('link[rel="canonical"]').href;
-  const alternate = el("language").getAttribute("href");
-  if (!hosted) el("home").href = new URL(el("home").getAttribute("href"), canonical).href;
-  function urlFor(base) {
-    const link = new URL(base);
-    link.search = new URLSearchParams({
-      limit, shared: el("shared").checked ? 1 : 0, task: selected,
-    });
-    return link.href;
+  function labelTheme() {
+    el("theme").title = root.dataset.theme === "dark"
+      ? t("Switch to light theme", "切换到浅色主题") : t("Switch to dark theme", "切换到深色主题");
+    el("theme").setAttribute("aria-label", el("theme").title);
   }
-  function inspect(id) {
-    const tasks = current().plan.tasks;
-    const task = tasks.find((item) => item.id === id) || tasks[0];
+  labelTheme();
+  el("theme").onclick = () => {
+    root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+    try { localStorage.setItem("codex-flow-theme", root.dataset.theme); } catch {}
+    labelTheme();
+  };
+  const [separate, shared] = JSON.parse(el("fixtures").textContent);
+  const current = () => el("shared").checked ? shared : separate;
+  const query = new URLSearchParams(location.search);
+  const view = (query.get("view") || "").split(".");
+  let limit = Number(landing ? view[0] : query.get("limit"));
+  if (!Number.isInteger(limit) || limit < 1 || limit > 6) limit = 3;
+  let selected = (landing ? view[2] : query.get("task")) || "map";
+  el("shared").checked = (landing ? view[1] : query.get("shared")) === "1";
+  const schedule = () => current().report.scenarios[limit - 1];
+  const canonical = document.querySelector('link[rel="canonical"]').href;
+  const hosted = /^https?:$/.test(location.protocol);
+  const base = hosted ? location.href : canonical;
+  const other = new URL(el("language").getAttribute("href"), base);
+  if (!hosted) {
+    for (const a of document.querySelectorAll('a[href^="."]'))
+      a.href = new URL(a.getAttribute("href"), canonical);
+  }
+  function demoLink(url) {
+    const dest = new URL(url);
+    dest.search = new URLSearchParams({limit, shared: Number(el("shared").checked), task: selected});
+    return dest.href;
+  }
+  function syncLinks() {
+    const url = new URL(base);
+    if (landing) {
+      const state = [limit, Number(el("shared").checked), selected].join(".");
+      if (state === "3.0.map") url.searchParams.delete("view");
+      else url.searchParams.set("view", state);
+      el("explore").href = demoLink(new URL("./demo/", base));
+      url.hash = location.hash;
+      other.search = url.search;
+      other.hash = url.hash;
+      el("language").href = other.href;
+    } else {
+      el("language").href = demoLink(other);
+    }
+    if (hosted) history.replaceState(null, "", landing ? url.href : demoLink(location.href));
+  }
+  window.addEventListener("hashchange", syncLinks);
+  const rows = new Map();
+  function inspect(id, manual = false) {
+    const {plan} = current();
+    const task = plan.tasks.find(item => item.id === id) || plan.tasks[0];
     selected = task.id;
-    for (const [key, node] of nodes)
-      node.setAttribute("aria-pressed", String(key === selected));
-    const deps = task.depends_on.join(" + ") || t("None", "无");
-    const writes = task.writes.join(", ") || t("Read only", "只读");
+    for (const [key, row] of rows)
+      row.setAttribute("aria-pressed", String(key === selected));
+    el("task-id").textContent = selected;
+    const meta = make("dl", "");
+    function field(label, value) {
+      const dd = make("dd", "");
+      dd.append(make("code", value));
+      meta.append(make("dt", label), dd);
+    }
+    field(t("Needs", "前置"), task.depends_on.join(" + ") || t("None", "无"));
+    field(t("Read", "读取"), task.reads.join(", ") || "—");
+    field(t("Write", "写入"), task.writes.join(", ") || t("Read only", "只读"));
+    const list = make("ul", "");
+    for (const entry of task.acceptance) list.append(make("li", entry));
     el("task").replaceChildren(
-      create("strong", task.title),
-      create("p", task.objective),
-      create("code", t("Needs ", "前置任务 ") + deps + t("  ·  Writes ", "  ·  写入 ") + writes),
+      make("h3", task.title), make("p", task.objective), meta,
+      make("h4", t("Acceptance criteria", "验收条件")), list
     );
-    el("language").href = urlFor(new URL(alternate, hosted ? location.href : canonical));
-    if (hosted) history.replaceState(null, "", urlFor(location.href));
+    syncLinks();
+    if (manual && matchMedia("(max-width: 850px)").matches) {
+      el("detail").focus({preventScroll:true});
+      el("detail").scrollIntoView({block:"nearest"});
+    }
   }
 
+  // The markers belong to the rows, so line endpoints follow text wrapping and zoom.
   function drawEdges() {
     const svg = el("edges");
     svg.replaceChildren();
     if (!svg.clientWidth) return;
     const box = svg.getBoundingClientRect();
-    const { plan, report } = current();
-    const positions = new Map();
-    for (const [idx, wave] of report.scenarios[limit - 1].waves.entries())
-      for (const id of wave) positions.set(id, idx);
-    const rects = Array.from(nodes.values(), (n) => n.getBoundingClientRect());
-    const top = Math.min(...rects.map(r => r.top)) - box.top;
-    const bottom = Math.max(...rects.map(r => r.bottom)) - box.top;
-    const gap = parseFloat(getComputedStyle(el("waves")).columnGap);
-    let upper = 0, lower = 0;
-    function line(from, to, kind) {
-      const a = nodes.get(from).getBoundingClientRect();
-      const b = nodes.get(to).getBoundingClientRect();
-      const x = a.right - box.left, y = a.top + a.height / 2 - box.top;
-      const end = b.left - box.left, target = b.top + b.height / 2 - box.top;
-      const mid = (x + end) / 2;
+    const centers = new Map();
+    for (const [id, row] of rows) {
+      const rect = row.querySelector(".marker").getBoundingClientRect();
+      centers.set(id, [rect.left + rect.width / 2 - box.left, rect.top + rect.height / 2 - box.top]);
+    }
+    const {plan, report} = current();
+    function connect(from, to, kind) {
+      const [x,y] = centers.get(from);
+      const [x2,y2] = centers.get(to);
       const path = document.createElementNS(svg.namespaceURI, "path");
-      let route = `M${x},${y} C${mid},${y} ${mid},${target} ${end},${target}`;
-      // Skip intervening columns via an empty lane outside the task cards.
-      if (positions.get(to) - positions.get(from) > 1) {
-        const above = kind === "critical" || from === "sample";
-        const lane = above ? top - 8 - 6 * upper++ : bottom + 7 + 6 * lower++;
-        const offset = gap * (above ? 0.35 : 0.65);
-        const left = x + offset, right = end - offset;
-        const bend = (above ? -1 : 1) * Math.min(6, gap / 4);
-        const r = Math.abs(bend);
-        route = `M${x},${y} H${left-r} q${r} 0 ${r} ${bend} V${lane-bend}
-          q0 ${bend} ${r} ${bend} H${right-r} q${r} 0 ${r} ${-bend} V${target+bend}
-          q0 ${-bend} ${r} ${-bend} H${end}`;
-      }
-      path.setAttribute("d", route);
-      path.setAttribute("fill", "none");
+      const mid = (x + x2) / 2;
+      path.setAttribute("d", "M"+x+" "+y+" C"+mid+" "+y+" "+mid+" "+y2+" "+x2+" "+y2);
       path.setAttribute("class", kind);
-      if (kind === "dependency") svg.prepend(path);
-      else svg.append(path);
+      svg.append(path);
     }
     for (const task of plan.tasks) {
-      for (const dep of task.depends_on) {
-        const index = report.critical_path.indexOf(task.id);
-        const critical = index > 0 && report.critical_path[index - 1] === dep;
-        line(dep, task.id, critical ? "critical" : "dependency");
-      }
+      const i = report.critical_path.indexOf(task.id);
+      for (const dep of task.depends_on)
+        connect(dep, task.id, i > 0 && report.critical_path[i-1] === dep ? "critical" : "dependency");
     }
-    for (const [a, b] of report.conflicts) {
-      if (positions.get(a) < positions.get(b)) line(a, b, "conflict");
-      else line(b, a, "conflict");
-    }
+    for (const [a,b] of report.conflicts) connect(a,b,"conflict");
   }
-
   function render() {
-    const { plan, report } = current();
-    const row = report.scenarios[limit - 1];
-    const collision = report.conflicts.length > 0;
-    const conflictIds = new Set(report.conflicts.flat());
-    const { best_limit: best, min_waves: fewest } = report;
-    const other = (collision ? separate : shared).report.scenarios[limit - 1];
-    const diff = Math.abs(row.wave_count - other.wave_count);
-    document.body.classList.toggle("shared", collision);
-    el("conflict").hidden = !collision;
-    el("total").textContent = row.wave_count;
-    const insight = collision
-      ? t("Both tests write to test_local_meter.py. ", "两项测试都写入 test_local_meter.py，必须错开。") +
-        (diff ? t("Separate files save one wave.", "分开写可少排一批。")
-          : t("At this limit they already run in separate waves.", "当前上限下，它们原本就分属不同批次。"))
+    const {plan, report} = current();
+    const {waves, wave_count: count} = schedule();
+    const conflicts = new Set(report.conflicts.flat());
+    const {best_limit: best, min_waves: fewest} = report;
+    const diff = count - separate.report.scenarios[limit - 1].wave_count;
+    el("total").textContent = count;
+    el("insight").textContent = conflicts.size
+      ? (diff ? t("Both tests edit test_local_meter.py. One must wait a wave.",
+                  "两项测试都要改 test_local_meter.py，其中一项要晚一批。")
+              : t("Both tests edit one file, but already run in different waves at this limit.",
+                  "两项测试写入同一文件，当前上限已让它们分批进行。"))
       : limit < best
-        ? t(`Raise the limit to ${best} to finish in ${fewest} waves instead of ${row.wave_count}.`,
-          `把并行上限调到 ${best}，可从 ${row.wave_count} 批缩短到 ${fewest} 批。`)
-        : t(`The longest chain takes ${fewest} waves. More than ${best} agents won’t shorten it.`,
-          `最长依赖链需要 ${fewest} 批。并行上限超过 ${best} 也无法再减少批次。`);
-    el("insight").textContent = insight;
+        ? t("Set the limit to " + best + " to finish in " + fewest + " waves.",
+            "把并行上限调到 " + best + "，可以减少到 " + fewest + " 批。")
+        : t("The highlighted chain needs " + fewest + " waves, even with more agents.",
+            "高亮的依赖链需要 " + fewest + " 批，继续增加代理也无法减少批次。");
     for (const button of el("limits").children)
       button.setAttribute("aria-pressed", String(Number(button.textContent) === limit));
     const grid = el("waves");
+    el("canvas").style.setProperty("--n", count);
+    el("axis").replaceChildren();
     grid.replaceChildren();
-    nodes.clear();
-    grid.style.setProperty("--n", row.wave_count);
-    grid.classList.toggle("serial", row.wave_count > 5);
-    for (const [index, ids] of row.waves.entries()) {
-      const wave = create("section", "", "wave");
-      const stack = create("div", "", "stack");
-      wave.append(create("div", t(`Wave ${index + 1}`, `第 ${index + 1} 批`), "wave-label"), stack);
+    rows.clear();
+    for (const [i, ids] of waves.entries()) {
+      const label = t("Wave " + (i+1), "第 " + (i+1) + " 批");
+      const tick = make("span", String(i+1).padStart(2,"0"));
+      tick.title = label;
+      el("axis").append(tick);
+      const wave = make("div", "", "wave");
+      wave.setAttribute("role", "group");
+      wave.setAttribute("aria-label", label);
       for (const id of ids) {
-        const task = plan.tasks.find((item) => item.id === id);
-        const button = create("button", task.title, "task");
-        button.prepend(create("span", id, "tag"));
-        if (report.critical_path.includes(id)) button.classList.add("chain");
-        if (conflictIds.has(id)) button.classList.add("collision");
-        button.addEventListener("click", () => inspect(id));
-        stack.append(button);
-        nodes.set(id, button);
+        const task = plan.tasks.find(item => item.id === id);
+        const row = make("button", "", "task");
+        const track = make("span", "", "track");
+        const marker = make("span", "", "marker");
+        marker.style.gridColumn = i + 1;
+        track.append(marker);
+        row.append(make("span", task.title, "task-title"), make("code", id, "tag"), track);
+        row.setAttribute("aria-label", task.title + " · " + id + " · " + label);
+        if (report.critical_path.includes(id)) row.classList.add("chain");
+        if (conflicts.has(id)) {
+          row.classList.add("collision");
+          row.querySelector(".task-title").append(make("span", "!", "warning"));
+          row.setAttribute("aria-label", row.getAttribute("aria-label") + t(" · File conflict", " · 文件冲突"));
+        }
+        row.addEventListener("click", () => inspect(id, true));
+        rows.set(id, row);
+        wave.append(row);
       }
       grid.append(wave);
     }
     inspect(selected);
     drawEdges();
   }
-  for (let n = 1; n <= 6; n++) {
-    const button = create("button", n);
-    button.addEventListener("click", () => { limit = n; render(); });
+  for (let i = 1; i <= 6; i++) {
+    const button = make("button", i);
+    button.onclick = () => { limit = i; render(); };
     el("limits").append(button);
   }
-  el("shared").addEventListener("change", render);
-  el("download").addEventListener("click", () => {
-    const plan = { ...current().plan, max_parallel: limit };
-    const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2) + "\n"], { type: "application/json" }));
+  el("shared").onchange = render;
+  el("download").onclick = () => {
+    const plan = {...current().plan, max_parallel: limit};
+    const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2) + "\n"], {type:"application/json"}));
     const link = document.createElement("a");
     link.download = "flow-demo.json";
     link.href = url;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10000);
+  };
+  const methods = [...el("methods").children];
+  methods.forEach((button, i) => button.onclick = () => {
+    methods.forEach(b => b.setAttribute("aria-pressed", String(b === button)));
+    el("zip").hidden = i === 0;
+    el("pip").hidden = i === 1;
   });
-  function copy(button, content) {
-    const label = button.textContent;
-    button.addEventListener("click", async () => {
+  let timer;
+  function copy(id, content) {
+    el(id).onclick = async () => {
+      const text = content();
       try {
-        await navigator.clipboard.writeText(content());
-        button.textContent = t("Copied", "已复制");
-        setTimeout(() => { button.textContent = label; }, 1600);
+        await navigator.clipboard.writeText(text);
+        clearTimeout(timer);
+        el("message").textContent = t("Copied", "已复制");
+        el("message").hidden = false;
+        timer = setTimeout(() => { el("message").hidden = true; }, 1700);
       } catch {
-        window.prompt(t("Copy this text", "请复制以下内容"), content());
+        const dialog = make("dialog", t("Copy the selected text", "请复制选中的内容"));
+        const area = make("textarea", "");
+        area.readOnly = true;
+        area.value = text;
+        area.setAttribute("aria-label", dialog.textContent);
+        const close = make("button", t("Close", "关闭"), "secondary");
+        close.onclick = () => dialog.close();
+        dialog.onclose = () => dialog.remove();
+        dialog.append(area, close);
+        document.body.append(dialog);
+        dialog.showModal();
+        area.select();
       }
-    });
+    };
   }
-  copy(el("share"), () => urlFor(canonical));
-  copy(el("copy"), () => el("pip").textContent);
+  copy("share", () => demoLink(landing ? new URL("./demo/", canonical) : canonical));
+  copy("copy", () => document.querySelector(".install-option:not([hidden]) code").textContent);
+  copy("copy-local", () => el("reproduce").textContent);
+  copy("copy-brief", () => current().briefs[selected]);
+  copy("batch", () => schedule().waves[0].map(id => current().briefs[id]).join("\n\n---\n\n"));
   render();
   new ResizeObserver(drawEdges).observe(el("canvas"));
+  document.fonts.ready.then(drawEdges);
 })();
