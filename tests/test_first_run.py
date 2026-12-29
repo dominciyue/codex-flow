@@ -98,6 +98,39 @@ class FirstRunTests(unittest.TestCase):
         self.assertEqual(output("brief"), output("brief", suggestion["batch"][0]))
         self.assertEqual(list(Path(".workbench").iterdir()), [Path(".workbench/plan.json")])
 
+    def test_selected_root_follows_a_review_through_handoff(self):
+        project = self.root / "another project"
+        project.mkdir()
+        (project / "main.py").touch()
+        flags = ["--root", str(project)]
+        output("init", *flags)
+        batch = json.loads(output("next", "--json", *flags))
+        self.assertFalse(batch["demo"])
+        task = batch["batch"][0]
+        preview = json.loads(output("dispatch", *flags))
+        self.assertEqual(preview[0]["prompt"], output("brief", task, *flags).strip())
+        output("start", task, *flags)
+        output("finish", task, "--note", "Reviewed", "--evidence", "main.py:3", *flags)
+        self.assertEqual(json.loads(output("status", *flags))["revision"], 2)
+        output("report", "--out", "handoff.md", *flags)
+        self.assertIn("main.py:3", Path("handoff.md").read_text(encoding="utf-8"))
+        self.assertFalse(Path(".workbench").exists())
+        self.assertTrue((project / ".workbench/plan.state.json").is_file())
+        self.assertFalse(json.loads(output("capacity", "--json", *flags))["demo"])
+        with self.assertRaisesRegex(ValueError, "existing project"):
+            output("start", "map", "--root", "missing")
+
+    def test_selected_root_keeps_demo_progress_separate(self):
+        project = self.root / "empty"
+        project.mkdir()
+        flags = ["--root", str(project)]
+        output("start", "map", *flags)
+        self.assertTrue((project / ".workbench/demo.state.json").is_file())
+        self.assertEqual(json.loads(output("next", "--json", *flags))["revision"], 1)
+        self.assertNotIn("map", [row["id"] for row in json.loads(output("dispatch", *flags))])
+        self.assertEqual(json.loads(output("next", "--json"))["revision"], 0)
+        self.assertFalse(Path(".workbench").exists())
+
     def test_brief_explains_when_no_work_can_start(self):
         Path("main.py").touch()
         output("init")

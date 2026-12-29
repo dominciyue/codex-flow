@@ -67,6 +67,25 @@ class ReviewCliTests(unittest.TestCase):
             self.run_cli("dispatch", "--execute", "--save", "saved.json", code=1)
         self.assertIn("timed out", self.run_cli("review", "saved.json"))
 
+    def test_dispatch_and_review_keep_the_same_root_from_another_folder(self):
+        results = self.root / "receipts"
+        results.mkdir()
+        flags = ["--root", str(self.root)]
+        row = dict(id="config", status="ok", error="", seconds=1, answer="Checked README")
+        with (
+            chdir(results),
+            patch("workbench.dispatch.run_batch", return_value=[row]) as launch,
+        ):
+            self.run_cli("dispatch", *flags, "--execute", "--save", "result.json")
+            self.assertEqual(launch.call_args.args[0], self.root)
+            self.assertTrue(Path("result.json").exists())
+            self.assertIn("Checked README", self.run_cli("review", "result.json", *flags))
+            self.run_cli("start", "config", *flags)
+            view = self.run_cli("review", "result.json", "--json", *flags)
+            self.assertTrue(json.loads(view)["stale"])
+            self.assertFalse(Path(".workbench").exists())
+        self.assertTrue((self.root / ".workbench/plan.state.json").exists())
+
     def test_doctor_and_graph_outputs(self):
         with patch("workbench.dispatch._codex_executable", side_effect=FileNotFoundError):
             self.assertTrue(json.loads(self.run_cli("doctor", "--json"))["ok"])

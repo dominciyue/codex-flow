@@ -14,10 +14,12 @@ codex-flow review .workbench/review-01.json --json
 ## Review a batch
 
 ```text
-codex-flow review FILE [--plan PATH] [--state PATH] [--task ID ...] [--summary] [--lang en|zh] [--json]
+codex-flow review FILE [--root DIR] [--plan PATH] [--state PATH] [--task ID ...] [--summary] [--lang en|zh] [--json]
 ```
 
-Select the same plan and state used for dispatch. The default output is Markdown. Each task shows its ID, execution status, elapsed time and a literal block containing the answer or error. Check the cited files, commands and evidence yourself. An `ok` status means the runner received an answer. Review never starts a model, changes progress or accepts a task.
+Select the same project, plan and state used for dispatch. If you used `--root`, pass it again when reviewing. The receipt filename is relative to your working directory.
+
+The default output is Markdown. Each task shows its ID, execution status, elapsed time and a literal block containing the answer or error. Check the cited files, commands and evidence yourself. An `ok` status means the runner received an answer. Review never starts a model, changes progress or accepts a task.
 
 The full JSON view adds a boolean `stale` to the saved data. It is true when the current workflow revision differs from the dispatch revision, including after a state reset to an earlier revision. Check `codex-flow status` and revalidate the findings against the current checkout before recording completion. A matching revision cannot detect edits to project files. A different plan fingerprint prevents review, even if its task IDs are unchanged.
 

@@ -70,23 +70,26 @@ def parser():
         "--preview", action="store_true", help="Show the generated plan without writing files"
     )
 
-    def project(name, help_text):
+    def project(name, help_text, *, with_state=True):
         command = sub.add_parser(name, help=help_text)
+        command.add_argument(
+            "--root",
+            type=Path,
+            default=Path.cwd(),
+            help="Project folder (default: current directory). Relative file arguments resolve from the working directory.",
+        )
         command.add_argument(
             "--plan",
             type=Path,
             help="Plan JSON (default: .workbench/plan.json or the bundled demo)",
         )
-        command.add_argument("--state", type=Path, help="Override the local state JSON path")
+        if with_state:
+            command.add_argument(
+                "--state", type=Path, help="Override the local state JSON path"
+            )
         return command
 
     server = project("serve", "Launch the local dashboard")
-    server.add_argument(
-        "--root",
-        type=Path,
-        default=Path.cwd(),
-        help="Project folder for the default plan and saved copies (default: current directory)",
-    )
     server.add_argument("--port", type=int, default=8765, help="Use 0 for a free port")
     server.add_argument("--open", action="store_true", help="Open the dashboard in a browser")
     server.add_argument(
@@ -94,8 +97,9 @@ def parser():
     )
     server.add_argument("--pairs", type=Path, help="Paired experiment JSON")
     project("check", "Validate dependencies and show schedule and conflicts")
-    limits = sub.add_parser("capacity", help="Compare static schedules for 1–6 parallel tasks")
-    limits.add_argument("--plan", type=Path, help="Plan JSON (default: project or demo)")
+    limits = project(
+        "capacity", "Compare static schedules for 1–6 parallel tasks", with_state=False
+    )
     limits.add_argument("--language", "--lang", choices=("en", "zh"), default="en")
     fmt = limits.add_mutually_exclusive_group()
     fmt.add_argument("--json", action="store_true", help="Include all six wave schedules")
@@ -155,7 +159,6 @@ def parser():
     run = project("dispatch", "Preview a read-only batch, or launch Codex with --execute")
     git = project("changes", "Check Git changes against declared write paths")
     for c in (run, git):
-        c.add_argument("--root", type=Path, default=Path.cwd())
         c.add_argument("--task", action="append", help="Limit to a task ID (repeatable)")
     run.add_argument(
         "--execute",
@@ -189,8 +192,8 @@ def parser():
     pack = sub.add_parser("pack", help="Prepare a bounded context pack with line numbers")
     pack.add_argument("paths", nargs="+")
     pack.add_argument("--json", action="store_true")
+    pack.add_argument("--root", type=Path, default=Path.cwd())
     for c in (b, pack):
-        c.add_argument("--root", type=Path, default=Path.cwd())
         c.add_argument("--keyword", action="append")
         c.add_argument("--budget", type=int, default=12000)
     sub.add_parser("usage", help="Summarize selected local logs").add_argument(
@@ -248,9 +251,9 @@ def _dispatch_tasks(plan, snapshot, requested):
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     a = parser().parse_args(args or ["serve", "--port", "0", "--open"])
+    if hasattr(a, "plan") and not a.root.is_dir():
+        raise ValueError("Choose an existing project directory with --root.")
     if a.cmd == "serve":
-        if not a.root.is_dir():
-            raise ValueError("Choose an existing project directory with --root.")
         a.setup_root = a.root if a.plan is None and a.state is None else None
     if a.cmd == "plans":
         result = catalog.list_plans(a.root, language=a.language)
@@ -263,7 +266,7 @@ def main(argv=None):
     if a.cmd == "dispatch" and a.save and not a.execute:
         raise ValueError("--save requires --execute. Preview never writes a receipt.")
     if hasattr(a, "plan") and a.plan is None:
-        a.plan = core.project_plan(getattr(a, "root", None))
+        a.plan = core.project_plan(a.root)
         if a.plan == core.DEFAULT and (
             (a.cmd == "dispatch" and a.execute) or (a.cmd == "changes" and a.strict)
         ):
@@ -348,7 +351,7 @@ def main(argv=None):
                     header = "示例计划\n" if a.language == "zh" else "Demo plan\n"
                     text = (header if demo else "") + capacity.render(report, a.language)
             if a.out:
-                if a.out.resolve() == core.default_state(a.plan).resolve():
+                if a.out.resolve() == core.default_state(a.plan, a.root).resolve():
                     raise ValueError("Choose an output separate from the state file.")
                 with a.out.open("x", encoding="utf-8", newline="\n") as stream:
                     stream.write(text.rstrip("\n") + "\n")
@@ -363,7 +366,7 @@ def main(argv=None):
             if a.strict and (result["outside"] or result["ambiguous"]):
                 return 1
             return 0
-        path = a.state or core.default_state(a.plan)
+        path = a.state or core.default_state(a.plan, a.root)
         s = state.load(path, plan)
         display = plan
         if (

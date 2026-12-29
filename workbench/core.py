@@ -68,11 +68,12 @@ def read_plan(path):
     return plan
 
 
-def default_state(path):
-    if Path(path).resolve() == DEFAULT.resolve():
-        return Path.cwd() / ".workbench" / "demo.state.json"
-    if Path(path).resolve() == DEMO_EN.resolve():
-        return Path.cwd() / ".workbench" / "demo.en.state.json"
+def default_state(path, root=None):
+    resolved = Path(path).resolve()
+    if resolved == DEFAULT.resolve():
+        return Path(root or Path.cwd()) / ".workbench" / "demo.state.json"
+    if resolved == DEMO_EN.resolve():
+        return Path(root or Path.cwd()) / ".workbench" / "demo.en.state.json"
     return Path(path).with_suffix(".state.json")
 
 

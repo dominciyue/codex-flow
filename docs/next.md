@@ -3,7 +3,17 @@
 Run `codex-flow next` to see progress and the tasks you can start together. The command reads the selected [plan](plan-format.md) and its current state. It never starts tasks, dispatches work or saves a state file.
 
 ```text
-codex-flow next [--lang en|zh] [--json] [--plan PATH] [--state PATH]
+codex-flow next [--root DIR] [--lang en|zh] [--json] [--plan PATH] [--state PATH]
+```
+
+From outside the project, repeat the same `--root` on each command. The default
+plan and its progress come from that project. Explicit paths such as `--plan`,
+`--state` and `--out` resolve from your current working directory.
+
+```sh
+codex-flow next --root ../my-project
+codex-flow brief --root ../my-project --batch
+codex-flow report --root ../my-project --out handoff.md
 ```
 
 From a checkout, try the sample review plan.

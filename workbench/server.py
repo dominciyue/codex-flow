@@ -81,10 +81,8 @@ class Project:
         self._preview = None
         # Public namespace for this server's per-tab drafts. It grants no permissions.
         self.draft_session = secrets.token_hex(16)
-        self.state_file = state_file or (
-            self.workspace / "demo.state.json"
-            if self.plan_file == core.DEFAULT
-            else core.default_state(self.plan_file)
+        self.state_file = state_file or core.default_state(
+            self.plan_file, self.workspace.parent
         )
         self.directory = directory or self.workspace / "plans"
         self.notes = core.handbook()
