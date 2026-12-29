@@ -307,7 +307,8 @@ class Project:
                 if op == "review":
                     return self._review(data, plan, s, lang)
             if op == "brief":
-                return {"text": core.task_prompt(display, s, data.get("task"), lang)}
+                source = core.brief_source(plan, display)
+                return {"text": core.task_prompt(source, s, data.get("task"), lang)}
             if op == "record-reviews":
                 if dest is None:
                     raise ValueError("状态文件无效")

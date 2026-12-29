@@ -157,6 +157,13 @@ def parser():
     )
     review.add_argument("--language", "--lang", choices=("en", "zh"), default="en")
     run = project("dispatch", "Preview a read-only batch, or launch Codex with --execute")
+    for command in (b, run):
+        command.add_argument(
+            "--language",
+            "--lang",
+            choices=("en", "zh"),
+            help="Brief language. Project task text stays as written.",
+        )
     git = project("changes", "Check Git changes against declared write paths")
     for c in (run, git):
         c.add_argument("--task", action="append", help="Limit to a task ID (repeatable)")
@@ -218,9 +225,9 @@ def output(value):
     print(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=2))
 
 
-def _dispatch_tasks(plan, snapshot, requested):
+def _dispatch_tasks(plan, snapshot, requested, *, language=None, display=None):
     """Keep the JSON stream read-only and explain what still needs a manual handoff."""
-    suggestion = nextstep.suggest(plan, snapshot)
+    suggestion = nextstep.suggest(plan, snapshot, language=language, display=display)
     batch = suggestion["batch"]
     if not batch:
         raise ValueError(nextstep.render(suggestion))
@@ -370,11 +377,11 @@ def main(argv=None):
         s = state.load(path, plan)
         display = plan
         if (
-            a.cmd in ("next", "bundle", "report")
+            a.cmd in ("next", "brief", "dispatch", "bundle", "report")
             and a.language == "en"
             and a.plan.resolve() == core.DEFAULT
         ):
-            display = core.read_plan(core.DEMO_EN)
+            display = core.brief_source(plan, core.read_plan(core.DEMO_EN))
         if a.cmd == "next":
             demo = a.plan.resolve() in (core.DEFAULT, core.DEMO_EN)
             result = nextstep.suggest(plan, s, language=a.language, display=display)
@@ -392,19 +399,19 @@ def main(argv=None):
             if a.batch and a.id is not None:
                 raise ValueError("Choose a task ID or --batch, not both.")
             if a.id is None:
-                result = nextstep.suggest(plan, s)
+                result = nextstep.suggest(plan, s, language=a.language, display=display)
                 if not result["batch"]:
                     output(nextstep.render(result))
                     return 0
                 if a.batch:
                     output(
                         "\n\n---\n\n".join(
-                            core.task_prompt(plan, s, k) for k in result["batch"]
+                            core.task_prompt(display, s, k, a.language) for k in result["batch"]
                         )
                     )
                     return 0
                 a.id = result["batch"][0]
-            text = core.task_prompt(plan, s, a.id)
+            text = core.task_prompt(display, s, a.id, a.language)
             if a.pack:
                 data = contextpack.build_pack(
                     a.root, core.get_task(plan, a.id)["reads"], a.budget, a.keyword
@@ -441,8 +448,8 @@ def main(argv=None):
             else:
                 output(text)
         elif a.cmd == "dispatch":
-            selected = _dispatch_tasks(plan, s, a.task)
-            briefs = {k: core.task_prompt(plan, s, k) for k in selected}
+            selected = _dispatch_tasks(plan, s, a.task, language=a.language, display=display)
+            briefs = {k: core.task_prompt(display, s, k, a.language) for k in selected}
             if a.execute and not doctor.has_git_marker(a.root):
                 raise ValueError("Use --root to specify a trusted Git repository root.")
             if a.save:

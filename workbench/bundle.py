@@ -5,7 +5,7 @@ from __future__ import annotations
 from io import BytesIO
 from zipfile import ZIP_STORED, ZipFile, ZipInfo
 
-from . import __version__, core, planner
+from . import __version__, core
 
 _MAX_BRIEF = 1024 * 1024
 _MAX_ZIP = 4 * 1024 * 1024
@@ -113,19 +113,7 @@ def _write(archive, name, data):
 def _scheduled(plan, snapshot, language, display, tasks):
     if language not in (None, "en", "zh"):
         raise ValueError("Expected language en or zh.")
-    source = display or plan
-    if display is not None:
-        planner.validate(display)
-        # A translation must not change who can write, what conflicts or which evidence
-        # is copied into a brief. Keep the original plan for snapshot validation.
-        fields = ("role", "depends_on", "reads", "writes")
-        original = {task["id"]: task for task in plan["tasks"]}
-        if len(display["tasks"]) != len(original) or any(
-            task["id"] not in original
-            or any(task[key] != original[task["id"]][key] for key in fields)
-            for task in display["tasks"]
-        ):
-            raise ValueError("Display tasks must match the original workflow.")
+    source = core.brief_source(plan, display)
     batch = core.schedule(plan, snapshot, language=language, display=display)["batch"]
     zh = core.locale_for(source, language) == "zh"
     selected = _select(batch, tasks, zh)

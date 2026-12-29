@@ -9,6 +9,8 @@ codex-flow review .workbench/review-01.json
 codex-flow review .workbench/review-01.json --json
 ```
 
+If you choose a brief language with `dispatch --lang en` or `--lang zh`, repeat it when you execute so the prompts match your preview.
+
 `--save` requires `--execute`. Choose a new filename in an existing local directory for each batch. Existing files are never overwritten. Use a path without links or `..` components. This checkout ignores `.workbench/` in Git. Check the ignore rules in your own project before saving sensitive results.
 
 ## Review a batch

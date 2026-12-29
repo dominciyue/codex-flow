@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 
 from workbench import core
 from workbench.__main__ import main
@@ -62,6 +63,54 @@ class FirstRunTests(unittest.TestCase):
         self.assertNotIn("map", en["batch"])
         self.assertNotEqual(en["tasks"][0]["title"], zh["tasks"][0]["title"])
         self.assertIn("Demo plan", output("next", "--lang", "en"))
+
+    def test_preview_and_zip_share_the_live_demo_briefs_in_both_languages(self):
+        from workbench.server import Project
+
+        output("start", "map")
+        project = Project(core.DEFAULT, setup_root=self.root)
+        progress = self.root / ".workbench/demo.state.json"
+        before = progress.read_bytes()
+        for language, heading in [("en", "# Task brief"), ("zh", "# 任务简报")]:
+            with self.subTest(language=language):
+                flags = ["--lang", language]
+                options = {"language": language, **project.handle("revision", {})}
+                rows = project.handle("briefs", options)["briefs"]
+                self.assertNotIn("map", [row["id"] for row in rows])
+                expected = [row["text"] for row in rows]
+                self.assertTrue(expected[0].startswith(heading))
+                self.assertEqual(output("brief", *flags).rstrip("\n"), expected[0])
+                self.assertEqual(
+                    output("brief", "--batch", *flags), "\n\n---\n\n".join(expected) + "\n"
+                )
+                previews = json.loads(output("dispatch", *flags))
+                self.assertEqual([row["prompt"] for row in previews], expected)
+                output("bundle", "--out", language + ".zip", *flags)
+                with ZipFile(language + ".zip") as archive:
+                    texts = [
+                        archive.read(n).decode()
+                        for n in archive.namelist()
+                        if n.endswith(".txt")
+                    ]
+                self.assertEqual(texts, expected)
+        self.assertEqual(progress.read_bytes(), before)
+
+    def test_language_override_cannot_change_demo_scope(self):
+        display = core.read_plan(core.DEMO_EN)
+        display["tasks"][0]["reads"].append("another-folder")
+        changed = self.root / "changed.json"
+        changed.write_text(json.dumps(display), encoding="utf-8")
+        with (
+            patch.object(core, "DEMO_EN", changed),
+            patch("workbench.dispatch.run_batch") as run,
+        ):
+            for command in ("brief", "dispatch"):
+                with (
+                    self.subTest(command=command),
+                    self.assertRaisesRegex(ValueError, "Display tasks"),
+                ):
+                    output(command, "--lang", "en")
+            run.assert_not_called()
 
     def test_board_copies_follow_root_with_explicit_plan_and_state(self):
         folder = self.root / "另一份 project"

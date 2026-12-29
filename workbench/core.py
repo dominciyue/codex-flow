@@ -84,6 +84,22 @@ def get_task(plan, tid):
     return task
 
 
+def brief_source(plan, display):
+    """Localized text may not change task permissions or upstream evidence."""
+    if display is None or display is plan:
+        return plan
+    planner.validate(display)
+    fields = ("role", "depends_on", "reads", "writes")
+    original = {task["id"]: task for task in plan["tasks"]}
+    if len(display["tasks"]) != len(original) or any(
+        task["id"] not in original
+        or any(task[key] != original[task["id"]][key] for key in fields)
+        for task in display["tasks"]
+    ):
+        raise ValueError("Display tasks must match the original workflow.")
+    return display
+
+
 def task_prompt(plan, s, tid, language=None):
     task = get_task(plan, tid)
     if locale_for(plan, language) == "en":
