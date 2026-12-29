@@ -16,6 +16,12 @@ a trusted Git repository root. Run `codex-flow init` there first, or select an
 explicit plan with `--plan`. The bundled fallback demo cannot run implicitly.
 The CLI keeps the Codex Git check enabled.
 
+If the batch also contains tasks that write files, the default preview lists
+their IDs on stderr. Stdout stays a JSON array of read-only tasks. Run
+`codex-flow brief --batch` with the same plan and state to review all briefs
+for manual assignment. If nothing can start, `dispatch` shows the current
+progress or blockers and exits before launching Codex.
+
 ## Choose per-run options
 
 The Python API accepts an existing directory and an ordered mapping of

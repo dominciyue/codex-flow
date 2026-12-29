@@ -3,14 +3,14 @@ import json
 import os
 import subprocess
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Barrier, Event
 from unittest.mock import patch
 
 from workbench.__main__ import main
-from workbench import core
+from workbench import core, state
 from workbench.dispatch import _codex_executable, run_batch
 
 
@@ -100,6 +100,68 @@ class DispatchTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "No project plan"):
                 main(["dispatch", "--root", str(self.root), "--execute"])
             run.assert_not_called()
+
+    def test_mixed_batch_explains_manual_work_without_polluting_json(self):
+        plan = core.read_plan(core.DEMO_EN)
+        path = self.root / "progress.json"
+        snapshot = state.transition(plan, state.initial(plan), "map", "start")
+        done = state.transition(plan, snapshot, "map", "finish", "Checked", ["test:1"])
+        path.write_text(json.dumps(done), encoding="utf-8")
+        args = ["dispatch", "--plan", str(core.DEMO_EN), "--state", str(path)]
+        with (
+            redirect_stdout(io.StringIO()) as out,
+            redirect_stderr(io.StringIO()) as notices,
+            patch("workbench.dispatch.subprocess.Popen") as launch,
+        ):
+            self.assertEqual(main(args), 0)
+            self.assertEqual(
+                {r["id"] for r in json.loads(out.getvalue())}, {"sample", "sources"}
+            )
+            self.assertIn("plan-test", notices.getvalue())
+            self.assertIn("brief --batch", notices.getvalue())
+            with self.assertRaisesRegex(ValueError, "plan-test"):
+                main([*args, "--task", "plan-test", "--execute"])
+            launch.assert_not_called()
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()) as notices:
+            self.assertEqual(main([*args, "--task", "sample"]), 0)
+            self.assertEqual(notices.getvalue(), "")
+
+    def test_dispatch_explains_a_writer_only_or_empty_batch(self):
+        for locale in ("en", "zh"):
+            plan = core.read_plan(core.DEMO_EN)
+            task = next(t for t in plan["tasks"] if t["id"] == "plan-test")
+            task["depends_on"] = []
+            plan.update(tasks=[task], language=locale)
+            source = self.root / "plan.json"
+            source.write_text(json.dumps(plan), encoding="utf-8")
+            progress = self.root / "progress.json"
+            args = ["dispatch", "--plan", str(source), "--state", str(progress)]
+            running = state.transition(plan, state.initial(plan), task["id"], "start")
+            cases = [
+                (state.initial(plan), "brief --batch"),
+                (running, "In progress" if locale == "en" else "进行中"),
+                (
+                    state.transition(plan, running, task["id"], "block", "private"),
+                    "Blocked" if locale == "en" else "已阻塞",
+                ),
+                (
+                    state.transition(
+                        plan, running, task["id"], "finish", "private", ["test:1"]
+                    ),
+                    "All tasks complete" if locale == "en" else "全部任务已完成",
+                ),
+            ]
+            for snapshot, message in cases:
+                progress.write_text(json.dumps(snapshot), encoding="utf-8")
+                with (
+                    self.subTest(locale=locale, message=message),
+                    patch("workbench.dispatch.run_batch") as launch,
+                    self.assertRaisesRegex(ValueError, message) as caught,
+                ):
+                    main(args)
+                self.assertNotIn("private", str(caught.exception))
+                self.assertNotIn("Eligible IDs:", str(caught.exception))
+                launch.assert_not_called()
 
     def test_cli_execute_runs_previewed_tasks(self):
         (self.root / ".git").mkdir()

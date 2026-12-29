@@ -215,6 +215,36 @@ def output(value):
     print(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=2))
 
 
+def _dispatch_tasks(plan, snapshot, requested):
+    """Keep the JSON stream read-only and explain what still needs a manual handoff."""
+    suggestion = nextstep.suggest(plan, snapshot)
+    batch = suggestion["batch"]
+    if not batch:
+        raise ValueError(nextstep.render(suggestion))
+    zh = suggestion["language"] == "zh"
+    available = [tid for tid in batch if not core.get_task(plan, tid)["writes"]]
+    manual = [tid for tid in batch if tid not in available]
+    if manual and (not requested or not available or set(manual).intersection(requested)):
+        ids = ", ".join(manual)
+        notice = (
+            f"{ids} 需要写入文件，无法只读派发。请沿用原计划和进度参数，运行 codex-flow brief --batch 查看简报并人工分发。"
+            if zh
+            else f"Assign manually (write access required) — {ids}. "
+            "Run codex-flow brief --batch with the same plan and state."
+        )
+        if not available or requested:
+            raise ValueError(notice)
+        print(notice, file=sys.stderr)
+    if requested and not set(requested).issubset(available):
+        ids = ", ".join(available)
+        raise ValueError(
+            f"请从本批只读任务中选择。可选任务为 {ids}。"
+            if zh
+            else f"Choose a read-only task in the current batch. Available IDs are {ids}."
+        )
+    return requested or available
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     a = parser().parse_args(args or ["serve", "--port", "0", "--open"])
@@ -408,14 +438,7 @@ def main(argv=None):
             else:
                 output(text)
         elif a.cmd == "dispatch":
-            batch = core.schedule(plan, s)["batch"]
-            available = [tid for tid in batch if not core.get_task(plan, tid)["writes"]]
-            selected = a.task or available
-            if not selected or not set(selected).issubset(available):
-                raise ValueError(
-                    "Choose a read-only task in the suggested batch. Eligible IDs: "
-                    + ", ".join(available)
-                )
+            selected = _dispatch_tasks(plan, s, a.task)
             briefs = {k: core.task_prompt(plan, s, k) for k in selected}
             if a.execute and not (a.root / ".git").exists():
                 raise ValueError("Use --root to specify a trusted Git repository root.")
