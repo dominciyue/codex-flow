@@ -6,7 +6,7 @@
     {
       "id": "map",
       "status": "ok",
-      "answer": "Synthetic example. The longest chain is map → plan-test → recheck → release (workbench/planner.py:240-254).\n\nThe scheduler checks dependencies and reports cycles at workbench/planner.py:121-149. It prioritizes longer chains and defers conflicting tasks at workbench/planner.py:157-179. A write conflicts with reads or writes on the same path or a nested path (workbench/planner.py:33-45).\n\nOne case missing from tests/test_planner.py:49-65 is a write to src alongside a read of src-old. Those are separate directories, so the tasks can run together.",
+      "answer": "Synthetic example. The longest chain is map → plan-test → recheck → release (workbench/planner.py:289-304).\n\nThe scheduler checks dependencies and reports cycles at workbench/planner.py:125-153. It prioritizes longer chains and defers conflicting tasks at workbench/planner.py:160-206. A write conflicts with reads or writes on the same path or a nested path (workbench/planner.py:33-49). The schedule comparison indexes these paths once (workbench/planner.py:229-251).\n\nOne case missing from tests/test_planner.py:49-65 is a write to src alongside a read of src-old. Those are separate directories, so the tasks can run together.",
       "error": "",
       "seconds": 8
     },

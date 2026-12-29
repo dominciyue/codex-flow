@@ -4,7 +4,9 @@ import json
 import tempfile
 import unittest
 from copy import deepcopy
+from itertools import combinations
 from pathlib import Path
+from random import Random
 from unittest.mock import patch
 
 from workbench import capacity, core, planner
@@ -105,17 +107,119 @@ class CapacityTests(unittest.TestCase):
             project = Project(core.DEFAULT, Path(temp) / "state.json", Path(temp) / "plans")
             payload = dict(plan=self.plan)
             self.assertEqual(project.handle("validate", payload), planner.analyze(self.plan))
-            report = project.handle("validate", dict(payload, capacity=True))
+            with patch.object(planner, "_topology", wraps=planner._topology) as topology:
+                report = project.handle("validate", dict(payload, capacity=True))
+            topology.assert_called_once_with(self.plan["tasks"])
             self.assertEqual(report.pop("waves"), planner.waves(self.plan))
             self.assertEqual(report, capacity.analyze(self.plan))
             self.assertFalse(list(Path(temp).iterdir()))
 
     def test_scan_does_not_stop_at_an_early_plateau(self):
-        plan = {**self.plan, "max_parallel": 1}
-        # Force a plateau before a later improvement to exercise selection independently.
-        with patch(
-            "workbench.capacity.planner.waves",
-            side_effect=[[["a"]] * n for n in (6, 6, 5, 4, 4)],
-        ):
-            result = capacity.analyze(plan)
+        # Five independent readers need two waves at both 3 and 4 slots, then only one.
+        tasks = [
+            dict(t, role="explore", writes=[], depends_on=[]) for t in self.plan["tasks"][:5]
+        ]
+        plan = {**self.plan, "max_parallel": 1, "tasks": tasks}
+        result = capacity.analyze(plan)
+        self.assertEqual([r["wave_count"] for r in result["scenarios"]], [5, 3, 2, 2, 1, 1])
         self.assertEqual(result["best_limit"], 5)
+
+    def test_compare_all_limits_with_one_validation_and_no_pairwise_path_scan(self):
+        tasks = [
+            dict(
+                self.plan["tasks"][0],
+                id=f"t{i}",
+                title=f"Task {i}",
+                role="build",
+                writes=[f"src/module-{i}/main.py"],
+                reads=["docs"],
+            )
+            for i in range(120)
+        ]
+        plan = {**self.plan, "tasks": tasks}
+        with (
+            patch.object(planner, "_topology", wraps=planner._topology) as topology,
+            patch.object(planner, "_overlap", wraps=planner._overlap) as overlap,
+        ):
+            report = capacity.analyze(plan)
+        self.assertEqual(topology.call_count, 1)
+        self.assertLessEqual(overlap.call_count, len(tasks))
+        self.assertEqual(report["conflicts"], [])
+        self.assertEqual(report["min_waves"], 20)
+        tasks[3]["reads"].append("src/module-2")
+        self.assertEqual(capacity.analyze(plan)["conflicts"], [["t2", "t3"]])
+
+    def test_parent_sibling_and_equivalent_paths_match_single_limit_scheduling(self):
+        scopes = [
+            ([], ["src", "src/a"]),
+            (["src-old/view", "src!/index"], []),
+            (["SRC/a", "src/a/module.py"], []),
+            (["src/b"], ["Café/tools"]),
+            (["CAFE\u0301"], []),
+            (["src"], ["cafe\u0301/tools/readme"]),
+        ]
+        tasks = [
+            dict(
+                self.plan["tasks"][0],
+                id=f"t{i}",
+                title=f"Task {i}",
+                role="build" if writes else "verify",
+                reads=reads,
+                writes=writes,
+            )
+            for i, (reads, writes) in enumerate(scopes)
+        ]
+        tasks[0]["depends_on"] = ["t2"]
+        plan = {**self.plan, "tasks": tasks}
+        report = capacity.analyze(plan)
+        self.assertEqual(
+            report["conflicts"],
+            [
+                ["t0", "t3"],
+                ["t0", "t5"],
+                ["t3", "t4"],
+                ["t3", "t5"],
+                ["t4", "t5"],
+            ],
+        )
+        for row in report["scenarios"]:
+            self.assertEqual(
+                row["waves"], planner.waves({**plan, "max_parallel": row["limit"]})
+            )
+
+    def test_shuffled_graphs_match_pairwise_conflicts_and_schedules(self):
+        rng = Random(29303)
+        paths = ["src", "src-old", "src/a", "SRC/a/x", "src/b", "Café", "Cafe\u0301/x", "文档"]
+        for sample in range(32):
+            tasks, ancestors = [], {}
+            for i in range(12):
+                tid = f"t{i}"
+                deps = rng.sample(list(ancestors), rng.randint(0, min(i, 3)))
+                ancestors[tid] = set(deps).union(*(ancestors[d] for d in deps))
+                writes = rng.sample(paths, rng.randint(0, 2))
+                tasks.append(
+                    dict(
+                        self.plan["tasks"][0],
+                        id=tid,
+                        title=tid,
+                        role="build" if writes else "explore",
+                        depends_on=deps,
+                        reads=rng.sample(paths, rng.randint(0, 3)),
+                        writes=writes,
+                    )
+                )
+            rng.shuffle(tasks)
+            plan = {**self.plan, "tasks": tasks}
+            expected = [
+                [a["id"], b["id"]]
+                for a, b in combinations(tasks, 2)
+                if a["id"] not in ancestors[b["id"]]
+                and b["id"] not in ancestors[a["id"]]
+                and planner.conflict(a, b)
+            ]
+            with self.subTest(sample=sample):
+                report = capacity.analyze(plan)
+                self.assertEqual(report["conflicts"], expected)
+                for row in report["scenarios"]:
+                    single = planner.waves({**plan, "max_parallel": row["limit"]})
+                    self.assertEqual(row["waves"], single)

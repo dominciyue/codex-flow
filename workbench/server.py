@@ -235,12 +235,11 @@ class Project:
                 raise ValueError("计划编号无效")
             if op in ("validate", "create", "schedule-report"):
                 plan = data.get("plan")
-                planner.validate(plan)
-                if len(plan["tasks"]) > 200:
+                tasks = plan.get("tasks") if isinstance(plan, dict) else None
+                if isinstance(tasks, list) and len(tasks) > 200:
                     raise ValueError("工作台每个计划最多容纳 200 项任务")
-                if op == "schedule-report":
-                    return {"html": schedule_report.render(plan, lang or core.locale_for(plan))}
                 if op == "validate":
+                    # Both analyses validate the draft before constructing any schedule.
                     if data.get("capacity") is True:
                         report = capacity.analyze(plan)
                         return {
@@ -248,6 +247,9 @@ class Project:
                             "waves": report["scenarios"][plan["max_parallel"] - 1]["waves"],
                         }
                     return planner.analyze(plan)
+                planner.validate(plan)
+                if op == "schedule-report":
+                    return {"html": schedule_report.render(plan, lang or core.locale_for(plan))}
                 if not self._local_storage(self.directory):
                     raise ValueError(
                         "Unsafe plan directory." if lang == "en" else "计划目录不安全"

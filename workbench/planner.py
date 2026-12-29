@@ -30,10 +30,14 @@ def _path(p: object, field: str, task: str, index: int | None = None) -> str:
     return p
 
 
+def _path_key(path: str) -> str:
+    # A trailing separator keeps src/ and its descendants together, away from src-old/.
+    return normalize("NFC", path).casefold() + "/"
+
+
 def _overlap(a: str, b: str) -> bool:
-    # Treat canonically equivalent spellings as a possible collision across hosts.
-    a, b = normalize("NFC", a).casefold(), normalize("NFC", b).casefold()
-    return a == b or a.startswith(b + "/") or b.startswith(a + "/")
+    a, b = _path_key(a), _path_key(b)
+    return a.startswith(b) or b.startswith(a)
 
 
 def conflict(a: dict, b: dict) -> bool:
@@ -150,42 +154,56 @@ def _topology(ts):
 
 
 def waves(plan: dict) -> list[list[str]]:
-    result, _, _ = _waves_data(plan)
-    return result
+    return _Schedule(plan).waves(plan["max_parallel"])
 
 
-def _waves_data(plan):
-    topo, children = _validated_topology(plan)
-    ts = plan["tasks"]
-    by = {t["id"]: t for t in ts}
-    order = {tid: i for i, tid in enumerate(by)}
-    depth = {}
-    for k in reversed(topo):
-        depth[k] = 1 + max((depth[n] for n in children[k]), default=0)
-    counts = {k: len(by[k]["depends_on"]) for k in by}
-    has_writes = any(t["writes"] for t in ts)
-    available = [(-depth[k], order[k], k) for k in counts if not counts[k]]
-    heapify(available)
-    result = []
-    while available:
-        wave = []
-        deferred = []
-        while available and len(wave) < plan["max_parallel"]:
-            entry = heappop(available)
-            k = entry[2]
-            if has_writes and any(conflict(by[k], by[j]) for j in wave):
-                deferred.append(entry)
-                continue
-            wave.append(k)
-        result.append(wave)
-        for entry in deferred:
-            heappush(available, entry)
-        for k in wave:
-            for n in children[k]:
-                counts[n] -= 1
-                if not counts[n]:
-                    heappush(available, (-depth[n], order[n], n))
-    return result, by, order
+class _Schedule:
+    """Share the checked graph and priority order only within one analysis."""
+
+    def __init__(self, plan):
+        self.topo, self.children = _validated_topology(plan)
+        self.by = {t["id"]: t for t in plan["tasks"]}
+        self.order = {tid: i for i, tid in enumerate(self.by)}
+        depth = {}
+        for k in reversed(self.topo):
+            depth[k] = 1 + max((depth[n] for n in self.children[k]), default=0)
+        self.priority = {k: (-depth[k], i, k) for k, i in self.order.items()}
+        self.has_writes = any(t["writes"] for t in plan["tasks"])
+
+    def waves(self, limit, clashes=None):
+        counts = {k: len(task["depends_on"]) for k, task in self.by.items()}
+        available = [self.priority[k] for k in counts if not counts[k]]
+        heapify(available)
+        result = []
+        while available:
+            wave = []
+            deferred = []
+            blocked = 0
+            while available and len(wave) < limit:
+                entry = heappop(available)
+                k = entry[2]
+                if clashes is None:
+                    # Single-limit callers do not need a plan-wide conflict report.
+                    busy = self.has_writes and any(
+                        conflict(self.by[k], self.by[j]) for j in wave
+                    )
+                else:
+                    busy = blocked and blocked & (1 << self.order[k])
+                if busy:
+                    deferred.append(entry)
+                    continue
+                wave.append(k)
+                if clashes:
+                    blocked |= clashes[self.order[k]]
+            result.append(wave)
+            for entry in deferred:
+                heappush(available, entry)
+            for k in wave:
+                for n in self.children[k]:
+                    counts[n] -= 1
+                    if not counts[n]:
+                        heappush(available, self.priority[n])
+        return result
 
 
 def brief(plan: dict, task_id: str) -> str:
@@ -208,41 +226,73 @@ def brief(plan: dict, task_id: str) -> str:
     return "\n".join(lines)
 
 
-def _conflicts(ts, by, ws):
-    writers = [i for i, task in enumerate(ts) if task["writes"]]
-    if not writers:
-        return []
+def _overlapping_scopes(ts):
+    """Collect overlaps with earlier scopes in path order, one bit per task."""
+    entries = [
+        (_path_key(path), i, field == "writes")
+        for i, task in enumerate(ts)
+        for field in ("reads", "writes")
+        for path in task[field]
+    ]
+    entries.sort()
+    parents = []
+    matches = [0] * len(ts)
+    for path, i, writing in entries:
+        while parents and not path.startswith(parents[-1][0]):
+            parents.pop()
+        # The top includes all enclosing directories. Multiple shared files
+        # still contribute just one bit for the same pair of tasks.
+        touched, writers = parents[-1][1:] if parents else (0, 0)
+        matches[i] |= touched if writing else writers
+        if parents and parents[-1][0] == path:
+            parents.pop()
+        owner = 1 << i
+        parents.append((path, touched | owner, writers | owner if writing else writers))
+    return matches
+
+
+def _indices(mask):
+    """Visit set bits in ascending input order."""
+    while mask:
+        bit = mask & -mask
+        yield bit.bit_length() - 1
+        mask ^= bit
+
+
+def _conflicts(ts, graph):
     # A bit mask represents transitive dependencies without allocating one
     # Python set per edge on long chains.
     bit = {task["id"]: 1 << i for i, task in enumerate(ts)}
     reachable = {}
-    for k in chain.from_iterable(ws):
+    for k in graph.topo:
         reachable[k] = 0
-        for d in by[k]["depends_on"]:
+        for d in graph.by[k]["depends_on"]:
             reachable[k] |= reachable[d] | bit[d]
-    conflicts = []
-    for i, a in enumerate(ts):
-        # Keep input order, considering only pairs with at least one writer.
-        candidates = range(i + 1, len(ts)) if a["writes"] else writers
-        for j in candidates:
-            if j <= i:
-                continue
-            b = ts[j]
-            if (
-                not (reachable[b["id"]] & bit[a["id"]])
-                and not (reachable[a["id"]] & bit[b["id"]])
-                and conflict(a, b)
-            ):
-                conflicts.append([a["id"], b["id"]])
-    return conflicts
+    ids = list(graph.by)
+    clashes = [0] * len(ts)
+    for i, matches in enumerate(_overlapping_scopes(ts)):
+        a = ids[i]
+        for j in _indices(matches & ~(bit[a] | reachable[a] | clashes[i])):
+            b = ids[j]
+            if not (reachable[b] & bit[a]):
+                clashes[i] |= bit[b]
+                clashes[j] |= bit[a]
+    # Ignore positions up to and including i to emit each pair only once.
+    pairs = [
+        [ids[i], ids[i + 1 + offset]]
+        for i, neighbors in enumerate(clashes)
+        for offset in _indices(neighbors >> (i + 1))
+    ]
+    return pairs, clashes
 
 
-def analyze(plan: dict) -> dict:
-    ws, by, order = _waves_data(plan)
+def analyze(plan: dict, *, all_limits=False) -> dict:
+    graph = _Schedule(plan)
+    by, order = graph.by, graph.order
     ts = plan["tasks"]
     longest = {}
     prev = {}
-    for k in chain.from_iterable(ws):
+    for k in graph.topo:
         ds = by[k]["depends_on"]
         prev[k] = max(ds, key=lambda d: (longest[d], -order[d]), default=None)
         longest[k] = longest.get(prev[k], 0) + 1
@@ -253,10 +303,20 @@ def analyze(plan: dict) -> dict:
         k = prev[k]
     cp.reverse()
     # A path through every task leaves no independent pair to report.
-    conflicts = [] if len(cp) == len(ts) else _conflicts(ts, by, ws)
-    return {
-        "waves": ws,
+    # Dependent pairs never share a wave, so the reported pairs are sufficient.
+    conflicts, clashes = [], []
+    if graph.has_writes and len(cp) < len(ts):
+        conflicts, clashes = _conflicts(ts, graph)
+    current = plan["max_parallel"]
+    info = {
+        "waves": graph.waves(current, clashes),
         "critical_path": cp,
         "conflicts": conflicts,
         "task_count": len(ts),
     }
+    if all_limits:
+        info["schedules"] = [
+            info["waves"] if limit == current else graph.waves(limit, clashes)
+            for limit in range(1, 7)
+        ]
+    return info

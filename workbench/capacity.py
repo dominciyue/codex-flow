@@ -7,15 +7,10 @@ from . import planner
 
 def analyze(plan: dict) -> dict:
     """Try all six supported limits, keeping the plan and its task order intact."""
-    info = planner.analyze(plan)
+    info = planner.analyze(plan, all_limits=True)
     current = plan["max_parallel"]
     scenarios = []
-    for limit in range(1, 7):
-        waves = (
-            info["waves"]
-            if limit == current
-            else planner.waves({**plan, "max_parallel": limit})
-        )
+    for limit, waves in enumerate(info["schedules"], start=1):
         scenarios.append(
             dict(limit=limit, wave_count=len(waves), peak=max(map(len, waves)), waves=waves)
         )

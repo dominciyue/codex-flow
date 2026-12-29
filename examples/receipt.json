@@ -6,7 +6,7 @@
     {
       "id": "map",
       "status": "ok",
-      "answer": "合成示例。最长依赖链为 map → plan-test → recheck → release（workbench/planner.py:240-254）。\n\n调度器做拓扑排序并报告环（workbench/planner.py:121-149），优先处理剩余依赖链较长的任务，推迟有冲突的任务（workbench/planner.py:157-179）。同一路径或父子路径上只要一方写入，就会产生冲突（workbench/planner.py:33-45）。\n\ntests/test_planner.py:49-65 还缺一个边界用例。写 src 和读 src-old 涉及两个独立目录，可以并行。",
+      "answer": "合成示例。最长依赖链为 map → plan-test → recheck → release（workbench/planner.py:289-304）。\n\n调度器做拓扑排序并报告环（workbench/planner.py:125-153），优先处理剩余依赖链较长的任务，推迟有冲突的任务（workbench/planner.py:160-206）。同一路径或父子路径上只要一方写入，就会产生冲突（workbench/planner.py:33-49）。比较并行上限时只需为这些路径建立一次索引（workbench/planner.py:229-251）。\n\ntests/test_planner.py:49-65 还缺一个边界用例。写 src 和读 src-old 涉及两个独立目录，可以并行。",
       "error": "",
       "seconds": 8
     },

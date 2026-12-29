@@ -91,7 +91,14 @@ class PlanFormatTests(unittest.TestCase):
                 cited = "\n".join(
                     line for start, end in ranges for line in source[int(start) - 1 : int(end)]
                 )
-                for name in ("_overlap", "conflict", "_topology", "_waves_data", "analyze"):
+                for name in (
+                    "_overlap",
+                    "conflict",
+                    "_topology",
+                    "waves",
+                    "_overlapping_scopes",
+                    "analyze",
+                ):
                     self.assertIn(f"def {name}(", cited)
         self.assertFalse(planner.conflict({"writes": ["src"]}, {"reads": ["src-old"]}))
         self.assertTrue(planner.conflict({"writes": ["src"]}, {"reads": ["src/old"]}))
