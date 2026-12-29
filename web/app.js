@@ -785,6 +785,18 @@ function detail() {
  <div class="fine">${t("Starting a task only updates its status. Copy the brief to the agent to assign it.", "开始仅记录任务状态。派发时请复制简报给代理。")}</div>
  <div class="divider"></div><h3>${t("Related guides", "相关手册")}</h3><div class="related">${links}</div>`;
 }
+function parsePlan(text) {
+  // JSON.parse can decode a lone surrogate or overflow to Infinity. Both
+  // would change or fail when the editor writes the plan back to UTF-8.
+  const invalid = /[\ud800-\udfff]/u;
+  return JSON.parse(text, (key, value) => {
+    if (invalid.test(key) || (typeof value === "string" && invalid.test(value)))
+      throw Error(t("Check the Unicode escapes in the plan.", "请检查计划中的 Unicode 转义字符。"));
+    if (typeof value === "number" && !Number.isFinite(value))
+      throw Error(t("A number is out of range.", "计划中有数字超出范围。"));
+    return value;
+  });
+}
 function scheduleValidation() {
   clearTimeout(validationTimer);
   if (workspaceChanged) return;
@@ -796,7 +808,7 @@ function scheduleValidation() {
   validationTimer = setTimeout(async () => {
     if (!target.isConnected) return;
     try {
-      const plan = JSON.parse(draft);
+      const plan = parsePlan(draft);
       const analysis = await api("validate", { plan, capacity: true });
       if (draft === editText && target.isConnected)
         showSchedule(target, plan, analysis);
@@ -818,7 +830,7 @@ function mountEditor(validate = true) {
   if (editMode === "form") {
     try {
       window.FlowPlanForm.mount($("#planForm"), {
-        plan: JSON.parse(editText),
+        plan: parsePlan(editText),
         language,
         selectedId: formTask,
         onChange(plan, id) {
@@ -1589,7 +1601,7 @@ async function action(act, val) {
       request = viewRequest;
     invalid.textContent = "";
     try {
-      const plan = JSON.parse(draft);
+      const plan = parsePlan(draft);
       if (act === "exportSchedule") {
         const result = await api("schedule-report", { plan });
         if (invalid.isConnected && request === viewRequest && draft === editText)
@@ -1793,8 +1805,15 @@ document.addEventListener("change", async (e) => {
         );
         return;
       }
+      let text;
       try {
-        const parsed = JSON.parse(String(reader.result));
+        text = new TextDecoder("utf-8", { fatal: true }).decode(reader.result);
+      } catch {
+        alertUser(t("Save the plan as UTF-8 and import it again.", "请将计划另存为 UTF-8 后重新导入。"));
+        return;
+      }
+      try {
+        const parsed = parsePlan(text);
         if (
           !parsed ||
           typeof parsed !== "object" ||
@@ -1822,7 +1841,7 @@ document.addEventListener("change", async (e) => {
     };
     reader.onerror = () =>
       alertUser(t("Could not read the file.", "无法读取该文件"));
-    reader.readAsText(file);
+    reader.readAsArrayBuffer(file);
     return;
   }
   if (id === "project") {

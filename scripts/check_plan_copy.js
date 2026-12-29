@@ -9,6 +9,27 @@ async (page) => {
   const mode = name => page.locator("[data-act=editMode][data-val=" + name + "]");
   const draft = async () => JSON.parse(await page.locator("#json").inputValue());
   await edit.click();
+  const original = await draft();
+  const upload = buffer => page.locator("#planImport").setInputFiles({
+    name: "plan.json", mimeType: "application/json", buffer,
+  });
+  const example = JSON.stringify({...original, title: "Sample title"});
+  const damaged = Buffer.from(example);
+  damaged[damaged.indexOf("Sample title")] = 0xff;
+  for (const [bytes, warning] of [
+    [damaged, "UTF-8"],
+    [Buffer.from(example.replace("Sample title", "\\ud800")), "Unicode"],
+    [Buffer.from(example.replace('"Sample title"', "1e999")), "out of range"],
+  ]) {
+    await upload(bytes);
+    await page.locator("#toast").filter({hasText: warning}).waitFor();
+    if (JSON.stringify(await draft()) !== JSON.stringify(original))
+      throw Error("A damaged file replaced the editor draft");
+  }
+  await upload(Buffer.from("\ufeff" + example.replace("Sample title", "审查 📚")));
+  await page.locator("#toast").filter({hasText: "Plan imported"}).waitFor();
+  if (await title.inputValue() !== "审查 📚")
+    throw Error("UTF-8 import changed a valid title");
   await title.fill("Checked copy");
   await limit(2).press("Enter");
   // A transient failure must leave the draft editable and the button usable.

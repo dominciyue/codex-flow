@@ -33,7 +33,7 @@ The output contains the portable source ZIP, source distribution, tested wheel, 
 | Area | Reproducible check |
 |---|---|
 | First run | `init --preview` must leave no project state. A second `init` must refuse to overwrite an existing plan. |
-| Scheduling | Independent reads can run together. Overlapping writes and unmet dependencies prevent a start. Large graphs in `tests/test_integrity.py` use operation counts to detect unnecessary work. |
+| Scheduling | Independent reads can run together. Overlapping writes and unmet dependencies prevent a start. `tests/test_capacity.py` compares the indexed conflict list with pairwise checks on shuffled graphs, compares all six schedules and verifies that the dependency graph is built once. |
 | Evidence | Finish requires a summary and evidence. Reopening upstream work invalidates current downstream results while preserving event history. |
 | Local storage | Stale revisions and mismatched plan fingerprints are rejected. Simultaneous plan creation has a single winner. |
 | Localization | Language changes preserve the demo's state. Translated notes share source URLs. Custom plans retain their original text. |
@@ -54,6 +54,8 @@ python scripts/check_browser.py --channel chrome
 
 Omit `--channel chrome` to use a Playwright-managed Chromium installation. The runner starts two loopback servers on available ports. It saves two synthetic review records, reopens one task and checks the state on disk. It also tests the public site under its deployment path, including language switches, offline schedules and plan downloads. The project and system clipboard stay untouched. No Codex login or model call is needed.
 
+The plan copy check imports a UTF-8 file, rejects damaged input and retries a failed save. It holds the server response while switching editor modes and changing the parallel limit. After reload the saved copy should contain the submitted limit, and the later edit should have stayed in the original tab until the test explicitly discarded it.
+
 ### Individual checks
 
 Start `python -m workbench serve --port 0 --open` in a disposable checkout. Switch between English and Chinese, inspect a wave brief, validate a template, and try a narrow viewport. Record one task with evidence, refresh and check that the handoff contains it. Confirm that the console is free of runtime errors. Use only example data in screenshots.
@@ -72,7 +74,7 @@ On the default demo at revision zero, run `playwright-cli run-code --filename=sc
 
 To test a real save without a model, copy `examples/plan.json` and `examples/receipt.en.json` into an empty temporary folder. From that folder run `codex-flow serve --plan plan.json --port 0 --open`. Import the copied receipt, fill separate notes and evidence for `map` and `sample`, preview and cancel. There should be no state file. Confirm a second preview, check both results in Handoff and verify that `sources` remains open. The new `plan.state.json` should have revision 4 and contain only your notes and evidence. Reimport the original receipt to check the stale warning.
 
-On the default demo, run `playwright-cli run-code --filename=scripts/check_capacity.js`. Check the six choices, form/JSON synchronization, conflicting writes and invalid drafts.
+On the default demo, run `playwright-cli run-code --filename=scripts/check_capacity.js`. Check the six choices, form/JSON synchronization, conflicting writes and invalid drafts. A dense draft with 200 writers should show 19,900 conflicts in 200 expandable rows. Switching the limit should keep the inspected row open.
 
 ### Public demo
 
