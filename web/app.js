@@ -348,9 +348,26 @@ async function copy(text) {
   }
 }
 function modal(title, body) {
+  // A dialog belongs to the displayed plan, even if another plan is still loading.
+  if ($("#project").value !== key) {
+    ++viewRequest;
+    $("#project").value = key;
+  }
   $("#dialogContent").innerHTML =
     `<div class="between"><h2 id="dialogTitle">${esc(title)}</h2>${btn("close", t("Close", "关闭"), "close", "link")}</div>${body}<div class="error" role="alert" id="modalError"></div>`;
   $("#modal").showModal();
+}
+function lockDialog(dialog) {
+  const controls = dialog.querySelectorAll("button:enabled, textarea:enabled");
+  const preventClose = (event) => event.preventDefault();
+  dialog.addEventListener("cancel", preventClose);
+  dialog.setAttribute("aria-busy", "true");
+  for (const node of controls) node.disabled = true;
+  return () => {
+    dialog.removeEventListener("cancel", preventClose);
+    dialog.removeAttribute("aria-busy");
+    for (const node of controls) node.disabled = false;
+  };
 }
 function setupBanner() {
   if (!data.setup?.demo) return "";
@@ -935,12 +952,8 @@ function previewReviews(records) {
       );
       return;
     }
-    confirm.disabled = true;
     const dialog = $("#modal");
-    const preventClose = (event) => event.preventDefault();
-    dialog.addEventListener("cancel", preventClose);
-    for (const node of dialog.querySelectorAll("[data-act=close]"))
-      node.disabled = true;
+    const unlock = lockDialog(dialog);
     try {
       const result = await api("record-reviews", {
         ...snapshotFields(),
@@ -962,10 +975,7 @@ function previewReviews(records) {
     } catch (err) {
       error(err);
     } finally {
-      dialog.removeEventListener("cancel", preventClose);
-      confirm.disabled = false;
-      for (const node of dialog.querySelectorAll("[data-act=close]"))
-        node.disabled = false;
+      unlock();
     }
   };
 }
@@ -1180,6 +1190,33 @@ function chooseTask(id) {
     $("#detail").scrollIntoView({ block: "start" });
   }
 }
+function bindEventForm(action) {
+  const form = $("#event"),
+    snapshot = data,
+    taskId = selected;
+  form.onsubmit = (event) => {
+    event.preventDefault();
+    if (form.querySelector("button").disabled) return;
+    if (snapshot !== data || taskId !== selected) {
+      error(
+        Error(
+          t(
+            "The task changed. Copy your notes and reopen the task.",
+            "任务已变化，请先复制记录，再重新打开任务。",
+          ),
+        ),
+      );
+      return;
+    }
+    const fields = Object.fromEntries(new FormData(form));
+    const evidence = (fields.evidence || "")
+      .split("\n")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const unlock = lockDialog($("#modal"));
+    transition(action, fields.note.trim(), evidence).catch(error).finally(unlock);
+  };
+}
 async function transition(action, note = "", evidence = []) {
   const snapshot = data,
     request = viewRequest,
@@ -1328,12 +1365,13 @@ async function action(act, val) {
     if (val === "start" || val === "retry") return transition(val);
     modal(
       verbs[val] + " · " + task(selected).title,
-      `<form id="event" data-action="${val}">${val === "reopen" ? `<div class="warn hint">${t("Reopening resets the status and current evidence of all downstream tasks. Event history is kept. You cannot reopen while any downstream task is running.", "此操作会重置所有下游任务的状态与当前证据，历史事件仍会保留。有下游任务进行中时无法重开。")}</div>` : ""}
+      `<form id="event">${val === "reopen" ? `<div class="warn hint">${t("Reopening resets the status and current evidence of all downstream tasks. Event history is kept. You cannot reopen while any downstream task is running.", "此操作会重置所有下游任务的状态与当前证据，历史事件仍会保留。有下游任务进行中时无法重开。")}</div>` : ""}
    ${val === "finish" || val === "block" ? resultReference(selected) : ""}
    <label class="field">${val === "finish" ? t("Review summary", "验收总结") : t("Reason", "原因")}<textarea required rows="3" name="note"></textarea></label>
    ${val === "finish" ? `<label class="field">${t("Verifiable evidence (one item per line)", "可复核证据（每行一条）")}<textarea required rows="4" name="evidence" placeholder="${t("Files and line numbers, commands and exit codes, sources…", "文件与行号、命令及退出码、引用来源…")}"></textarea></label>` : ""}
    <button type="submit" class="primary">${t(verbs[val], "确认" + verbs[val])}</button></form>`,
     );
+    bindEventForm(val);
   }
   if (act === "copyReport") await copy(handoff());
   if (act === "nextCommand" && /^[0-9a-f]{16}$/.test(key)) {
@@ -1450,20 +1488,9 @@ function showEstimate(fields) {
     ) + forecast;
 }
 document.addEventListener("submit", (e) => {
-  e.preventDefault();
-  const fields = Object.fromEntries(new FormData(e.target));
-  if (e.target.id === "event") {
-    const a = e.target.dataset.action;
-    transition(
-      a,
-      fields.note.trim(),
-      (fields.evidence || "")
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ).catch(error);
-  } else if (e.target.id === "quota") {
-    showEstimate(fields);
+  if (e.target.id === "quota") {
+    e.preventDefault();
+    showEstimate(Object.fromEntries(new FormData(e.target)));
   }
 });
 document.addEventListener("input", (e) => {
