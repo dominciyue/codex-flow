@@ -206,8 +206,15 @@ def render(plan, snapshot, language=None, *, display=None) -> str:
             f'<article id="{anchors[tid]}"><div><div class="meta">',
             f'<span class="badge {st}">{labels[st]}</span><code>{_text(tid)}</code></div>',
             f'<h3>{_text(task["title"])}</h3></div><div class="body">',
-            f"<p>{_text(row['note'] or task['objective'])}</p>",
+            f"<p>{_text(row['note'] if st == 'done' else task['objective'])}</p>",
         ]
+        if st != "done" and row["note"]:
+            label = (
+                tr("Blocker", "阻塞原因")
+                if st == "blocked"
+                else tr("Previous note", "此前记录")
+            )
+            parts.append(f"<b>{label}</b><p>{_text(row['note'])}</p>")
         if tid in current["wait"]:
             parts.append(f'<p class="wait">{_text(current["wait"][tid])}</p>')
         if st != "done":

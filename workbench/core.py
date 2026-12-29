@@ -227,9 +227,14 @@ def report(plan, s, language=None, *, info=None, current=None):
             result.extend(
                 [
                     f"### {t['title']} · {k} · {st if en else LABELS[st]}",
-                    r["note"] or t["objective"],
+                    r["note"] if st == "done" else t["objective"],
                 ]
             )
+            if st != "done" and r["note"]:
+                label = "Blocker" if en else "阻塞原因"
+                if st != "blocked":
+                    label = "Previous note" if en else "此前记录"
+                result.append(f"- **{label}** · {r['note']}")
             if k in current["wait"]:
                 result.append(current["wait"][k])
             if st != "done":

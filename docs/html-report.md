@@ -26,7 +26,7 @@ The language option controls report headings and scheduling messages. Custom pla
 ## Reading and printing
 
 - Check the revision, completed task count, and parallel limit at the top. Select a task in **Suggested next batch** to jump to its acceptance criteria.
-- Review **Blocked and in progress** for issues and current work. **To do** explains waits for dependencies, conflicting files, or a free parallel slot.
+- Review **Blocked and in progress** for issues and current work. After a retry or reopen, **Previous note** preserves the earlier reason beneath the task objective. **To do** explains waits for dependencies, conflicting files, or a free parallel slot.
 - Check **Completed work and evidence** for the latest results. Expand **History** to see earlier evidence, reopened tasks, and downstream resets. A **Superseded** result lost its approval when that task or a dependency reopened. Select its task ID to check the current entry. Markdown labels the same past decisions and lists evidence only for current completions.
 - Use the browser's print command to print or save a PDF. Expand **History** first for browsers that omit collapsed content. Disable browser headers and footers to keep the local file location off the printed pages.
 

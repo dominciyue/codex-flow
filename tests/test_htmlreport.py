@@ -175,6 +175,26 @@ class HtmlReportTests(unittest.TestCase):
                 self.assertNotIn("old-test:2", markdown)
         self.assertEqual(self.snapshot, before)
 
+    def test_retry_keeps_the_objective_and_labels_the_previous_blocker(self):
+        task = next(item for item in self.plan["tasks"] if item["id"] == "map")
+        self.apply("map", "start")
+        self.apply("map", "block", "waiting for the source")
+        for action, label in (
+            (None, "Blocker"),
+            ("retry", "Previous note"),
+            ("start", "Previous note"),
+        ):
+            if action:
+                self.apply("map", action)
+            for report in (
+                htmlreport.render(self.plan, self.snapshot, "en").split("<details")[0],
+                core.report(self.plan, self.snapshot, "en").split("## History")[0],
+            ):
+                with self.subTest(action=action, format=report[:5]):
+                    self.assertIn(task["objective"], report)
+                    self.assertIn("waiting for the source", report)
+                    self.assertIn(label, report)
+
     def test_capacity_file_conflicts_and_completion(self):
         plan = self.display
         plan["max_parallel"] = 1
