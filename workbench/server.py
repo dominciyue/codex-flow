@@ -17,6 +17,7 @@ from . import (
     bootstrap,
     bundle,
     capacity,
+    catalog,
     core,
     state,
     planner,
@@ -188,22 +189,30 @@ class Project:
         self.state_file = dest.with_suffix(".state.json")
         return plan
 
+    def _copy_available(self, path):
+        try:
+            return self._local_storage(path) and catalog.is_local_file(path.lstat())
+        except OSError:
+            return False
+
     def choices(self):
         options = {"main": self.plan_file}
         if self._local_storage(self.directory) and self.directory.is_dir():
             for f in sorted(self.directory.glob("*.json")):
-                if (
-                    not f.is_symlink()
-                    and len(f.stem) == 16
-                    and all(c in "0123456789abcdef" for c in f.stem)
-                    and self._local_storage(f)
-                ):
+                if catalog.is_plan_name(f.name) and self._copy_available(f):
                     options[f.stem] = f
         return options
 
     def current(self, key):
-        path = self.choices().get(key)
-        if not path or not self._local_storage(path):
+        # Polls and exports need only the selected plan. Check its key before
+        # constructing a path and recheck the file on every request.
+        if key == "main" and self._local_storage(self.plan_file):
+            path = self.plan_file
+        elif isinstance(key, str) and catalog.is_plan_name(key + ".json"):
+            path = self.directory / (key + ".json")
+            if not self._copy_available(path):
+                raise ValueError("找不到计划，请刷新")
+        else:
             raise ValueError("找不到计划，请刷新")
         plan = core.read_plan(path)
         dest = self.state_file if key == "main" else core.default_state(path)
@@ -263,6 +272,8 @@ class Project:
                 s = state.initial(plan)
             else:
                 plan, s, dest = self.current(key)
+            if op == "revision":
+                return {"revision": s["revision"], "fingerprint": s["plan_fingerprint"]}
             # Keep one canonical state and fingerprint across UI language changes.
             demo = key == "main" and self.plan_file in (core.DEFAULT, core.DEMO_EN)
             display = (
@@ -270,8 +281,6 @@ class Project:
                 if demo and lang == "en" and self.plan_file == core.DEFAULT
                 else plan
             )
-            if op == "revision":
-                return {"revision": s["revision"], "fingerprint": s["plan_fingerprint"]}
             # Older single-task clients requested the latest brief without a snapshot.
             checked_brief = op == "brief" and ("revision" in data or "fingerprint" in data)
             if checked_brief or op in (

@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 
 from workbench import core
 from workbench.__main__ import main
@@ -104,3 +105,51 @@ class ResumeFlowTests(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             run_cli("report", "--out", "report.html")
         self.assertEqual(report.read_bytes(), before)
+
+    def test_poll_and_export_only_open_the_selected_plan(self):
+        copy = self.demo.handle("create", {"plan": self.data["plan"]})
+        with patch.object(self.demo, "choices", wraps=self.demo.choices) as choices:
+            for key in ("main", copy["key"]):
+                options = {"key": key, "language": "en"}
+                with patch.object(core, "read_plan", wraps=core.read_plan) as read:
+                    snapshot = self.demo.handle("revision", options)
+                    self.assertEqual(read.call_count, 1)
+                request = {**options, **snapshot}
+                self.assertTrue(self.demo.handle("briefs", request)["briefs"])
+                self.assertIn("<html", self.demo.handle("html-report", request)["html"])
+            choices.assert_not_called()
+            self.assertIn(copy["key"], self.demo.handle("data", {})["choices"])
+            choices.assert_called_once_with()
+
+    def test_direct_copy_lookup_rechecks_names_files_and_links(self):
+        copy = self.demo.handle("create", {"plan": self.data["plan"]})
+        key = copy["key"]
+        path = self.demo.directory / f"{key}.json"
+        for invalid in (
+            "",
+            "a" * 15,
+            "A" * 16,
+            "../plan",
+            f"./{key}",
+            key + ".json",
+            key + "\n",
+        ):
+            with self.subTest(key=invalid), self.assertRaises(ValueError):
+                self.demo.handle("revision", {"key": invalid})
+        path.unlink()
+        with self.assertRaises(ValueError):
+            self.demo.current(key)
+        path.mkdir()
+        self.assertNotIn(key, self.demo.choices())
+        with self.assertRaises(ValueError):
+            self.demo.current(key)
+        path.rmdir()
+        original = self.root / "original.json"
+        original.write_bytes(core.DEFAULT.read_bytes())
+        try:
+            path.hardlink_to(original)
+        except OSError:
+            self.skipTest("Hard links unavailable")
+        self.assertNotIn(key, self.demo.choices())
+        with self.assertRaises(ValueError):
+            self.demo.current(key)
