@@ -64,7 +64,7 @@ The automated first-run flow uses a temporary [three-file project](docs/share/RE
 
 With a ready task in the main plan and a saved copy available, run `playwright-cli run-code --filename=scripts/check_plan_switch.js` from a fresh board. It delays plan loads, a simulated status update and a brief. Check that the latest selection wins, new edits survive and a late brief leaves the editor open. The simulated update only reads plan data.
 
-Use `playwright-cli run-code --filename=scripts/check_recovery.js` on the fresh board to exercise reload, language changes and discarding a draft in an isolated tab. Test a running task, update its state in a terminal, then return to the board and refresh when prompted. The updated shortcut should open the next task and the editor should retain any new input.
+Use `playwright-cli run-code --filename=scripts/check_recovery.js` on the fresh board to exercise reload, language changes, discarding a draft and downloading incomplete JSON before switching workspaces. Test a running task, update its state in a terminal, then return to the board and refresh when prompted. The updated shortcut should open the next task and the editor should retain any new input.
 
 Export HTML from the dashboard and from `codex-flow report --format html --lang en --out handoff.html` at the same revision and language. Compare the two files. Open the downloaded page offline to check progress, internal navigation, expanded history and print layout. The file can contain private notes and historical evidence.
 

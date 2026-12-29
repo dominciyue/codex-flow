@@ -128,6 +128,7 @@ let data,
   draftPending = false,
   draftStored = true,
   outdated = false,
+  workspaceChanged = false,
   checkingRevision = false,
   formTask = "",
   validationTimer,
@@ -167,6 +168,8 @@ function error(err) {
   else alertUser(err.message);
 }
 async function api(op, extra = {}) {
+  if (workspaceChanged && op !== "data" && op !== "revision")
+    throw Error(t("Refresh to open the new workspace.", "请刷新以打开新的工作台。"));
   let r, result;
   try {
     r = await fetch("/api/" + op, {
@@ -236,6 +239,24 @@ function recoveryBanner() {
   return `<section id="draftRecovery" class="flow-notice"><strong>${t("There’s an unsaved draft in this tab.", "这个标签页里有一份未保存的草稿。")}</strong>
   <div class="actions">${btn("discardDraft", t("Discard", "丢弃"))}${btn("page", t("Resume draft", "恢复草稿"), "edit", "primary", "edit")}</div></section>`;
 }
+function changeActions() {
+  const message = workspaceChanged
+    ? t("The workspace or plan changed. Check your drafts before refreshing.", "工作台或计划已更换，请先核对草稿再刷新。")
+    : t("Progress changed in another window or terminal.", "其他窗口或终端更新了进度。");
+  const backup = workspaceChanged && hasEdits()
+    ? btn("downloadDraft", t("Download draft", "下载草稿"), "down")
+    : "";
+  return `<strong>${message}</strong>${backup}${btn("sync", t("Refresh status", "刷新状态"), "refresh")}`;
+}
+function markChanges(replaced) {
+  outdated = true;
+  workspaceChanged = replaced;
+  if (replaced) clearTimeout(validationTimer);
+  const notice = $("#changedNotice");
+  notice.innerHTML = changeActions();
+  notice.hidden = false;
+  markOutdatedBrief();
+}
 async function checkRevision() {
   if (!data || checkingRevision || document.hidden || outdated) return;
   const current = data;
@@ -243,15 +264,8 @@ async function checkRevision() {
   try {
     const latest = await api("revision");
     if (current !== data) return;
-    if (
-      latest.workspace_changed ||
-      latest.revision !== data.state.revision ||
-      latest.fingerprint !== data.state.plan_fingerprint
-    ) {
-      outdated = true;
-      $("#changedNotice").hidden = false;
-      markOutdatedBrief();
-    }
+    const replaced = latest.workspace_changed || latest.fingerprint !== data.state.plan_fingerprint;
+    if (replaced || latest.revision !== data.state.revision) markChanges(replaced);
   } catch {
     // A background probe must not interrupt editing when the service is offline.
   } finally {
@@ -260,26 +274,25 @@ async function checkRevision() {
 }
 function accept(result, reset = false) {
   ++viewRequest;
-  if (
-    reset ||
-    data?.draft_session !== result.draft_session ||
-    data?.state.plan_fingerprint !== result.state.plan_fingerprint
-  ) {
+  const first = !data;
+  const replaced = !first && (data.draft_session !== result.draft_session ||
+    data.state.plan_fingerprint !== result.state.plan_fingerprint);
+  if (reset || replaced) {
     // Explicit plan switches already asked. A refresh can also discover a new server or plan.
     if (
       !reset &&
-      loadedReceipt?.drafts.size &&
+      (hasEdits() || loadedReceipt?.drafts.size) &&
       !window.confirm(
         t(
-          "The workspace or plan changed. Discard your review drafts and refresh? Cancel to copy them first.",
-          "工作台或计划已更换。放弃复核草稿并刷新吗？取消后可以先复制草稿。",
+          "The workspace or plan changed. Discard unsaved drafts and refresh? Cancel to save a copy first.",
+          "工作台或计划已更换。放弃未保存的草稿并刷新吗？取消后可以先备份草稿。",
         ),
       )
     ) {
       ++reviewRequest;
-      loadedReceipt.stale = true;
-      outdated = true;
-      render();
+      if (loadedReceipt) loadedReceipt.stale = true;
+      markChanges(true);
+      if (page === "review") render();
       return false;
     }
     clearReceipt();
@@ -289,16 +302,13 @@ function accept(result, reset = false) {
     if (loadedReceipt.recordedAt !== result.state.revision)
       delete loadedReceipt.recorded;
   }
-  const first = !data;
-  if (reset && data && hasEdits()) window.FlowDrafts.clear(draftScope());
-  if (
-    !first &&
-    !reset &&
-    data.state.plan_fingerprint !== result.state.plan_fingerprint &&
-    !hasEdits()
-  )
+  if ((reset || replaced) && data && hasEdits()) window.FlowDrafts.clear(draftScope());
+  if (replaced) {
     editText = null;
+    formTask = "";
+  }
   outdated = false;
+  workspaceChanged = false;
   data = result;
   showVersion();
   tasksById = new Map(data.plan.tasks.map((item) => [item.id, item]));
@@ -316,7 +326,7 @@ function accept(result, reset = false) {
     formTask = "";
     page = "board";
   }
-  if (first || reset) {
+  if (first || reset || replaced) {
     const saved = window.FlowDrafts.read(draftScope());
     draftPending =
       saved !== null && saved !== JSON.stringify(data.plan, null, 2);
@@ -776,6 +786,7 @@ function detail() {
 }
 function scheduleValidation() {
   clearTimeout(validationTimer);
+  if (workspaceChanged) return;
   const draft = editText,
     target = $("#schedule"),
     invalid = $("#invalid");
@@ -1266,7 +1277,7 @@ function render() {
   if (page === "edit") draftPending = false;
   $("#content").innerHTML =
     '<div id="pageError" class="error" role="alert"></div>' +
-    `<div class="flow-notice" id="changedNotice" ${outdated ? "" : "hidden"}><strong>${t("Progress changed in another window or terminal.", "其他窗口或终端更新了进度。")}</strong>${btn("sync", t("Refresh status", "刷新状态"), "refresh")}</div>` +
+    `<div class="flow-notice" id="changedNotice" ${outdated ? "" : "hidden"}>${changeActions()}</div>` +
     recoveryBanner() +
     { board, edit: editor, review, report, usage, library }[page]();
   if (page === "review") mountReview();
@@ -1366,6 +1377,10 @@ async function transition(action, note = "", evidence = []) {
   );
 }
 async function action(act, val) {
+  if (act === "downloadDraft" && workspaceChanged && hasEdits()) {
+    download(editText, "plan-draft.json", "application/json");
+    return;
+  }
   if (act === "sync") {
     if ($("#briefControls")) $("#modal").close();
     return loadPlan(true);

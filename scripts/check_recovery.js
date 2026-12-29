@@ -63,8 +63,38 @@ async (board) => {
       (await page.locator("#draftRecovery").count())
     )
       throw Error("Discard did not clear the tab draft");
+    // A different server can reuse both the local URL and the same plan fingerprint.
+    const refreshAfterRestart = async (allow) => {
+      await page.route("**/api/data", async route => {
+        const response = await route.fetch();
+        await route.fulfill({json: {...await response.json(), draft_session: "other-server"}});
+      }, {times: 1});
+      const prompted = page.waitForEvent("dialog", {timeout: 5000});
+      const refresh = page.locator("#refresh").click();
+      const dialog = await prompted;
+      if (allow) await dialog.accept();
+      else await dialog.dismiss();
+      await refresh;
+    };
+    await button("editMode", "json").click();
+    const unfinished = '{"title":"Previous project","tasks":[';
+    await source.fill(unfinished);
+    await refreshAfterRestart(false);
+    if (await source.inputValue() !== unfinished)
+      throw Error("Cancelling a workspace change lost the draft");
+    const [backup] = await Promise.all([page.waitForEvent("download"), button("downloadDraft").click()]);
+    const stream = await backup.createReadStream();
+    stream.setEncoding("utf8");
+    let raw = "";
+    for await (const part of stream) raw += part;
+    if (raw !== unfinished || backup.suggestedFilename() !== "plan-draft.json")
+      throw Error("The backup should keep unfinished JSON exactly as typed");
+    await refreshAfterRestart(true);
+    await page.locator("#changedNotice").waitFor({state: "hidden"});
+    if (JSON.parse(await source.inputValue()).title !== original)
+      throw Error("The next workspace inherited the previous draft");
     await page.locator('#nav [data-val="board"]').click();
     if (errors.length) throw Error(errors.join("\n"));
-    return "PASS · form, language, invalid JSON, empty JSON, reload, discard";
+    return "PASS · form, language, invalid JSON, reload, discard, workspace change and draft backup";
   }
 }
