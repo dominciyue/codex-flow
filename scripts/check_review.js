@@ -67,6 +67,48 @@ async (board) => {
       await nav("board").click();
       if (await page.locator(".resume-bar").count()) throw Error("Review changed progress");
     }
+    // A revision change makes notes read-only. A different workspace must never inherit them.
+    await nav("review").click();
+    await control("example").click();
+    await control("note").fill("Keep this finding");
+    await control("evidence").fill("planner.py:19");
+    const language = page.locator("#language");
+    const originalLanguage = await language.inputValue();
+    for (const locale of [originalLanguage === "zh" ? "en" : "zh", originalLanguage]) {
+      await language.selectOption(locale);
+      await control("next").filter({hasText: locale === "zh" ? "下一份回答" : "Next answer"}).waitFor();
+      if (await control("note").inputValue() !== "Keep this finding" ||
+          await control("evidence").inputValue() !== "planner.py:19" ||
+          !(await control("preview-notes").isEnabled()))
+        throw Error("A language switch changed this review");
+    }
+    const refreshWith = async json => {
+      await page.route("**/api/data", route => route.fulfill({json}), {times: 1});
+      await page.locator("#refresh").click();
+    };
+    await refreshWith({...plan, state: {...plan.state, revision: plan.state.revision + 1}});
+    await control("stale").waitFor();
+    if (await control("note").isEditable() || await control("note").inputValue() !== "Keep this finding")
+      throw Error("A progress update must retain the draft read-only");
+    const restarted = {...plan, draft_session: "new-session"};
+    let warned = false;
+    page.once("dialog", async dialog => {
+      warned = true;
+      await dialog.dismiss();
+    });
+    await refreshWith(restarted);
+    await page.locator("#changedNotice:visible, [data-review=example]").first().waitFor({timeout: 5000});
+    if (!warned || !(await control("evidence").count()) ||
+        await control("evidence").inputValue() !== "planner.py:19" ||
+        await control("evidence").isEditable() || await control("preview-notes").count())
+      throw Error("Refreshing a restarted workspace lost or reactivated a draft");
+    page.once("dialog", dialog => dialog.accept());
+    await refreshWith(restarted);
+    await control("example").waitFor({timeout: 5000});
+    if (await control("note").count() || await page.locator("#changedNotice").isVisible())
+      throw Error("The new workspace inherited the old review");
+    await page.reload();
+    await page.locator("[data-act=briefs]").waitFor();
     // Simulate a saved copy without writing to disk. Type while each response is in flight.
     const key = "f00dcafe12345678";
     const copy = {...plan, key, choices: {...plan.choices, [key]: "Copy"}};
@@ -107,7 +149,7 @@ async (board) => {
     if (await project.inputValue() !== key)
       throw Error("Could not switch plans after confirming discard without further edits");
     if (errors.length) throw Error(errors.join("\n"));
-    return "PASS · ZIP, drafts, preview, timeout, navigation, clear, zero progress and delayed plan responses";
+    return "PASS · ZIP, drafts, preview, timeout, navigation, language, stale results, restart and delayed responses";
   } finally {
     await page.close();
   }

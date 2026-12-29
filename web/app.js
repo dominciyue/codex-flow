@@ -257,8 +257,26 @@ function accept(result, reset = false) {
     reset ||
     data?.draft_session !== result.draft_session ||
     data?.state.plan_fingerprint !== result.state.plan_fingerprint
-  )
+  ) {
+    // Explicit plan switches already asked. A refresh can also discover a new server or plan.
+    if (
+      !reset &&
+      loadedReceipt?.drafts.size &&
+      !window.confirm(
+        t(
+          "The workspace or plan changed. Discard your review drafts and refresh? Cancel to copy them first.",
+          "工作台或计划已更换。放弃复核草稿并刷新吗？取消后可以先复制草稿。",
+        ),
+      )
+    ) {
+      ++reviewRequest;
+      loadedReceipt.stale = true;
+      outdated = true;
+      render();
+      return false;
+    }
     clearReceipt();
+  }
   if (loadedReceipt) {
     loadedReceipt.stale = loadedReceipt.revision !== result.state.revision;
     if (loadedReceipt.recordedAt !== result.state.revision)
@@ -304,6 +322,7 @@ function accept(result, reset = false) {
       data.plan.tasks.find((t) => data.statuses[t.id] === "running")?.id ||
       data.plan.tasks[0].id;
   render();
+  return true;
 }
 function download(text, filename, mime = "text/plain") {
   const a = document.createElement("a");
@@ -1633,8 +1652,9 @@ async function loadPlan(refresh = false) {
     }
     const result = await api("data");
     if (request !== viewRequest) return;
-    accept(result);
-    if (refresh) alertUser(t("Task status refreshed", "已刷新任务状态"));
+    const updated = accept(result);
+    if (refresh && updated)
+      alertUser(t("Task status refreshed", "已刷新任务状态"));
   } catch (err) {
     if (request !== viewRequest) return;
     if (data) error(err);
