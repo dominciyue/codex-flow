@@ -13,6 +13,7 @@ import webbrowser
 import secrets
 from urllib.parse import urlsplit
 from . import (
+    __version__,
     bootstrap,
     bundle,
     capacity,
@@ -261,7 +262,14 @@ class Project:
                 return {"text": core.task_prompt(display, s, data.get("task"), lang)}
             if op == "revision":
                 return {"revision": s["revision"], "fingerprint": s["plan_fingerprint"]}
-            if op in ("html-report", "action", "bundle", "review", "review-example"):
+            if op in (
+                "html-report",
+                "action",
+                "bundle",
+                "review",
+                "review-example",
+                "record-reviews",
+            ):
                 if (
                     type(data.get("revision")) is not int
                     or data["revision"] != s["revision"]
@@ -285,7 +293,29 @@ class Project:
                     )
                 if op == "review":
                     return self._review(data, plan, s, lang)
-            if op == "action":
+            if op == "record-reviews":
+                if dest is None:
+                    raise ValueError("状态文件无效")
+                # Revalidate the original bytes against this snapshot. Neither the
+                # displayed answer nor a client-provided result status is trusted.
+                request = data.copy()
+                records = request.pop("records", None)
+                receipt = self._review(request, plan, s, lang)
+                if receipt["stale"]:
+                    raise ValueError("回执已过期，无法批量验收")
+                eligible = {row["id"] for row in receipt["results"] if row["status"] == "ok"}
+                if not isinstance(records, list) or not 1 <= len(records) <= len(eligible):
+                    raise ValueError("复核记录无效")
+                for entry in records:
+                    if (
+                        not isinstance(entry, dict)
+                        or not isinstance(entry.get("id"), str)
+                        or entry["id"] not in eligible
+                    ):
+                        raise ValueError("复核记录无效")
+                    eligible.remove(entry["id"])
+                s = state.save_reviews(dest, plan, s, records)
+            elif op == "action":
                 if dest is None:
                     raise ValueError("状态文件无效")
                 updated = state.transition(
@@ -312,6 +342,7 @@ class Project:
             dashboard = core.dashboard(plan, s, lang, display)
             return dict(
                 key=key,
+                version=__version__,
                 draft_session=self.draft_session,
                 review_example=demo and self.plan_file == core.DEFAULT,
                 custom_target=key == "main" and self.setup_root is None,

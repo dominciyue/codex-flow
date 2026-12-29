@@ -12,8 +12,27 @@ window.FlowReview = (() => {
       one: "Drop one result file at a time.",
       preview: "Preview in your terminal",
       hint: "See the proposed tasks and prompts without starting a model.",
-      readOnly:
-        "Review only. This page never runs tasks or accepts results automatically.",
+      readOnly: "Importing a receipt does not run Codex or change progress.",
+      notes: "Your findings",
+      help: "Verify the source yourself. Drafts stay in this tab and are cleared on reload.",
+      summary: "Review summary",
+      evidence: "Evidence · one item per line",
+      exampleNote:
+        "Practice only. You can preview your notes without changing progress.",
+      evidenceHint: "File and line number, or a test command and exit code",
+      draft: "Incomplete",
+      ready: "Ready to review",
+      previewNotes: "Preview findings",
+      reset: "Clear this draft",
+      next: "Next answer",
+      saved: "Recorded",
+      savedNote:
+        "Saved your findings. Check any remaining results on the board before using them.",
+      handoff: "Open handoff",
+      missing:
+        "Add a summary and evidence to each draft or clear it before continuing.",
+      skipped:
+        "No answer was returned. This result cannot be recorded as complete.",
       clear: "Clear",
       revision: "Dispatch revision",
       stale: "Outdated results",
@@ -41,7 +60,23 @@ window.FlowReview = (() => {
       one: "请一次只拖入一个结果文件。",
       preview: "在终端预览",
       hint: "查看待派发的任务和提示词，不会启动模型。",
-      readOnly: "此页仅供复核，不会执行任务或自动验收。",
+      readOnly: "导入回执不会运行 Codex，也不会改变任务进度。",
+      notes: "我的复核记录",
+      help: "请自行核对原始文件。草稿仅保留在当前标签页，刷新网页后会清除。",
+      summary: "验收总结",
+      evidence: "证据（每行一条）",
+      exampleNote: "演练模式下可以预览复核记录，不会修改进度。",
+      evidenceHint: "文件与行号，或测试命令及退出码",
+      draft: "待补充",
+      ready: "待确认",
+      previewNotes: "预览验收记录",
+      reset: "清除此项草稿",
+      next: "下一份回答",
+      saved: "已记录",
+      savedNote: "已保存复核记录。其余结果请先在看板上核对最新进度。",
+      handoff: "查看交接记录",
+      missing: "请补齐每份草稿的总结和证据，或清除暂不提交的草稿。",
+      skipped: "这项任务没有返回回答，无法通过这份回执验收。",
       clear: "清空",
       revision: "派发版本",
       stale: "结果已过期",
@@ -170,7 +205,7 @@ window.FlowReview = (() => {
     return badge;
   }
 
-  function summary(root, labels, receipt, choose, onClear) {
+  function summary(root, labels, receipt, choose, onClear, onReport) {
     const bar = element("div", "review-summary");
     const totals = element("div", "review-totals");
     totals.append(
@@ -197,7 +232,15 @@ window.FlowReview = (() => {
     );
     bar.append(totals, actions);
     root.append(bar);
-    if (receipt.stale) {
+    if (receipt.recorded) {
+      const saved = element("div", "review-saved");
+      saved.setAttribute("role", "status");
+      saved.append(
+        element("span", "", labels.savedNote),
+        button("handoff", labels.handoff, onReport),
+      );
+      root.append(saved);
+    } else if (receipt.stale) {
       const warning = element("div", "review-stale");
       warning.dataset.review = "stale";
       warning.setAttribute("role", "alert");
@@ -209,10 +252,38 @@ window.FlowReview = (() => {
     }
   }
 
+  function draftRecords(receipt) {
+    return receipt.results
+      .filter((row) => receipt.drafts.has(row.id))
+      .map(({ id }) => {
+        const draft = receipt.drafts.get(id);
+        return {
+          id,
+          note: draft.note.trim(),
+          evidence: draft.evidence
+            .split("\n")
+            .map((line) => line.trim())
+            .filter(Boolean),
+        };
+      });
+  }
+
+  function reviewField(name, label, value, update) {
+    const field = element("label", "review-field", label);
+    const input = element("textarea", "");
+    input.rows = 2;
+    input.value = value;
+    input.autocomplete = "off";
+    input.dataset.review = name;
+    input.addEventListener("input", update);
+    field.append(input);
+    return field;
+  }
+
   function results(
     root,
     labels,
-    { data, receipt, onTask, onCopy, selectedId, onSelect },
+    { data, receipt, onTask, onCopy, selectedId, onSelect, onPreview },
   ) {
     const tasks = new Map(data.plan.tasks.map((task) => [task.id, task]));
     const layout = element("div", "review-layout");
@@ -221,6 +292,9 @@ window.FlowReview = (() => {
     list.setAttribute("aria-label", labels.results);
     const detail = element("div", "review-detail");
     const rows = receipt.results;
+    const drafts = receipt.drafts;
+    const complete = (record) => record.note && record.evidence.length;
+    const answered = rows.filter((row) => row.status === "ok");
     const duration = (row) =>
       Number(row.seconds.toFixed(3)) + " " + labels.seconds;
     const choices = rows.map((row, index) => {
@@ -237,9 +311,96 @@ window.FlowReview = (() => {
         element("span", "review-id", row.id),
         element("strong", "review-name", title),
         meta,
+        element("span", "review-draft-state"),
       );
       return item;
     });
+
+    const overview = element("div", "review-overview");
+    const preview = button("preview-notes", labels.previewNotes, () => {
+      const records = draftRecords(receipt);
+      if (records.length && records.every(complete)) onPreview(records);
+    });
+    const missing = element("span", "review-missing");
+    missing.setAttribute("role", "status");
+    overview.append(preview, missing);
+    function syncDrafts() {
+      const records = draftRecords(receipt);
+      for (const [i, row] of rows.entries()) {
+        const item = records.find((record) => record.id === row.id);
+        const status = choices[i].querySelector(".review-draft-state");
+        status.textContent = receipt.recorded?.includes(row.id)
+          ? labels.saved
+          : item
+            ? complete(item)
+              ? labels.ready
+              : labels.draft
+            : "";
+      }
+      const partial = records.some((record) => !complete(record));
+      preview.textContent = labels.previewNotes + " · " + records.length;
+      preview.disabled = !records.length || partial;
+      missing.textContent = partial ? labels.missing : "";
+    }
+    function editor(row) {
+      const panel = element("section", "review-editor");
+      const value = drafts.get(row.id) || { note: "", evidence: "" };
+      function update() {
+        const draft = { note: summary.value, evidence: proof.value };
+        if (draft.note.trim() || draft.evidence.trim())
+          drafts.set(row.id, draft);
+        else drafts.delete(row.id);
+        reset.hidden = !drafts.has(row.id);
+        syncDrafts();
+      }
+      const note = reviewField("note", labels.summary, value.note, update);
+      const evidence = reviewField(
+        "evidence",
+        labels.evidence,
+        value.evidence,
+        update,
+      );
+      const summary = note.querySelector("textarea");
+      const proof = evidence.querySelector("textarea");
+      proof.placeholder = labels.evidenceHint;
+      summary.readOnly = proof.readOnly = receipt.stale;
+      const reset = button("reset", labels.reset, () => {
+        if (!window.confirm(labels.reset + "?")) return;
+        summary.value = proof.value = "";
+        update();
+        if (receipt.stale) panel.remove();
+        else summary.focus();
+      });
+      reset.hidden = !drafts.has(row.id);
+      const title = element("div", "review-output");
+      title.append(element("h3", "", labels.notes), reset);
+      const fields = element("div", "review-fields");
+      fields.append(note, evidence);
+      panel.append(title, fields);
+      if (!receipt.stale) {
+        const actions = element("div", "review-actions");
+        if (answered.length > 1) {
+          const next = answered[(answered.indexOf(row) + 1) % answered.length];
+          actions.append(
+            button("next", labels.next, () => {
+              select(rows.indexOf(next));
+              choices[rows.indexOf(next)].focus({ preventScroll: true });
+              detail.scrollIntoView({ block: "start" });
+            }),
+          );
+        }
+        actions.append(overview);
+        panel.append(
+          actions,
+          element(
+            "p",
+            "review-help",
+            receipt.example ? labels.exampleNote : labels.help,
+          ),
+        );
+      }
+      return panel;
+    }
 
     function select(index) {
       choices.forEach((choice, i) =>
@@ -284,6 +445,10 @@ window.FlowReview = (() => {
         output,
         body,
       );
+      if (ok && (!receipt.stale || drafts.has(row.id)))
+        detail.append(editor(row));
+      if (!ok) detail.append(element("p", "review-help", labels.skipped));
+      syncDrafts();
     }
 
     list.append(...choices);
@@ -304,7 +469,7 @@ window.FlowReview = (() => {
     const root = element("div", "flow-review");
     const choose = filePicker(root, labels, onFile, !!receipt);
     if (receipt) {
-      summary(root, labels, receipt, choose, onClear);
+      summary(root, labels, receipt, choose, onClear, options.onReport);
       results(root, labels, options);
     } else {
       emptyState(root, labels, choose, onExample, options.data);

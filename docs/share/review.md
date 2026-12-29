@@ -1,4 +1,4 @@
-# Codex Flow v1.5 · Review / 结果复核
+# Codex Flow · Review / 结果复核
 
 [English](#english) · [简体中文](#简体中文)
 
@@ -6,14 +6,16 @@
 
 ### Try a review offline
 
-[Watch the 18-second walkthrough](review.gif) · [Download sample briefs](https://github.com/dominciyue/codex-flow/releases/download/v1.5.0/briefs.en.zip)
+[Watch the 18-second walkthrough](review.gif) · [Download sample briefs](https://github.com/dominciyue/codex-flow/releases/download/v1.9.0/briefs.en.zip)
 
 You sent out three checks. Two answers came back and one timed out. Can you verify the claim that the sample used **190 tokens**?
 
-1. With Codex Flow v1.5 installed, run `codex-flow` in an empty temporary directory without a project plan. Stay on the default demo plan.
+1. With Codex Flow v1.9 or later installed, run `codex-flow` in an empty temporary directory without a project plan. Stay on the default demo plan.
 2. Open **Wave briefs** and choose **Download ZIP**. Open the archive and match each brief to a reviewer by task ID. To create the English bundle from the terminal, run `codex-flow bundle --lang en --out tasks.zip` in the empty directory.
 3. Open **Review** and load the built-in example. It is available only on the default demo plan. The receipt simulates the replies and durations. Exporting the ZIP sends nothing.
 4. Check each result. For `map`, compare the overlap rule with [planner.py, lines 32–43](../../workbench/planner.py#L32-L43). For `sample`, read [log lines 3–4](../../examples/usage-demo.jsonl#L3-L4). The second snapshot already includes the first, so the final count is 150 input + 40 output = **190**. Leave `sources` open because the timeout supplied no evidence.
+
+5. Write a summary and evidence under **Your findings** for each verified answer. Choose **Preview findings**. Check both drafts together. This example has no save button. [See the review screen](../images/review.png).
 
 For a terminal summary, run this from the repository root. Omit `--summary` to read the answers.
 
@@ -21,14 +23,14 @@ For a terminal summary, run this from the repository root. Omit `--summary` to r
 codex-flow review examples/receipt.en.json --plan examples/plan.json --summary --lang en
 ```
 
-Both example languages use [the same default plan](../../examples/plan.json) at revision 0. Web and CLI review are read-only. Importing a receipt makes no model call and accepts no task. An `ok` means an answer arrived. For a [real run](../receipts.md), preview `codex-flow dispatch` in your project, then explicitly add `--execute` and `--save` with a new receipt filename. Review that JSON against the same project plan.
+Both example languages use [the same default plan](../../examples/plan.json) at revision 0. Importing a receipt makes no model call and accepts no task. An `ok` means an answer arrived. For a [real run](../receipts.md), preview `codex-flow dispatch` in your project, then explicitly add `--execute` and `--save` with a new receipt filename. Review that JSON against the same project plan.
 
 ### Social post
 
 ```text
 Three checks went out. Two answers came back. One timed out.
 
-Can you verify the 190-token total in two lines of JSON? Try Codex Flow v1.5 offline. Download the briefs, open a synthetic receipt and check the evidence yourself.
+Can you verify the 190-token total in two lines of JSON? Try Codex Flow v1.9 offline. Download the briefs, open a synthetic receipt and check the evidence yourself.
 
 https://github.com/dominciyue/codex-flow/blob/main/docs/share/review.md
 ```
@@ -48,14 +50,16 @@ Start with the demo board open and the sample log ready in an editor.
 
 ### 离线体验结果复核
 
-[查看 18 秒操作演示](review.zh-CN.gif) · [下载中文示例任务包](https://github.com/dominciyue/codex-flow/releases/download/v1.5.0/briefs.zh-CN.zip)
+[查看 18 秒操作演示](review.zh-CN.gif) · [下载中文示例任务包](https://github.com/dominciyue/codex-flow/releases/download/v1.9.0/briefs.zh-CN.zip)
 
 分出去三项核查，收到两条回答，还有一项超时。只看两行日志，能核实回答里的 **190 个 token** 吗？
 
-1. 安装 Codex Flow v1.5 后，在没有项目计划的空临时目录里运行 `codex-flow`，保留默认演示计划。
+1. 安装 Codex Flow v1.9 或更新版本后，在没有项目计划的空临时目录里运行 `codex-flow`，保留默认演示计划。
 2. 打开**本批简报**，选择**下载 ZIP**。解压后按任务编号把三份简报分给对应的复核人。也可以在空目录里运行 `codex-flow bundle --out tasks.zip` 打包。导出只生成文件，不会自动发送。
 3. 打开**结果复核**，加载内置示例，模拟收回结果。内置示例只在默认演示计划下可用，回答和耗时均为合成数据。
 4. 逐条核实。`map` 的路径冲突规则见 [planner.py 第 32–43 行](../../workbench/planner.py#L32-L43)。核对 `sample` 时，打开[样例日志第 3–4 行](../../examples/usage-demo.jsonl#L3-L4)。第二次累计快照已包含第一次的用量，最终是输入 150 加输出 40，共 **190**。`sources` 超时，没有证据，留待补查。
+
+5. 为两项核实过的任务分别写下总结和证据，点「预览验收记录」核对这两份草稿。内置示例不提供保存按钮。[查看复核界面](../images/review.zh-CN.png)。
 
 在仓库根目录运行以下命令查看摘要。去掉 `--summary` 可以逐条阅读原文。
 
@@ -63,14 +67,14 @@ Start with the demo board open and the sample log ready in an editor.
 codex-flow review examples/receipt.json --plan examples/plan.json --summary --lang zh
 ```
 
-中英文回执都绑定[同一份默认计划](../../examples/plan.json)，状态版本为 0。网页和命令行都只读复核。导入不调用模型，也不自动验收，`ok` 仅表示收到了回答。[真实执行](../receipts.md)时，先在项目中运行 `codex-flow dispatch` 预览，再显式加上 `--execute`，用 `--save` 指定新的回执文件名。收回 JSON 后，按原项目计划复核。
+中英文回执都绑定[同一份默认计划](../../examples/plan.json)，状态版本为 0。导入不调用模型，也不自动验收，`ok` 仅表示收到了回答。[真实执行](../receipts.md)时，先在项目中运行 `codex-flow dispatch` 预览，再显式加上 `--execute`，用 `--save` 指定新的回执文件名。收回 JSON 后，按原项目计划复核。
 
 ### 社交文案
 
 ```text
 分出去三项核查，两项有回答，一项超时。只看两行日志，你能核实 190 个 token 是怎么算出来的吗？
 
-用 Codex Flow v1.5 离线试一遍。下载任务简报，打开合成回执，逐条核对证据。哪一项还得补查，一眼就能看见。
+用 Codex Flow v1.9 离线试一遍。下载任务简报，打开合成回执，逐条核对证据。哪一项还得补查，一眼就能看见。
 
 https://github.com/dominciyue/codex-flow/blob/main/docs/share/review.md#简体中文
 ```

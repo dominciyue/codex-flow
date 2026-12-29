@@ -17,6 +17,8 @@ _EN = {
     "计划指纹不匹配": "This state belongs to a different plan. Restore the original plan or select a new --state file.",
     "状态任务与计划不匹配": "The task IDs in the state and plan differ.",
     "状态版本冲突": "The state has changed. Refresh and retry.",
+    "复核记录无效": "Choose distinct answered tasks and supply your own summary and evidence.",
+    "回执已过期，无法批量验收": "This receipt is outdated. Check the latest progress on the board.",
     "该计划已更新，请刷新后检查最新状态": "The plan has changed. Refresh before trying again.",
     "找不到计划，请刷新": "Plan not found. Refresh to reload the list.",
     "工作台每个计划最多容纳 200 项任务": "The editor accepts up to 200 tasks per plan.",

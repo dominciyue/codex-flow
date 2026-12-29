@@ -51,7 +51,9 @@ Use `playwright-cli run-code --filename=scripts/check_recovery.js` on the fresh 
 
 Export HTML from the dashboard and from `codex-flow report --format html --lang en --out handoff.html` at the same revision and language. Compare the two files. Open the downloaded page offline to check progress, internal navigation, expanded history and print layout. The file can contain private notes and historical evidence.
 
-On the default demo at revision zero, run `playwright-cli run-code --filename=scripts/check_review.js`. It checks the ZIP download, synthetic replies, timeout details, task navigation and clearing the review at three viewport widths. Confirm that no task starts or completes. Compare a browser download with `codex-flow bundle --lang en --out tasks.zip` using the same language, current plan and revision.
+On the default demo at revision zero, run `playwright-cli run-code --filename=scripts/check_review.js`. It checks the ZIP download, synthetic replies, per-task drafts, preview, timeout details, navigation and clearing the review at three viewport widths. Confirm that no task starts or completes. Compare a browser download with `codex-flow bundle --lang en --out tasks.zip` using the same language, current plan and revision.
+
+To test a real save without a model, copy `examples/plan.json` and `examples/receipt.en.json` into an empty temporary folder. From that folder run `codex-flow serve --plan plan.json --port 0 --open`. Import the copied receipt, fill separate notes and evidence for `map` and `sample`, preview and cancel. There should be no state file. Confirm a second preview, check both results in Handoff and verify that `sources` remains open. The new `plan.state.json` should have revision 4 and contain only your notes and evidence. Reimport the original receipt to check the stale warning.
 
 On the default demo, run `playwright-cli run-code --filename=scripts/check_capacity.js`. Check the six choices, form/JSON synchronization, conflicting writes and invalid drafts.
 

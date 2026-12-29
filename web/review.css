@@ -260,6 +260,109 @@
   outline: 3px solid #79bf9d;
   outline-offset: 2px;
 }
+.review-editor {
+  margin-top: 16px;
+}
+.review-editor .review-output {
+  min-height: 49px;
+}
+.review-reset[hidden],
+.review-draft-state:empty,
+.review-missing:empty {
+  display: none;
+}
+.review-reset {
+  padding: 0;
+  min-height: 24px;
+  border: 0;
+  color: var(--muted);
+}
+.review-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 14px;
+}
+.review-field {
+  display: grid;
+  align-content: end;
+  font-size: 13px;
+  font-weight: 600;
+  gap: 6px;
+}
+.review-field textarea {
+  width: 100%;
+  font-size: 14px;
+  font-weight: 400;
+  min-height: 82px;
+}
+.review-field textarea:read-only {
+  background: #f5f7f6;
+}
+.review-draft-state {
+  font-size: 12px;
+  color: var(--green);
+  font-weight: 600;
+}
+.review-overview,
+.review-saved {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.review-saved {
+  padding: 12px 16px;
+  color: var(--green);
+  background: var(--mint);
+  border-radius: 9px;
+  justify-content: space-between;
+}
+.review-overview {
+  flex: 1 1 168px;
+  justify-content: flex-end;
+}
+.review-missing,
+.review-help {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.review-missing {
+  color: #88520a;
+}
+.review-help {
+  margin: 12px 0 0;
+  color: var(--muted);
+}
+.review-preview-notes:not(:disabled) {
+  background: var(--green);
+  color: white;
+}
+.review-preview-notes:not(:disabled):hover {
+  background: #0e5140;
+}
+.review-entry {
+  margin: 16px 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.review-entry p,
+.review-entry li {
+  white-space: pre-wrap;
+}
+.review-entry p {
+  margin-top: 6px;
+}
+.review-entry ul {
+  margin: 8px 0 0;
+  padding-left: 20px;
+  font: 13px/1.6 var(--mono);
+}
+.review-confirm {
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
 @media (max-width: 820px) {
   .review-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -284,6 +387,22 @@
   }
 }
 @media (max-width: 540px) {
+  .review-fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  .review-overview {
+    flex-basis: 100%;
+  }
+  .review-overview button,
+  .review-next,
+  .review-confirm button {
+    width: 100%;
+    justify-content: center;
+  }
+  .review-field textarea {
+    font-size: 16px;
+  }
   .review-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

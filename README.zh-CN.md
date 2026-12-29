@@ -20,10 +20,10 @@ Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT �
 
 ## 在自己的项目里打开看板
 
-进入项目目录，在 Python 虚拟环境中安装 [1.8.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.8.0)。打开本地看板无需登录。
+进入项目目录，在 Python 虚拟环境中安装 [1.9.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.9.0)。打开本地看板无需登录。
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.8.0/codex_flow_workbench-1.8.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.9.0/codex_flow_workbench-1.9.0-py3-none-any.whl
 codex-flow
 ```
 
@@ -45,7 +45,9 @@ python -m workbench
 
 点 **本批简报 → 下载 ZIP**，就能得到一份索引和每项任务的独立文本简报。也可以运行 `codex-flow bundle --lang zh --out tasks.zip`。[任务包](docs/bundle.md#中文速览)不附带项目源码，分发前请检查简报中的路径和上游记录。
 
-在 **结果复核** 页拖入 `dispatch --execute --save` 保存的原始 JSON，对照验收条件逐条查看回答、错误或超时，再跳回对应任务。导入不调用模型，也不改变任务进度。没有实际回执时，打开默认演示计划，点 **试用示例** 即可体验。
+在 **结果复核** 页拖入 `dispatch --execute --save` 保存的原始 JSON。导入不调用模型，也不改变进度。没有回执时，可在默认演示计划里点 **试用示例**，演练到预览这一步。
+
+核查每份回答，写下自己的总结和证据（每行一条），点 **下一份回答** 继续。点 **预览验收记录** 检查全部草稿。对于进度版本匹配的导入回执，点 **保存并标记完成** 即可[一次保存多项记录](docs/receipts.md#批量验收)。失败、超时和未填写的任务保留原状态。
 
 [看 18 秒操作演示](docs/share/review.zh-CN.gif) · [跟着示例复核](docs/share/review.md#简体中文) · [查看复核界面](docs/images/review.zh-CN.png)
 
@@ -56,7 +58,7 @@ python -m workbench
 - **在终端更新了进度**，切回网页后按提示点 **刷新状态**。编辑器里的草稿会保留。
 - **编辑时误刷新**，在同一标签页点 **恢复草稿**。草稿由浏览器临时保存，只适用于当前服务和计划。关闭标签页或停止服务前，请另存计划或导出 JSON。
 - **另存了好几份计划**，运行 [`codex-flow plans --lang zh`](docs/plans.md) 查看每份计划的进度，复制对应命令即可继续。
-- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.8.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
+- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.9.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
 
 ## 在终端里工作
 
@@ -116,7 +118,7 @@ codex-flow report --out handoff.md
 检出仓库并配置 Python 后，将下面的步骤加入只读 GitHub Actions 作业，替换成仓库中已提交的计划路径。
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.8.0
+- uses: dominciyue/codex-flow@v1.9.0
   with:
     plan: plans/review.json
 ```

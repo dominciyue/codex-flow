@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.9.0
+
+- Review several agents’ replies together in the [local dashboard](docs/receipts.md#record-verified-findings). Write your own summary and evidence per task, preview the set and confirm once to update the handoff.
+- The server validates the original receipt again, checks the current plan and progress, and writes the entire selection atomically. Failed, timed-out, stale and unselected results never advance through this action.
+- Try the [practice review](docs/share/review.md) without a model call. The built-in example stops at preview. Import, inspection and CLI review remain read-only.
+
 ## 1.8.0
 
 - [Plan a review on the homepage](https://dominciyue.github.io/codex-flow/#workflow). The inline and expanded planners now share one timeline, task inspector and set of sample plans. Both preserve the selected task, file conflict and agent limit across languages.

@@ -88,7 +88,7 @@ function localize() {
   $(".sub").textContent = $(".crumb span").textContent = workspace;
   $("#nav").setAttribute("aria-label", workspace);
   $("#local").textContent = local;
-  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.7";
+  showVersion();
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform)
     ? "⌘ K"
     : "Ctrl K";
@@ -142,6 +142,10 @@ const task = (k) => tasksById.get(k);
 const info = (k) => notes.find((n) => n.id === k);
 const handoff = () =>
   (language === "en" && data.report_en) || data.report || "";
+function showVersion() {
+  $("#access").textContent =
+    t("Local access only", "仅本机访问") + (data?.version ? " · v" + data.version : "");
+}
 function localizedNotes() {
   const original = data.notes || [];
   if (language !== "en" || !Array.isArray(data.notes_en)) return original;
@@ -255,8 +259,11 @@ function accept(result, reset = false) {
     data?.state.plan_fingerprint !== result.state.plan_fingerprint
   )
     clearReceipt();
-  if (loadedReceipt)
+  if (loadedReceipt) {
     loadedReceipt.stale = loadedReceipt.revision !== result.state.revision;
+    if (loadedReceipt.recordedAt !== result.state.revision)
+      delete loadedReceipt.recorded;
+  }
   const first = !data;
   if (reset && data && hasEdits()) window.FlowDrafts.clear(draftScope());
   if (
@@ -268,6 +275,7 @@ function accept(result, reset = false) {
     editText = null;
   outdated = false;
   data = result;
+  showVersion();
   tasksById = new Map(data.plan.tasks.map((item) => [item.id, item]));
   key = data.key;
   $("#quickOpen").disabled = false;
@@ -787,13 +795,24 @@ function clearReceipt() {
   loadedReceipt = null;
   reviewTask = "";
 }
+function confirmReviewDiscard() {
+  return (
+    !loadedReceipt?.drafts.size ||
+    window.confirm(
+      t(
+        "Discard the unsaved review notes for this receipt?",
+        "放弃这份回执尚未保存的复核草稿？",
+      ),
+    )
+  );
+}
 function review() {
   return (
     heading(
       pages.review,
       t(
-        "Compare each reply with the task’s acceptance criteria. Files are checked locally and kept only in this page.",
-        "逐项对照验收条件核查回答。文件在本机校验，内容只保留在当前网页中。",
+        "Check each answer against the files. Write your findings, then review them together before saving.",
+        "对照文件和验收条件逐项核查回答。写下自己的结论和证据，最后一起预览并保存。",
       ),
     ) + '<div id="reviewPanel"></div>'
   );
@@ -831,12 +850,98 @@ async function importReceipt(file) {
       content,
     });
     if (!current()) return;
-    loadedReceipt = { ...receipt, example: !file };
+    if (!confirmReviewDiscard()) return;
+    loadedReceipt = { ...receipt, example: !file, content, drafts: new Map() };
     reviewTask = "";
     mountReview();
   } catch (err) {
     if (current()) error(err);
   }
+}
+function previewReviews(records) {
+  ++reviewRequest;
+  const receipt = loadedReceipt,
+    snapshot = data;
+  if (!receipt || receipt.stale || outdated) {
+    error(
+      Error(
+        t(
+          "Refresh the board before recording reviews.",
+          "请先刷新看板，核对最新进度。",
+        ),
+      ),
+    );
+    return;
+  }
+  const entries = records
+    .map(
+      ({ id, note, evidence }) =>
+        `<section class="review-entry"><h3>${esc(task(id).title)} <code>${esc(id)}</code></h3>
+    <p>${esc(note)}</p><ul>${evidence.map((value) => `<li>${esc(value)}</li>`).join("")}</ul></section>`,
+    )
+    .join("");
+  const notice = receipt.example
+    ? t(
+        "Practice preview. These notes will not be saved.",
+        "这是演练预览，示例不会写入进度。",
+      )
+    : t(
+        "Only the tasks below will be marked complete. This changes the revision, so any remaining results will need a fresh check on the board.",
+        "只将下列任务标为完成。保存后进度版本会更新，其余结果需要在看板上重新核对。",
+      );
+  modal(
+    t("Check your findings", "核对验收记录") +
+      " · " +
+      count(records.length, "task", "项"),
+    `<p class="handoff-reminder">${notice}</p>${entries}
+    <div class="actions review-confirm">${btn("close", t("Back to editing", "返回编辑"))}
+    ${receipt.example ? "" : `<button type="button" class="primary" id="confirmReviews">${t("Save and mark complete", "保存并标记完成")}</button>`}</div>`,
+  );
+  const confirm = $("#confirmReviews");
+  if (!confirm) return;
+  confirm.onclick = async () => {
+    if (confirm.disabled) return;
+    if (snapshot !== data || loadedReceipt !== receipt || outdated) {
+      error(
+        Error(
+          t("Progress changed. Refresh the board.", "进度已变化，请刷新看板。"),
+        ),
+      );
+      return;
+    }
+    confirm.disabled = true;
+    const dialog = $("#modal");
+    const preventClose = (event) => event.preventDefault();
+    dialog.addEventListener("cancel", preventClose);
+    for (const node of dialog.querySelectorAll("[data-act=close]"))
+      node.disabled = true;
+    try {
+      const result = await api("record-reviews", {
+        ...snapshotFields(),
+        content: receipt.content,
+        records,
+      });
+      if (loadedReceipt !== receipt || data !== snapshot) return;
+      receipt.drafts.clear();
+      receipt.recorded = records.map((item) => item.id);
+      receipt.recordedAt = result.state.revision;
+      dialog.close();
+      accept(result);
+      window.scrollTo(0, 0);
+      alertUser(
+        t("Review saved", "验收记录已保存") +
+          " · " +
+          count(records.length, "task", "项"),
+      );
+    } catch (err) {
+      error(err);
+    } finally {
+      dialog.removeEventListener("cancel", preventClose);
+      confirm.disabled = false;
+      for (const node of dialog.querySelectorAll("[data-act=close]"))
+        node.disabled = false;
+    }
+  };
 }
 function mountReview() {
   window.FlowReview.mount($("#reviewPanel"), {
@@ -851,7 +956,10 @@ function mountReview() {
     onExample: data.review_example ? () => importReceipt() : null,
     onTask: openTask,
     onCopy: (text) => copy(text).catch(error),
+    onPreview: previewReviews,
+    onReport: () => action("page", "report").catch(error),
     onClear: () => {
+      if (!confirmReviewDiscard()) return;
       clearReceipt();
       render();
     },
@@ -1078,7 +1186,7 @@ async function action(act, val) {
     );
     return previewSetup();
   }
-  if (act === "setup-create" && setupDraft && confirmReplace()) {
+  if (act === "setup-create" && setupDraft && confirmReplace() && confirmReviewDiscard()) {
     const result = await api("setup-create", {
       token: setupDraft.token,
       max_parallel: setupDraft.plan.max_parallel,
@@ -1206,6 +1314,7 @@ async function action(act, val) {
         return;
       }
       if (act === "create") {
+        if (!confirmReviewDiscard()) return;
         const saved = await api("create", { plan });
         if (request !== viewRequest || draft !== editText) {
           if (!data.choices[saved.key]) {
@@ -1342,7 +1451,7 @@ function confirmReplace() {
   );
 }
 window.addEventListener("beforeunload", (e) => {
-  if (hasEdits() && !draftPending) {
+  if ((hasEdits() && !draftPending) || loadedReceipt?.drafts.size) {
     e.preventDefault();
     e.returnValue = true;
   }
@@ -1440,7 +1549,7 @@ document.addEventListener("change", async (e) => {
   if (id === "project") {
     const request = ++viewRequest,
       draft = editText;
-    if (value === key || !confirmReplace()) {
+    if (value === key || !confirmReplace() || !confirmReviewDiscard()) {
       e.target.value = key;
       return;
     }

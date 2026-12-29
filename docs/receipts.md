@@ -25,9 +25,26 @@ The full JSON view adds a boolean `stale` to the saved data. It is true when the
 
 Open the original plan, choose **Review**, then drop the JSON receipt onto the page or select **Choose JSON file**. On the default demo, **Try an example** loads [three synthetic results](share/review.md). The ZIP from [Wave briefs](bundle.md) contains instructions for people. Only a saved dispatch receipt can be loaded here.
 
-Select an answer or error to inspect the matching acceptance criteria. **View on board** takes you to that task. While recording completion or a blocker you can expand the returned text for reference. The form leaves the summary and evidence blank for your own findings.
+Select an answer or error to inspect its acceptance criteria. **View on board** takes you to that task. When recording a blocker or completing a task individually, expand the returned text for reference.
 
 The browser sends the original bytes to the local server for validation. The board keeps one receipt in memory. **Clear**, a page reload, a plan switch or a server restart followed by refresh removes it from the board. The original file stays on disk. The board does not put answers in browser storage or copy them into task history. A changed revision displays a warning. Verify even matching results independently.
+
+## Record verified findings
+
+1. Check an **Answered** result against the current files. Under **Your findings**, enter your own summary and evidence, one item per line. Both fields start blank. For example, cite the source line or test command and exit code you actually checked.
+2. Select **Next answer** or choose another task. Each draft stays in this tab's memory as you move between results, board views or languages. Reloading loses these drafts. Leave both fields empty to skip an answer. Clear or complete any partial drafts before continuing.
+3. Select **Preview findings**. Check the task IDs, notes and evidence that will appear in the handoff. **Back to editing** changes nothing. The built-in practice example stops here.
+4. For a current imported receipt, **Save and mark complete** records the selected tasks together. **Open handoff** shows the updated report. Unselected tasks, errors and timeouts retain their previous status.
+
+Saving records an ordinary start and finish event for each selected task. Their timestamps indicate when the review was recorded. No agent runs. The server checks the original receipt, plan fingerprint and revision again and writes the state once. A validation error, competing write or failed file replacement leaves the batch unapplied. If progress changed, refresh the board and recheck your findings. After saving, the receipt refers to the earlier revision. Review any remaining results individually on the board.
+
+## 批量验收
+
+1. 在本地看板打开「结果复核」，导入派发时保存的原始 JSON。导入只供查看，不改变进度。点「试用示例」可以演练到预览这一步。
+2. 对照验收条件和实际文件，自己写下总结与证据，每条证据独占一行。点「下一份回答」继续。暂不验收的任务请留空，填写了一半的草稿需补齐或清除。
+3. 点「预览验收记录」，检查即将保存的任务、总结和证据。确认后点「保存并标记完成」，再点「查看交接记录」核对报告。失败、超时和留空的任务维持原状。
+
+切换任务、页面或语言时，草稿保留在当前标签页内存中。重新加载网页会清除草稿。保存会重新校验原始回执、计划和进度版本，每项留下开始与完成两条事件，时间表示登记时间。所有记录一次写入，校验失败或出现并发写入冲突时整批不生效。保存后原回执对应旧版本，其余回答请回到看板逐项复核。
 
 ## Filter results and share a summary
 

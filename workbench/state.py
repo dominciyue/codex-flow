@@ -9,6 +9,7 @@ import os
 import re
 import tempfile
 from collections import defaultdict
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from itertools import combinations
 from pathlib import Path
@@ -304,6 +305,47 @@ def save(path: Path, plan, state: dict, expected_revision: int) -> None:
     if type(expected_revision) is not int or expected_revision < 0:
         raise ValueError("状态版本或事件记录无效")
     _check(plan, state)
+    with _write_lock(path):
+        current = load(path, plan)
+        if current["revision"] != expected_revision:
+            raise ValueError("状态版本冲突")
+        if state.get("revision") != expected_revision + 1:
+            raise ValueError("新状态版本不正确")
+        if state["history"][:-1] != current["history"]:
+            raise ValueError("状态版本冲突")
+        _write_snapshot(path, state)
+
+
+def save_reviews(path: Path, plan, snapshot: dict, records: list[dict]) -> dict:
+    """Publish verified reviews together, preserving ordinary start/finish history."""
+    if not isinstance(records, list) or not 1 <= len(records) <= 6:
+        raise ValueError("复核记录无效")
+    tasks = _plan_tasks(plan)
+    updated = snapshot
+    for item in records:
+        if (
+            not isinstance(item, dict)
+            or item.keys() != {"id", "note", "evidence"}
+            or not _text(item["id"])
+            or item["id"] not in tasks
+            or tasks[item["id"]].get("writes")
+        ):
+            raise ValueError("复核记录无效")
+        tid = item["id"]
+        updated = transition(plan, updated, tid, "start")
+        updated = transition(plan, updated, tid, "finish", item["note"], item["evidence"])
+
+    # No intermediate revision can escape, even if another process updated a
+    # different task while the reviewer was checking the last entry.
+    with _write_lock(path):
+        if load(path, plan) != snapshot:
+            raise ValueError("状态版本冲突")
+        _write_snapshot(path, updated)
+    return updated
+
+
+@contextmanager
+def _write_lock(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     # Serialize the complete compare-and-swap, including across CLI processes.
     lock = path.with_name(path.name + ".lock")
@@ -315,19 +357,12 @@ def save(path: Path, plan, state: dict, expected_revision: int) -> None:
         ) from exc
     try:
         os.close(fd)
-        _save_locked(path, plan, state, expected_revision)
+        yield
     finally:
         lock.unlink(missing_ok=True)
 
 
-def _save_locked(path, plan, state, expected_revision):
-    current = load(path, plan)
-    if current["revision"] != expected_revision:
-        raise ValueError("状态版本冲突")
-    if state.get("revision") != expected_revision + 1:
-        raise ValueError("新状态版本不正确")
-    if state["history"][:-1] != current["history"]:
-        raise ValueError("状态版本冲突")
+def _write_snapshot(path, state):
     fd, tmp = tempfile.mkstemp(prefix=path.name + ".", dir=str(path.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as f:

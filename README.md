@@ -20,10 +20,10 @@ On your own plan, run [`codex-flow capacity`](docs/capacity.md) or open **Plan e
 
 ## Open a board in your project
 
-In your project's directory, install [1.8.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.8.0) in a Python virtual environment. No account is needed.
+In your project's directory, install [1.9.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.9.0) in a Python virtual environment. No account is needed.
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.8.0/codex_flow_workbench-1.8.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.9.0/codex_flow_workbench-1.9.0-py3-none-any.whl
 codex-flow
 ```
 
@@ -45,7 +45,9 @@ To choose a different folder, run `codex-flow serve --root "/path/to/project" --
 
 Open **Wave briefs → Download ZIP** for one text file per scheduled task, plus an index. The [task bundle](docs/bundle.md) contains no project source files. Check paths and prior findings before sharing individual briefs. The terminal equivalent is `codex-flow bundle --out tasks.zip`.
 
-In **Review**, drop the original JSON saved by `dispatch --execute --save`. Compare replies with each task’s acceptance criteria, see which checks timed out and jump back to the board. Starting a real dispatch is a separate, opt-in step. Importing a receipt never calls a model or changes progress.
+In **Review**, drop the original JSON saved by `dispatch --execute --save` or choose **Try an example** on the demo board. Importing a receipt never calls a model or changes progress.
+
+For each answer you verified, enter a summary and one piece of evidence per line. Choose **Next answer** to keep going, then **Preview findings**. On an imported, current receipt, **Save and mark complete** [records the selected tasks together](docs/receipts.md#record-verified-findings). Failed or timed-out checks stay open. The built-in example stops at preview.
 
 [Watch an 18-second walkthrough](docs/share/review.gif) · [Try the offline example](docs/share/review.md) · [See the review screen](docs/images/review.png)
 
@@ -56,7 +58,7 @@ Open a project with recorded progress to see [the last activity and a shortcut b
 - **Changed progress in a terminal?** Return to the tab and choose **Refresh status** when prompted. Your editor draft stays in place.
 - **Reloaded while editing?** Choose **Resume draft** in the same tab. Recovery uses browser session storage tied to the running server and plan. Save a copy or export JSON before closing the tab or stopping the server.
 - **Several copies?** Run [`codex-flow plans`](docs/plans.md) to see progress and copy the command for the right plan.
-- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.8.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
+- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.9.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
 
 ## Work from the terminal
 
@@ -116,7 +118,7 @@ To keep a result for later review, add `--save .workbench/review-01.json` to an 
 After checkout and Python setup, add this step to a read-only GitHub Actions job. Replace the path with a plan committed to your repository.
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.8.0
+- uses: dominciyue/codex-flow@v1.9.0
   with:
     plan: plans/review.json
 ```
