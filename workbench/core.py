@@ -266,6 +266,13 @@ def report(plan, s, language=None, *, info=None, current=None):
     for e, superseded in handoff_history(s):
         marker = (" [Superseded]" if en else " [已失效]") if superseded else ""
         result.append(f"- {e['at']} {e['task']} / {e['action']}{marker} {e['note']}")
+        if superseded and e.get("evidence"):
+            count = len(e["evidence"])
+            result.append(
+                f"  - Prior evidence in HTML history · {count}"
+                if en
+                else f"  - 此前的 {count} 条证据可在 HTML 事件记录中查看"
+            )
         if e.get("reset"):
             result.append(
                 ("  - Downstream reset: " if en else "  - 已重置下游：") + ", ".join(e["reset"])

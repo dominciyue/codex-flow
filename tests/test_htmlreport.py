@@ -170,6 +170,12 @@ class HtmlReportTests(unittest.TestCase):
                 self.assertIn("old-map:1", history)
                 markdown = core.report(self.plan, self.snapshot, language)
                 self.assertEqual(markdown.count(label), 2)
+                hint = (
+                    "Prior evidence in HTML history · 1"
+                    if language == "en"
+                    else "此前的 1 条证据"
+                )
+                self.assertEqual(markdown.count(hint), 2)
                 self.assertIn("new-map:3", markdown)
                 self.assertNotIn("old-map:1", markdown)
                 self.assertNotIn("old-test:2", markdown)

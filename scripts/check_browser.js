@@ -40,6 +40,11 @@ async function verifySave(page) {
   await page.locator('#nav [data-val="report"]').click();
   assert.equal(await page.locator("#content .badge").filter({hasText: "Superseded"}).count(), 1);
   assert.equal(await page.locator("#content .badge").filter({hasText: "Completed"}).count(), 1);
+  const markdown = await page.locator("#content pre").textContent();
+  assert.match(markdown, /Prior evidence in HTML history · 1/);
+  assert.match(markdown, /sample\.txt:1/);
+  assert.doesNotMatch(markdown, /planner\.py:42/);
+  assert.equal(await page.locator("#content code").filter({hasText: "planner.py:42"}).count(), 1);
   return "PASS · saved both reviews, reopened one and checked the handoff";
 }
 

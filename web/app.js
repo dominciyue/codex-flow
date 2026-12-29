@@ -1174,7 +1174,7 @@ function report() {
         btn("saveReport", t("Export Markdown", "导出 Markdown"), "down") +
         btn("saveHtml", t("Export HTML", "导出 HTML"), "down", "primary"),
     ) +
-    `<p class="handoff-reminder">${t("HTML opens offline and includes prior evidence. Review the full history before sharing.", "HTML 可离线打开，内含历史证据。分享前请检查完整记录。")}</p>` +
+    `<p class="handoff-reminder">${t("Markdown lists current evidence. Offline HTML also includes earlier evidence. Check the full history before sharing.", "Markdown 只列出当前有效的证据。离线 HTML 还包含历史证据，分享前请检查完整记录。")}</p>` +
     `<div class="grid"><div class="card pad"><h2>${t("Event timeline", "事件时间线")}</h2>${
       timeline.reverse().join("") ||
       `<div class="empty">${t("Events appear here once you start a task.", "开始一项任务后，事件将在这里显示。")}</div>`
