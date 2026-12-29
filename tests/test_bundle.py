@@ -158,6 +158,18 @@ class BundleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             bundle.build(plan, s, display=en)
 
+    def test_batch_preview_keeps_markdown_and_private_evidence_in_its_own_brief(self):
+        plan = plan_with(task("parent"), task("child", "parent"), task("peer"))
+        s = state.transition(plan, state.initial(plan), "parent", "start")
+        proof = "private:12\n\n---\n\n# Task brief · misleading heading"
+        s = state.transition(plan, s, "parent", "finish", "Checked", [proof])
+        items = bundle.preview(plan, s)
+        self.assertEqual(len(items), 2)
+        by_id = {row["id"]: row["text"] for row in items}
+        self.assertIn(proof, by_id["child"])
+        self.assertNotIn("private", by_id["peer"])
+        self.assertEqual(by_id["peer"], core.task_prompt(plan, s, "peer"))
+
     def test_large_plan_schedules_once_and_only_renders_selected_briefs(self):
         plan = plan_with(*(task(f"job-{i}") for i in range(1200)), limit=6)
         s = state.initial(plan)

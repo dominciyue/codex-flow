@@ -369,6 +369,57 @@ function lockDialog(dialog) {
     for (const node of controls) node.disabled = false;
   };
 }
+function showBriefs(items, batch) {
+  const multiple = items.length > 1;
+  preview = items.map((item) => item.text).join("\n\n---\n\n");
+  const picker = multiple
+    ? `<div class="brief-picker">
+      <select id="briefTask" aria-label="${t("Choose a task brief", "选择任务简报")}">
+        ${items.map(({ id }) => option(id, id + " · " + task(id).title, false)).join("")}
+      </select>
+      <button type="button" id="copyOne" class="primary">${icon("copy")}${t("Copy this brief", "复制本项")}</button>
+    </div><p id="briefStatus" role="status"></p>`
+    : "";
+  const save = multiple ? t("Export all", "导出全部") : t("Export brief", "导出简报");
+  const copyLabel = multiple ? t("Copy all", "复制全部") : t("Copy brief", "复制简报");
+  modal(
+    t("Task briefs · ", "任务简报 · ") + count(items.length, "task", "项"),
+    `${picker}<pre id="briefText" tabindex="0"></pre>
+    ${batch ? `<p class="handoff-reminder">${t("Check paths and prior evidence. Share only the brief each person needs.", "核对路径和上游证据，只向每位协作者发送其所需的简报。")}</p>` : ""}
+    <div class="actions">
+      ${batch ? btn("bundle", t("Download ZIP", "下载 ZIP"), "down") : ""}
+      ${btn("saveBrief", save, "down")}
+      ${btn("copyBrief", copyLabel, "copy", multiple ? "" : "primary")}
+    </div>`,
+  );
+  const body = $("#briefText");
+  body.textContent = items[0].text;
+  if (!multiple) return;
+  const pickerElement = $("#briefTask"),
+    copyOne = $("#copyOne"),
+    status = $("#briefStatus");
+  pickerElement.onchange = () => {
+    body.textContent = items[pickerElement.selectedIndex].text;
+    body.scrollTop = 0;
+    status.textContent = "";
+  };
+  copyOne.onclick = async () => {
+    const item = items[pickerElement.selectedIndex];
+    copyOne.disabled = true;
+    try {
+      await navigator.clipboard.writeText(item.text);
+      if (pickerElement.value === item.id)
+        status.textContent = t("Copied · ", "已复制 · ") + item.id;
+    } catch {
+      if (!body.isConnected || item.id !== pickerElement.value) return;
+      const selection = window.getSelection();
+      selection.selectAllChildren(body);
+      status.textContent = t("Text selected. Copy it manually.", "已选中本项内容，请手动复制。");
+    } finally {
+      copyOne.disabled = false;
+    }
+  };
+}
 function setupBanner() {
   if (!data.setup?.demo) return "";
   const { available, folder } = data.setup;
@@ -1346,10 +1397,9 @@ async function action(act, val) {
       $("#modal").open
     )
       return;
-    preview = brief.text;
-    modal(
-      t("Task briefs · ", "任务简报 · ") + count(ids.length, "task", "项"),
-      `<pre>${esc(preview)}</pre>${act === "briefs" ? `<p class="handoff-reminder">${t("One text file per task. Check paths and prior evidence before sharing.", "ZIP 内每项任务一份文本简报，分享前请检查路径和上游证据。")}</p>` : ""}<div class="actions">${act === "briefs" ? btn("bundle", t("Download ZIP", "下载 ZIP"), "down") : ""}${btn("saveBrief", t("Export brief", "导出简报"), "down")}${btn("copyBrief", t("Copy brief", "复制简报"), "copy", "primary")}</div>`,
+    showBriefs(
+      act === "brief" ? [{ id: fields.task, text: brief.text }] : brief.briefs,
+      act === "briefs",
     );
   }
   if (act === "saveBrief") download(preview, "brief.md");
@@ -1738,7 +1788,10 @@ $("#refresh").innerHTML = icon("refresh");
 $("#refresh").onclick = () => loadPlan(true);
 window.addEventListener("focus", checkRevision);
 $("#modal").addEventListener("close", () => {
-  if (!$("#modal").open) $("#dialogContent").replaceChildren();
+  if (!$("#modal").open) {
+    preview = "";
+    $("#dialogContent").replaceChildren();
+  }
 });
 document.addEventListener("visibilitychange", checkRevision);
 loadPlan();

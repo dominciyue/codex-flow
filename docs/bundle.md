@@ -1,6 +1,8 @@
 # Download task briefs for offline handoff
 
-Open **Wave briefs** on the dashboard and choose **Download ZIP** to get the tasks that can start together now. You can also export from the terminal.
+Open **Wave briefs** on the dashboard. Choose a task and select **Copy this brief** to share just that task. The dialog stays open so you can move to the next recipient. If the browser blocks clipboard access, copy the selected text manually.
+
+**Download ZIP** saves one file per task. **Export all** and **Copy all** include the whole batch. You can also export from the terminal.
 
 ```sh
 codex-flow bundle --out briefs.zip
@@ -40,6 +42,8 @@ The archive uses fixed metadata and stores entries without compression for repro
 
 ## 中文速览
 
-在看板的批次简报中下载 ZIP，或运行 `codex-flow bundle --lang zh --out briefs.zip`。默认导出当前可同时开始的全部任务。可重复使用 `--task ID` 限选，简报按调度顺序排列。空批次、重复编号、未知编号和当前无法调度的任务都会导致导出失败。
+打开看板的批次简报，选中一项任务，点击「复制本项」。窗口会保持打开，方便继续分发下一项。浏览器拒绝剪贴板权限时，可手动复制已选中的文本。「复制全部」和「导出全部」包含整批内容。
+
+要让每项简报单独成文件，可在看板下载 ZIP，或运行 `codex-flow bundle --lang zh --out briefs.zip`。默认导出当前可同时开始的全部任务。可重复使用 `--task ID` 限选，简报按调度顺序排列。空批次、重复编号、未知编号和当前无法调度的任务都会导致导出失败。
 
 任务包仅供人工分发，包含 `README.md` 索引和每项任务的 UTF-8 纯文本简报。导出不会启动任务、调用模型或更改进度。开发任务需要另行授权。包内没有项目源文件，但路径、上游记录和证据可能包含私密信息。请先核对状态版本，逐份检查后再分发。每份简报上限为 1 MiB，整个 ZIP 上限为 4 MiB。

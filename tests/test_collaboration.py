@@ -48,7 +48,11 @@ class CollaborationTests(unittest.TestCase):
                     for name in archive.namelist()
                     if name.endswith(".txt")
                 ]
-            self.assertEqual(preview["text"], "\n\n---\n\n".join(texts))
+            self.assertEqual([item["text"] for item in preview["briefs"]], texts)
+            self.assertEqual(
+                [item["id"] for item in preview["briefs"]],
+                self.project.handle("data", {})["batch"],
+            )
             with self.assertRaises(FileExistsError):
                 cli("bundle", "--out", str(path))
         self.assertFalse(Path(".workbench").exists())
@@ -73,9 +77,9 @@ class CollaborationTests(unittest.TestCase):
             with self.subTest(op=op), self.assertRaises(ValueError):
                 self.project.handle(op, current)
         fresh = {**self.options, "revision": 1}
-        text = self.project.handle("briefs", fresh)["text"]
-        self.assertNotIn("(map)", text)
-        self.assertIn("(sample)", text)
+        ids = [item["id"] for item in self.project.handle("briefs", fresh)["briefs"]]
+        self.assertNotIn("map", ids)
+        self.assertIn("sample", ids)
 
     def test_subset_nonready_and_state_destination(self):
         cli("bundle", "--out", "one.zip", "--task", "sample")

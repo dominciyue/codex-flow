@@ -133,13 +133,13 @@ def _scheduled(plan, snapshot, language, display, tasks):
     return source, zh, {tid: by_id[tid] for tid in selected}
 
 
-def preview(plan, snapshot, *, language=None, display=None) -> str:
+def preview(plan, snapshot, *, language=None, display=None) -> list[dict[str, str]]:
     """Render every brief from one checked snapshot, in the same order as the ZIP."""
     source, zh, selected = _scheduled(plan, snapshot, language, display, None)
-    return "\n\n---\n\n".join(
-        _brief(source, snapshot, task, language, zh).decode("utf-8")
-        for task in selected.values()
-    )
+    return [
+        {"id": tid, "text": _brief(source, snapshot, task, language, zh).decode("utf-8")}
+        for tid, task in selected.items()
+    ]
 
 
 def build(

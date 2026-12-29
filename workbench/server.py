@@ -280,7 +280,7 @@ class Project:
                 if op == "html-report":
                     return {"html": htmlreport.render(plan, s, lang, display=display)}
                 if op == "briefs":
-                    return {"text": bundle.preview(plan, s, language=lang, display=display)}
+                    return {"briefs": bundle.preview(plan, s, language=lang, display=display)}
                 if op == "bundle":
                     return bundle.build(plan, s, language=lang, display=display)
                 if op == "review-example":

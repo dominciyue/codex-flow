@@ -12,6 +12,15 @@ async (board) => {
       throw Error("Unexpected horizontal overflow at " + page.viewportSize().width);
   };
   try {
+    // Keep clipboard checks in the isolated test page, away from the system clipboard.
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, "clipboard", {
+        value: {writeText: async text => {
+          if (window.denyCopy) throw Error("Clipboard unavailable");
+          window.copiedText = text;
+        }},
+      });
+    });
     const initial = page.waitForResponse("**/api/data");
     await page.goto(board.url());
     const plan = await (await initial).json();
@@ -25,13 +34,33 @@ async (board) => {
       const body = request.postDataJSON();
       if (body.revision !== plan.state.revision || body.fingerprint !== plan.state.plan_fingerprint)
         throw Error("Batch preview did not use the displayed plan revision");
+      const items = (await (await request.response()).json()).briefs;
+      const picker = page.locator("#briefTask");
+      for (const {id, text} of items) {
+        await picker.selectOption(id);
+        if (await page.locator("#briefText").textContent() !== text)
+          throw Error("Wrong brief displayed for " + id);
+        await page.locator("#copyOne").click();
+        if (await page.evaluate(() => window.copiedText) !== text)
+          throw Error("Copied content differs from this task's brief");
+      }
+      await page.evaluate(() => { window.denyCopy = true; });
+      await picker.selectOption(items[0].id);
+      await page.locator("#copyOne").click();
+      if (await page.evaluate(() => getSelection().toString()) !== items[0].text)
+        throw Error("Clipboard fallback did not select exactly one brief");
+      await page.evaluate(() => { window.denyCopy = false; });
+      if (await page.locator("#modal").evaluate(node => node.scrollWidth > node.clientWidth))
+        throw Error("Brief dialog overflowed at " + width);
       const [download] = await Promise.all([
         page.waitForEvent("download"),
         page.locator("[data-act=bundle]").click(),
       ]);
       if (await download.failure() || download.suggestedFilename() !== "briefs.zip")
         throw Error("Task bundle download failed");
-      await page.keyboard.press("Escape");
+      await page.locator("[data-act=copyBrief]").click();
+      if (await page.evaluate(() => window.copiedText) !== items.map(item => item.text).join("\n\n---\n\n"))
+        throw Error("Copy all changed the order or content of the batch");
       await nav("review").click();
       await checkWidth();
       await control("example").click();
