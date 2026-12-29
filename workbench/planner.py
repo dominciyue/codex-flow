@@ -6,6 +6,7 @@ import re
 from collections import defaultdict, deque
 from heapq import heapify, heappop, heappush
 from itertools import chain
+from unicodedata import normalize
 
 from .messages import PlanError
 
@@ -30,7 +31,8 @@ def _path(p: object, field: str, task: str, index: int | None = None) -> str:
 
 
 def _overlap(a: str, b: str) -> bool:
-    a, b = a.casefold(), b.casefold()
+    # Treat canonically equivalent spellings as a possible collision across hosts.
+    a, b = normalize("NFC", a).casefold(), normalize("NFC", b).casefold()
     return a == b or a.startswith(b + "/") or b.startswith(a + "/")
 
 

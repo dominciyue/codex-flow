@@ -66,6 +66,21 @@ class LocalScheduleTests(unittest.TestCase):
         s = state.transition(p, s, sch["batch"][0], "start")
         self.assertEqual(core.schedule(p, s)["batch"], [])
 
+    def test_equivalent_unicode_paths_share_one_write_scope(self):
+        writer = task("writer", role="build", writes=["src/CAF\u00c9"])
+        reader = task("reader", reads=["src/cafe\u0301/index.py"])
+        sibling = task("peer", reads=["src/cafe\u0301s/index.py"])
+        self.assertTrue(planner.conflict(writer, reader))
+        self.assertTrue(planner.conflict(reader, writer))
+        self.assertFalse(planner.conflict(writer, sibling))
+        self.assertFalse(planner.conflict(reader, task("other", reads=["src/caf\u00e9"])))
+        plan = make_plan([writer, reader, sibling])
+        running = state.transition(plan, state.initial(plan), "writer", "start")
+        self.assertEqual(core.schedule(plan, running)["batch"], ["peer"])
+        with self.assertRaisesRegex(ValueError, "读写范围冲突"):
+            state.transition(plan, running, "reader", "start")
+        self.assertEqual(reader["reads"], ["src/cafe\u0301/index.py"])
+
     def test_reopen_cascades_and_running_descendant_rejected(self):
         p = make_plan(
             [
