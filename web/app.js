@@ -125,6 +125,7 @@ let data,
   timer,
   editText = null,
   editMode = "form",
+  savingPlan = false,
   draftPending = false,
   draftStored = true,
   outdated = false,
@@ -806,6 +807,13 @@ function scheduleValidation() {
     }
   }, 300);
 }
+function setPlanSaving(pending) {
+  savingPlan = pending;
+  const button = $('[data-act="create"]');
+  if (!button) return;
+  button.disabled = pending;
+  button.setAttribute("aria-busy", String(pending));
+}
 function mountEditor(validate = true) {
   if (editMode === "form") {
     try {
@@ -1320,6 +1328,7 @@ function render() {
   }
   if (page === "library") showNotes();
   if (page === "edit") {
+    setPlanSaving(savingPlan);
     mountEditor();
     showDraftStatus();
   }
@@ -1588,9 +1597,11 @@ async function action(act, val) {
         return;
       }
       if (act === "create") {
-        if (!confirmReviewDiscard()) return;
+        if (savingPlan || !confirmReviewDiscard()) return;
         const reviews = new Map(loadedReceipt?.drafts);
-        const saved = await api("create", { plan });
+        // A mode switch replaces the button before the original request completes.
+        setPlanSaving(true);
+        const saved = await api("create", { plan }).finally(() => setPlanSaving(false));
         if (
           request !== viewRequest ||
           draft !== editText ||

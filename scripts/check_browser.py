@@ -79,6 +79,11 @@ def main():
         assert snapshot["tasks"]["sample"]["note"] == "Verified totals"
         assert snapshot["tasks"]["sources"]["status"] == "pending"
         assert project.current(copy["key"])[1]["revision"] == 0
+        saved = set(project.choices()) - {"main", copy["key"]}
+        assert len(saved) == 1
+        captured, progress, _ = project.current(saved.pop())
+        assert captured["title"] == "Checked copy" and captured["max_parallel"] == 2
+        assert progress["revision"] == 0
         assert project.current("main")[1]["revision"] == 0
         plan = core.read_plan(workspace / "plan.json")
         assert plan["language"] == "zh" and plan["max_parallel"] == 2
