@@ -5,12 +5,11 @@ from __future__ import annotations
 import json
 import os
 import re
-import secrets
 import stat
 from contextlib import ExitStack
 from pathlib import Path
 
-from . import bootstrap, core, dispatch, planner
+from . import bootstrap, core, dispatch, planner, storage
 
 _VERSION = 1
 _MAX_BYTES = 512 * 1024
@@ -105,36 +104,6 @@ def check_destination(path: Path) -> None:
         raise FileExistsError("Receipt already exists. Choose a new --save file.")
 
 
-def _create(path: Path, payload: bytes) -> None:
-    """Publish complete bytes without replacing an existing directory entry."""
-    with ExitStack() as stack:
-        name, parent = _destination(stack, path)
-        staging = f".receipt-{secrets.token_hex(16)}.tmp"
-        temporary = name.with_name(staging) if isinstance(name, Path) else staging
-        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, "O_NOFOLLOW", 0)
-        fd = os.open(temporary, flags, 0o600, dir_fd=parent)
-        try:
-            try:
-                with os.fdopen(fd, "wb", closefd=False) as stream:
-                    stream.write(payload)
-                    stream.flush()
-                    os.fsync(fd)
-            finally:
-                os.close(fd)
-            if os.name == "nt":
-                # Windows rename fails if the destination already exists.
-                os.rename(temporary, name)
-                temporary = None
-            else:
-                # POSIX rename can overwrite. Link the finished inode exclusively.
-                os.link(
-                    temporary, name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False
-                )
-        finally:
-            if temporary is not None:
-                os.unlink(temporary, dir_fd=parent)
-
-
 def save(path: Path, plan: dict, snapshot: dict, results: list[dict]) -> None:
     """Create a new receipt for a subset of the dispatch-time read-only batch."""
     rows = _results(results, from_dispatch=True)
@@ -148,7 +117,8 @@ def save(path: Path, plan: dict, snapshot: dict, results: list[dict]) -> None:
     payload = (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if len(payload) > _MAX_BYTES:
         raise ValueError("Dispatch receipt is too large.")
-    _create(path, payload)
+    planner._path(path.absolute().name, "receipt", "dispatch")
+    storage.create_new(path, payload)
 
 
 def _unique_object(pairs: list[tuple]) -> dict:

@@ -121,6 +121,28 @@ class ResumeFlowTests(unittest.TestCase):
             self.assertIn(copy["key"], self.demo.handle("data", {})["choices"])
             choices.assert_called_once_with()
 
+    def test_copy_failure_never_leaves_a_partial_plan_or_replaces_another_copy(self):
+        payload = {"plan": self.data["plan"]}
+        directory = self.demo.directory
+        with patch("workbench.storage.os.fsync", side_effect=OSError("disk full")):
+            with self.assertRaisesRegex(OSError, "disk full"):
+                self.demo.handle("create", payload)
+        self.assertEqual(list(directory.iterdir()), [])
+        saved = self.demo.handle("create", payload)
+        path = directory / (saved["key"] + ".json")
+        original = path.read_bytes()
+        with patch("workbench.server.secrets.token_hex", return_value=saved["key"]):
+            with self.assertRaises(FileExistsError):
+                self.demo.handle("create", {"plan": dict(self.data["plan"], title="Other")})
+        self.assertEqual(list(directory.iterdir()), [path])
+        self.assertEqual(path.read_bytes(), original)
+
+    def test_unencodable_copy_does_not_create_a_plan_directory(self):
+        for extension in ("\ud800", float("inf")):
+            with self.subTest(extension=extension), self.assertRaises(ValueError):
+                self.demo.handle("create", {"plan": dict(self.data["plan"], extra=extension)})
+            self.assertFalse(self.demo.directory.exists())
+
     def test_direct_copy_lookup_rechecks_names_files_and_links(self):
         copy = self.demo.handle("create", {"plan": self.data["plan"]})
         key = copy["key"]

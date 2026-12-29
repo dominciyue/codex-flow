@@ -23,6 +23,7 @@ from . import (
     planner,
     schedule_report,
     receipts,
+    storage,
     usage,
     experiments,
     htmlreport,
@@ -263,10 +264,15 @@ class Project:
                     raise ValueError(
                         "Unsafe plan directory." if lang == "en" else "计划目录不安全"
                     )
+                payload = json.dumps(plan, ensure_ascii=False, allow_nan=False, indent=2)
+                raw = (payload + "\n").encode("utf-8")
                 self.directory.mkdir(parents=True, exist_ok=True)
                 key = secrets.token_hex(8)
-                with (self.directory / f"{key}.json").open("x", encoding="utf-8") as fh:
-                    json.dump(plan, fh, ensure_ascii=False, indent=2)
+                directory = self.directory
+                if not directory.is_relative_to(self.workspace):
+                    # An explicit directory may use an OS alias such as /var on macOS.
+                    directory = directory.resolve(strict=True)
+                storage.create_new(directory / f"{key}.json", raw)
             if op == "setup-create":
                 plan = self._setup(op, data)
                 s = state.initial(plan)

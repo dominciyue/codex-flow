@@ -247,7 +247,7 @@ class ReceiptTests(unittest.TestCase):
             self.assertFalse(self.path.exists())
             raise OSError("disk full")
 
-        with patch("workbench.receipts.os.fsync", side_effect=fail_sync):
+        with patch("workbench.storage.os.fsync", side_effect=fail_sync):
             with self.assertRaisesRegex(OSError, "disk full"):
                 self.save(result())
         self.assertEqual(list(self.root.iterdir()), [])
@@ -268,7 +268,7 @@ class ReceiptTests(unittest.TestCase):
         def competing_writer(fd):
             self.path.write_bytes(b"other writer")
 
-        with patch("workbench.receipts.os.fsync", side_effect=competing_writer):
+        with patch("workbench.storage.os.fsync", side_effect=competing_writer):
             with self.assertRaises(FileExistsError):
                 self.save(result())
         self.assertEqual(self.path.read_bytes(), b"other writer")
