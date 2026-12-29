@@ -18,7 +18,13 @@ async (board) => {
     await page.locator("[data-act=briefs]").waitFor();
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({width, height:900});
-      await page.locator("[data-act=briefs]").click();
+      const [request] = await Promise.all([
+        page.waitForRequest("**/api/briefs"),
+        page.locator("[data-act=briefs]").click(),
+      ]);
+      const body = request.postDataJSON();
+      if (body.revision !== plan.state.revision || body.fingerprint !== plan.state.plan_fingerprint)
+        throw Error("Batch preview did not use the displayed plan revision");
       const [download] = await Promise.all([
         page.waitForEvent("download"),
         page.locator("[data-act=bundle]").click(),

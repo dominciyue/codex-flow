@@ -1281,11 +1281,11 @@ async function action(act, val) {
     if (!ids.length)
       return alertUser(t("No tasks are ready to assign.", "没有可派发的任务"));
     const requestedLanguage = language;
-    const briefs = await Promise.all(
-      ids.map((task) => api("brief", { task, language })),
-    );
+    const fields = snapshotFields();
+    if (act === "brief") fields.task = selected;
+    const brief = await api(act, fields);
     if (language !== requestedLanguage || snapshot !== data) return;
-    preview = briefs.map((b) => b.text).join("\n\n---\n\n");
+    preview = brief.text;
     modal(
       t("Task briefs · ", "任务简报 · ") + count(ids.length, "task", "项"),
       `<pre>${esc(preview)}</pre>${act === "briefs" ? `<p class="handoff-reminder">${t("One text file per task. Check paths and prior evidence before sharing.", "ZIP 内每项任务一份文本简报，分享前请检查路径和上游证据。")}</p>` : ""}<div class="actions">${act === "briefs" ? btn("bundle", t("Download ZIP", "下载 ZIP"), "down") : ""}${btn("saveBrief", t("Export brief", "导出简报"), "down")}${btn("copyBrief", t("Copy brief", "复制简报"), "copy", "primary")}</div>`,

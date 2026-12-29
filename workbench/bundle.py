@@ -110,15 +110,7 @@ def _write(archive, name, data):
     archive.writestr(info, data, compress_type=ZIP_STORED)
 
 
-def build(
-    plan: dict,
-    snapshot: dict,
-    *,
-    language: str | None = None,
-    display: dict | None = None,
-    tasks: list[str] | None = None,
-) -> bytes:
-    """Return the scheduled briefs in scheduler order without reading or writing files."""
+def _scheduled(plan, snapshot, language, display, tasks):
     if language not in (None, "en", "zh"):
         raise ValueError("Expected language en or zh.")
     source = display or plan
@@ -138,16 +130,38 @@ def build(
     zh = core.locale_for(source, language) == "zh"
     selected = _select(batch, tasks, zh)
     by_id = {task["id"]: task for task in source["tasks"]}
+    return source, zh, {tid: by_id[tid] for tid in selected}
+
+
+def preview(plan, snapshot, *, language=None, display=None) -> str:
+    """Render every brief from one checked snapshot, in the same order as the ZIP."""
+    source, zh, selected = _scheduled(plan, snapshot, language, display, None)
+    return "\n\n---\n\n".join(
+        _brief(source, snapshot, task, language, zh).decode("utf-8")
+        for task in selected.values()
+    )
+
+
+def build(
+    plan: dict,
+    snapshot: dict,
+    *,
+    language: str | None = None,
+    display: dict | None = None,
+    tasks: list[str] | None = None,
+) -> bytes:
+    """Return the scheduled briefs in scheduler order without reading or writing files."""
+    source, zh, selected = _scheduled(plan, snapshot, language, display, tasks)
     entries = [
-        (tid, by_id[tid]["role"], f"{number:02d}-{tid}.txt")
-        for number, tid in enumerate(selected, 1)
+        (tid, task["role"], f"{number:02d}-{tid}.txt")
+        for number, (tid, task) in enumerate(selected.items(), 1)
     ]
     too_large = "任务包超过 4 MiB。" if zh else "Bundle exceeds 4 MiB."
     with BytesIO() as output:
         with ZipFile(output, "w", allowZip64=False) as archive:
             _write(archive, "README.md", _index(snapshot["revision"], entries, zh))
             for tid, _, name in entries:
-                data = _brief(source, snapshot, by_id[tid], language, zh)
+                data = _brief(source, snapshot, selected[tid], language, zh)
                 if output.tell() + len(data) > _MAX_ZIP:
                     raise ValueError(too_large)
                 _write(archive, name, data)

@@ -258,13 +258,14 @@ class Project:
                 if demo and lang == "en" and self.plan_file == core.DEFAULT
                 else plan
             )
-            if op == "brief":
-                return {"text": core.task_prompt(display, s, data.get("task"), lang)}
             if op == "revision":
                 return {"revision": s["revision"], "fingerprint": s["plan_fingerprint"]}
-            if op in (
+            # Older single-task clients requested the latest brief without a snapshot.
+            checked_brief = op == "brief" and ("revision" in data or "fingerprint" in data)
+            if checked_brief or op in (
                 "html-report",
                 "action",
+                "briefs",
                 "bundle",
                 "review",
                 "review-example",
@@ -278,6 +279,8 @@ class Project:
                     raise ValueError("该计划已更新，请刷新后检查最新状态")
                 if op == "html-report":
                     return {"html": htmlreport.render(plan, s, lang, display=display)}
+                if op == "briefs":
+                    return {"text": bundle.preview(plan, s, language=lang, display=display)}
                 if op == "bundle":
                     return bundle.build(plan, s, language=lang, display=display)
                 if op == "review-example":
@@ -293,6 +296,8 @@ class Project:
                     )
                 if op == "review":
                     return self._review(data, plan, s, lang)
+            if op == "brief":
+                return {"text": core.task_prompt(display, s, data.get("task"), lang)}
             if op == "record-reviews":
                 if dest is None:
                     raise ValueError("状态文件无效")

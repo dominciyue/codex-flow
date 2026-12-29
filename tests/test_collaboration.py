@@ -41,9 +41,41 @@ class CollaborationTests(unittest.TestCase):
                 path.read_bytes(),
                 self.project.handle("bundle", {**self.options, "language": lang}),
             )
+            preview = self.project.handle("briefs", {**self.options, "language": lang})
+            with ZipFile(path) as archive:
+                texts = [
+                    archive.read(name).decode("utf-8")
+                    for name in archive.namelist()
+                    if name.endswith(".txt")
+                ]
+            self.assertEqual(preview["text"], "\n\n---\n\n".join(texts))
             with self.assertRaises(FileExistsError):
                 cli("bundle", "--out", str(path))
         self.assertFalse(Path(".workbench").exists())
+
+    def test_brief_previews_reject_a_stale_or_partial_snapshot(self):
+        legacy = {"task": "map", "language": "en"}
+        current = {**legacy, **self.options}
+        self.assertEqual(
+            self.project.handle("brief", legacy), self.project.handle("brief", current)
+        )
+        for op in ("brief", "briefs"):
+            for change in ({"revision": False}, {"fingerprint": "other"}):
+                with self.subTest(op=op, change=change), self.assertRaises(ValueError):
+                    self.project.handle(op, {**current, **change})
+            for missing in ("revision", "fingerprint"):
+                with self.subTest(op=op, missing=missing), self.assertRaises(ValueError):
+                    self.project.handle(op, {k: v for k, v in current.items() if k != missing})
+        with self.assertRaises(ValueError):
+            self.project.handle("briefs", {})
+        cli("start", "map")
+        for op in ("brief", "briefs"):
+            with self.subTest(op=op), self.assertRaises(ValueError):
+                self.project.handle(op, current)
+        fresh = {**self.options, "revision": 1}
+        text = self.project.handle("briefs", fresh)["text"]
+        self.assertNotIn("(map)", text)
+        self.assertIn("(sample)", text)
 
     def test_subset_nonready_and_state_destination(self):
         cli("bundle", "--out", "one.zip", "--task", "sample")
