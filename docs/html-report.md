@@ -27,7 +27,7 @@ The language option controls report headings and scheduling messages. Custom pla
 
 - Check the revision, completed task count, and parallel limit at the top. Select a task in **Suggested next batch** to jump to its acceptance criteria.
 - Review **Blocked and in progress** for issues and current work. **To do** explains waits for dependencies, conflicting files, or a free parallel slot.
-- Check **Completed work and evidence** for the latest results. Expand **History** to see earlier evidence, reopened tasks, and downstream resets. Select a task ID there to return to its current entry.
+- Check **Completed work and evidence** for the latest results. Expand **History** to see earlier evidence, reopened tasks, and downstream resets. A **Superseded** result lost its approval when that task or a dependency reopened. Select its task ID to check the current entry. Markdown labels the same past decisions and lists evidence only for current completions.
 - Use the browser's print command to print or save a PDF. Expand **History** first for browsers that omit collapsed content. Disable browser headers and footers to keep the local file location off the printed pages.
 
 ## Before sharing
@@ -54,5 +54,7 @@ Path("review.html").write_text(page, encoding="utf-8")
 ## 中文速览
 
 在交接页选择 **导出 HTML**，或运行 `codex-flow report --format html --lang zh --out handoff.html`。直接用浏览器打开文件即可离线查看。点击“建议下一批”中的任务可跳至验收条件，展开“事件记录”可查看此前的证据及下游重置记录。
+
+任务或上游依赖重开后，原来的验收记录会标为「已失效」。点击任务编号可查看当前状态。Markdown 也会标识失效的验收记录，仅列出当前有效的证据。
 
 分享前请检查正文和折叠的历史记录，移除敏感内容。证据建议使用项目相对路径，重要结果另起一行。识别到绝对路径或 HTTP 网址时，该行从匹配处起会替换为 `[…]`。打印前可展开事件记录，并关闭浏览器页眉和页脚，避免打印出本地文件位置。

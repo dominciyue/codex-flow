@@ -175,6 +175,20 @@ def schedule(plan, s, analysis=None, language=None, display=None):
     return dict(statuses=statuses, batch=batch, wait=wait)
 
 
+def handoff_history(snapshot):
+    """Flag old completions, including downstream results reset by a reopen."""
+    events = snapshot["history"]
+    # Older events may lack a reset list. Only the latest finish of a currently
+    # completed task can still describe its accepted evidence.
+    current = {
+        event["task"]: index
+        for index, event in enumerate(events)
+        if event["action"] == "finish" and snapshot["tasks"][event["task"]]["status"] == "done"
+    }
+    for index, event in enumerate(events):
+        yield event, event["action"] == "finish" and current.get(event["task"]) != index
+
+
 def report(plan, s, language=None, *, info=None, current=None):
     info = info or planner.analyze(plan)
     current = current or schedule(plan, s, info, language)
@@ -223,8 +237,9 @@ def report(plan, s, language=None, *, info=None, current=None):
             result.extend("- " + x for x in r["evidence"])
             result.append("")
     result.append("## History\n" if en else "## 事件记录\n")
-    for e in s["history"]:
-        result.append(f"- {e['at']} {e['task']} / {e['action']} {e['note']}")
+    for e, superseded in handoff_history(s):
+        marker = (" [Superseded]" if en else " [已失效]") if superseded else ""
+        result.append(f"- {e['at']} {e['task']} / {e['action']}{marker} {e['note']}")
         if e.get("reset"):
             result.append(
                 ("  - Downstream reset: " if en else "  - 已重置下游：") + ", ".join(e["reset"])

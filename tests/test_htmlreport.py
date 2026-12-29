@@ -148,6 +148,32 @@ class HtmlReportTests(unittest.TestCase):
         self.assertIn("plan-test", html.split("<details")[1])
         self.assertNotIn("workbench/core.py:42", html.split("<details")[0])
 
+    def test_superseded_findings_stay_in_history_after_a_second_review(self):
+        self.apply("map", "start")
+        self.apply("map", "finish", "first review", ["old-map:1"])
+        self.apply("plan-test", "start")
+        self.apply("plan-test", "finish", "first tests", ["旧记录\n<b>old-test:2</b>"])
+        self.apply("map", "reopen", "new implementation")
+        self.apply("map", "start")
+        self.apply("map", "finish", "second review", ["new-map:3"])
+        before = copy.deepcopy(self.snapshot)
+        for language, label in (("en", "Superseded"), ("zh", "已失效")):
+            with self.subTest(language=language):
+                html = htmlreport.render(self.plan, self.snapshot, language)
+                current, history = html.split('<details id="history">')
+                self.assertIn("new-map:3", current)
+                self.assertNotIn("old-map:1", current)
+                self.assertNotIn("old-test:2", current)
+                self.assertEqual(history.count(label), 2)
+                self.assertIn("旧记录\n&lt;b&gt;old-test:2&lt;/b&gt;", history)
+                self.assertIn("old-map:1", history)
+                markdown = core.report(self.plan, self.snapshot, language)
+                self.assertEqual(markdown.count(label), 2)
+                self.assertIn("new-map:3", markdown)
+                self.assertNotIn("old-map:1", markdown)
+                self.assertNotIn("old-test:2", markdown)
+        self.assertEqual(self.snapshot, before)
+
     def test_capacity_file_conflicts_and_completion(self):
         plan = self.display
         plan["max_parallel"] = 1

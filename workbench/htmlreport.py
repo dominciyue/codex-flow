@@ -106,6 +106,7 @@ summary{cursor:pointer}
 .events{list-style:none;padding:0}
 .stamp{font-size:12px}
 .events p{margin-top:5px}
+.superseded{margin-left:8px;color:#824819;background:#fff0dc}
 footer{font-size:13px;padding-bottom:34px}
 @media(max-width:680px){
   .intro,article{grid-template-columns:1fr;gap:14px}
@@ -270,11 +271,16 @@ def render(plan, snapshot, language=None, *, display=None) -> str:
     parts.append(f'<details id="history"><summary>{heading(history, len(events))}</summary>')
     if events:
         parts.append('<ol class="events">')
-        for event in events:
+        for event, superseded in core.handoff_history(snapshot):
             tid = event["task"]
+            marker = (
+                f'<span class="badge superseded">{tr("Superseded", "已失效")}</span>'
+                if superseded
+                else ""
+            )
             parts.append(
                 f'<li><div class="row"><strong>{actions[event["action"]]} · '
-                f'<a href="#{anchors[tid]}">{_text(tid)}</a></strong>'
+                f'<a href="#{anchors[tid]}">{_text(tid)}</a>{marker}</strong>'
                 f'<span class="stamp">{_text(event["at"])}</span></div>'
             )
             if event["note"]:
