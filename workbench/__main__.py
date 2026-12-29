@@ -440,7 +440,7 @@ def main(argv=None):
         elif a.cmd == "dispatch":
             selected = _dispatch_tasks(plan, s, a.task)
             briefs = {k: core.task_prompt(plan, s, k) for k in selected}
-            if a.execute and not (a.root / ".git").exists():
+            if a.execute and not doctor.has_git_marker(a.root):
                 raise ValueError("Use --root to specify a trusted Git repository root.")
             if a.save:
                 if a.save.resolve() == path.resolve():

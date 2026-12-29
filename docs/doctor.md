@@ -27,7 +27,7 @@ demo as a substitute for a missing project plan.
 | `root` | Choose an existing, readable directory. |
 | `plan` | Check [the plan format](plan-format.md) and the permissions on `.workbench/plan.json`. If saved state exists without a plan, back it up and restore its matching plan first. |
 | `state` | Back up `.workbench/plan.state.json` and recover a matching plan and state pair. A missing state file is normal before the first progress update. |
-| `batch` | Run `codex-flow status` to see which tasks are running, waiting or complete. Dispatch needs an eligible read-only task in the suggested batch. |
+| `batch` | Run `codex-flow next` to check progress. If only write tasks are ready, use `codex-flow brief --batch` to review them for manual assignment. |
 | `git` | Select the root of a trusted Git working tree. |
 | `codex` | Add the trusted executable directory to `PATH` as an absolute path. POSIX requires executable `codex`. Windows requires native `codex.exe`. The runner skips the project root and current directory. |
 
@@ -53,9 +53,9 @@ The doctor writes no project files, launches no processes and makes no network
 requests. It does not read account credentials, session logs or files named
 in tasks. Reports omit private paths, task text, evidence and raw exceptions.
 
-Git detection checks for a local `.git/HEAD` or the header of a worktree
-`.git` file. It does not follow the worktree pointer, verify repository
-integrity or establish trust. Codex discovery uses the dispatch runner's
+Both `doctor` and `dispatch --execute` check for a local `.git/HEAD` or the
+header of a worktree `.git` file. These checks do not follow the worktree
+pointer, verify repository integrity or establish trust. Codex discovery uses the dispatch runner's
 lookup rules. Sign-in, version compatibility and account access remain
 unchecked. Review the project and preview the prompts with
 `codex-flow dispatch` before considering execution.

@@ -165,6 +165,7 @@ class DispatchTests(unittest.TestCase):
 
     def test_cli_execute_runs_previewed_tasks(self):
         (self.root / ".git").mkdir()
+        (self.root / ".git/HEAD").write_text("ref: refs/heads/main\n", encoding="utf-8")
         args = [
             "dispatch",
             "--root",
@@ -204,6 +205,30 @@ class DispatchTests(unittest.TestCase):
             self.assertEqual(after["status"], "ok")
             self.assertEqual(after["answer"], f"7 {len(before['prompt'].encode())}")
             self.assertIn("ultra", after["command"])
+
+    def test_execute_checks_git_marker_before_launch_but_preview_still_works(self):
+        args = [
+            "dispatch",
+            "--root",
+            str(self.root),
+            "--plan",
+            str(core.DEMO_EN),
+            "--state",
+            str(self.root / "progress.json"),
+        ]
+        marker = self.root / ".git"
+        with patch("workbench.dispatch.run_batch", return_value=[]) as launch:
+            marker.write_text("unrelated text", encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "--root"):
+                main([*args, "--execute"])
+            marker.unlink()
+            marker.mkdir()
+            with self.assertRaisesRegex(ValueError, "--root"):
+                main([*args, "--execute"])
+            launch.assert_not_called()
+            with redirect_stdout(io.StringIO()):
+                self.assertEqual(main(args), 0)
+            self.assertFalse(launch.call_args.kwargs["execute"])
 
     def test_invalid_options_fail_before_lookup(self):
         with (

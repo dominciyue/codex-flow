@@ -14,7 +14,7 @@ class ReviewCliTests(unittest.TestCase):
         self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
         self.enterContext(chdir(self.root))
         (self.root / "README.md").write_text("Review me", encoding="utf-8")
-        (self.root / ".git").mkdir()
+        (self.root / ".git").write_text("gitdir: ../linked-worktree\n", encoding="utf-8")
         self.run_cli("init")
 
     def run_cli(self, *args, code=0):

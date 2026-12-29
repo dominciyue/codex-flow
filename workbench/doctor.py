@@ -149,31 +149,35 @@ def _project(root: Path, require_dispatch: bool) -> list[dict]:
                     "batch",
                     "error",
                     "No read-only task is eligible in the next batch.",
-                    "Run codex-flow status to review progress, dependencies and running tasks.",
+                    "Run codex-flow brief --batch to review write tasks for manual assignment."
+                    if batch
+                    else "Run codex-flow next to check progress and blockers.",
                 )
             )
     return checks
 
 
-def _git(root: Path, missing: str) -> dict:
+def has_git_marker(root: Path) -> bool:
     # Inspect the marker locally. Never run a project-supplied executable or
     # follow a worktree's gitdir pointer to an arbitrary external location.
     marker = root / ".git"
     try:
         if stat.S_ISDIR(marker.lstat().st_mode):
             head = marker / "HEAD"
-            found = (
+            return (
                 _present(marker, directory=True) and _present(head) and head.stat().st_size > 0
             )
-        else:
-            found = False
-            if _present(marker):
-                with marker.open("rb") as stream:
-                    found = stream.read(8) == b"gitdir: " and bool(stream.read(1).strip())
-        if found:
-            return _check("git", "ok", "Found a Git root marker.")
+        if _present(marker):
+            with marker.open("rb") as stream:
+                return stream.read(8) == b"gitdir: " and bool(stream.read(1).strip())
     except (OSError, ValueError):
         pass
+    return False
+
+
+def _git(root: Path, missing: str) -> dict:
+    if has_git_marker(root):
+        return _check("git", "ok", "Found a Git root marker.")
     return _check(
         "git",
         missing,

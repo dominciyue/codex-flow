@@ -138,7 +138,9 @@ class DoctorTests(unittest.TestCase):
         plan["tasks"][0].update(role="build", writes=["docs"])
         self.plan_path.write_text(json.dumps(plan), encoding="utf-8")
         self.inspect()
-        self.assertEqual(self.inspect(strict=True, ok=False)["batch"]["status"], "error")
+        batch = self.inspect(strict=True, ok=False)["batch"]
+        self.assertEqual(batch["status"], "error")
+        self.assertIn("brief --batch", batch["hint"])
 
     def test_broken_plans_and_orphan_state(self):
         plan = self.make_plan()
