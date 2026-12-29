@@ -806,6 +806,13 @@ function confirmReviewDiscard() {
     )
   );
 }
+function hasNewReviewEdits(before) {
+  // Each input replaces its draft object. A previous confirmation covers only those versions.
+  if (!loadedReceipt) return false;
+  for (const [id, draft] of loadedReceipt.drafts)
+    if (before.get(id) !== draft) return true;
+  return false;
+}
 function review() {
   return (
     heading(
@@ -1315,8 +1322,13 @@ async function action(act, val) {
       }
       if (act === "create") {
         if (!confirmReviewDiscard()) return;
+        const reviews = new Map(loadedReceipt?.drafts);
         const saved = await api("create", { plan });
-        if (request !== viewRequest || draft !== editText) {
+        if (
+          request !== viewRequest ||
+          draft !== editText ||
+          hasNewReviewEdits(reviews)
+        ) {
           if (!data.choices[saved.key]) {
             const title = saved.plan.title;
             data.choices[saved.key] = title;
@@ -1553,10 +1565,11 @@ document.addEventListener("change", async (e) => {
       e.target.value = key;
       return;
     }
+    const reviews = new Map(loadedReceipt?.drafts);
     try {
       const result = await api("data", { key: value });
       if (request !== viewRequest) return;
-      if (editText !== draft && hasEdits()) {
+      if ((editText !== draft && hasEdits()) || hasNewReviewEdits(reviews)) {
         $("#project").value = key;
         alertUser(
           t(

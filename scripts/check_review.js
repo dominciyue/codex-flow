@@ -12,7 +12,9 @@ async (board) => {
       throw Error("Unexpected horizontal overflow at " + page.viewportSize().width);
   };
   try {
+    const initial = page.waitForResponse("**/api/data");
     await page.goto(board.url());
+    const plan = await (await initial).json();
     await page.locator("[data-act=briefs]").waitFor();
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({width, height:900});
@@ -65,8 +67,47 @@ async (board) => {
       await nav("board").click();
       if (await page.locator(".resume-bar").count()) throw Error("Review changed progress");
     }
+    // Simulate a saved copy without writing to disk. Type while each response is in flight.
+    const key = "f00dcafe12345678";
+    const copy = {...plan, key, choices: {...plan.choices, [key]: "Copy"}};
+    const project = page.locator("#project");
+    const delayCopy = async (endpoint, start, edit) => {
+      const url = "**/api/" + endpoint;
+      await page.route(url, async route => {
+        await edit();
+        await route.fulfill({json: copy});
+      }, {times: 1});
+      await start();
+      await page.waitForFunction(({key, original}) => {
+        const select = document.querySelector("#project");
+        return select.value === original && [...select.options].some(o => o.value === key);
+      }, {key, original: plan.key}, {timeout: 5000});
+      if (!(await control("note").count()))
+        throw Error("A late " + endpoint + " response discarded the review");
+    };
+    await nav("review").click();
+    await control("example").click();
+    await control("note").waitFor();
+    await nav("edit").click();
+    await delayCopy("create", () => page.locator("[data-act=create]").click(), async () => {
+      await nav("review").click();
+      await control("note").fill("New finding");
+    });
+    if (await control("note").inputValue() !== "New finding")
+      throw Error("Expected both the new review draft and the saved copy");
+    page.once("dialog", dialog => dialog.accept());
+    await delayCopy("data", () => project.selectOption(key),
+      () => control("evidence").fill("planner.py:42"));
+    if (await control("evidence").inputValue() !== "planner.py:42")
+      throw Error("New evidence lost after an earlier discard confirmation");
+    await page.route("**/api/data", route => route.fulfill({json: copy}), {times: 1});
+    page.once("dialog", dialog => dialog.accept());
+    await project.selectOption(key);
+    await page.locator("[data-act=briefs]").waitFor();
+    if (await project.inputValue() !== key)
+      throw Error("Could not switch plans after confirming discard without further edits");
     if (errors.length) throw Error(errors.join("\n"));
-    return "PASS · ZIP, drafts, preview, timeout, task navigation, clear and zero progress at three widths";
+    return "PASS · ZIP, drafts, preview, timeout, navigation, clear, zero progress and delayed plan responses";
   } finally {
     await page.close();
   }
