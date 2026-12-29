@@ -12,7 +12,18 @@ import time
 import webbrowser
 import secrets
 from urllib.parse import urlsplit
-from . import bootstrap, bundle, core, state, planner, receipts, usage, experiments, htmlreport
+from . import (
+    bootstrap,
+    bundle,
+    capacity,
+    core,
+    state,
+    planner,
+    receipts,
+    usage,
+    experiments,
+    htmlreport,
+)
 from .messages import diagnostic
 
 STATIC = {
@@ -216,6 +227,12 @@ class Project:
                 if len(plan["tasks"]) > 200:
                     raise ValueError("工作台每个计划最多容纳 200 项任务")
                 if op == "validate":
+                    if data.get("capacity") is True:
+                        report = capacity.analyze(plan)
+                        return {
+                            **report,
+                            "waves": report["scenarios"][plan["max_parallel"] - 1]["waves"],
+                        }
                     return planner.analyze(plan)
                 if not self._local_storage(self.directory):
                     raise ValueError(

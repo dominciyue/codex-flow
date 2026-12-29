@@ -28,6 +28,7 @@ classifiers = [
 Repository = "https://github.com/dominciyue/codex-flow"
 Issues = "https://github.com/dominciyue/codex-flow/issues"
 Changelog = "https://github.com/dominciyue/codex-flow/blob/main/CHANGELOG.md"
+Homepage = "https://dominciyue.github.io/codex-flow/"
 
 [project.optional-dependencies]
 dev = ["ruff==0.15.7", "jsonschema>=4.18,<5", "build>=1.2,<2"]
@@ -67,7 +68,7 @@ include = [
     "/examples/receipt.json", "/examples/receipt.en.json",
     "/examples/usage-demo.jsonl", "/schema", "/experiments", "/tests/*.py",
     "/playbooks", "/scripts/*.py", "/scripts/check_*.js", "/tests/browser_drafts.js", "/docs", "/README*.md", "/CONTRIBUTING.md",
-    "/SECURITY.md", "/Start.cmd", "/CHANGELOG.md", "/VERIFICATION.md", "/action.yml",
+    "/SECURITY.md", "/Start.cmd", "/CHANGELOG.md", "/VERIFICATION.md", "/action.yml", "/site",
 ]
 exclude = ["**/__pycache__", "*.pyc", "*.state.json", "*.lock", "*.log", ".workbench"]
 

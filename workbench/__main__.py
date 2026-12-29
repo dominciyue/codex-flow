@@ -24,6 +24,7 @@ from . import (
     graph,
     receipts,
     bundle,
+    capacity,
     __version__,
 )
 
@@ -92,6 +93,10 @@ def parser():
     )
     server.add_argument("--pairs", type=Path, help="Paired experiment JSON")
     project("check", "Validate dependencies and show schedule and conflicts")
+    limits = sub.add_parser("capacity", help="Compare static schedules for 1–6 parallel tasks")
+    limits.add_argument("--plan", type=Path, help="Plan JSON (default: project or demo)")
+    limits.add_argument("--language", "--lang", choices=("en", "zh"), default="en")
+    limits.add_argument("--json", action="store_true", help="Include all six wave schedules")
     project("status", "Show ready tasks, waits and state revision")
     recommendation = project("next", "Show what to do next without changing any tasks")
     recommendation.add_argument("--language", "--lang", choices=["en", "zh"])
@@ -289,6 +294,16 @@ def main(argv=None):
         plan = core.read_plan(a.plan)
         if a.cmd == "check":
             output(planner.analyze(plan))
+            return 0
+        if a.cmd == "capacity":
+            report = capacity.analyze(plan)
+            demo = a.plan.resolve() in (core.DEFAULT, core.DEMO_EN)
+            if a.json:
+                output(dict(report, demo=demo))
+            else:
+                if demo:
+                    output("示例计划" if a.language == "zh" else "Demo plan")
+                output(capacity.render(report, a.language))
             return 0
         if a.cmd == "changes":
             result = changes.inspect_changes(

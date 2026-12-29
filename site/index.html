@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="$locale">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>$title</title>
+  <meta name="description" content="$description">
+  <meta property="og:title" content="Codex Flow · $headline">
+  <meta property="og:description" content="$description">
+  <meta property="og:url" content="$local_url">
+  <meta property="og:image" content="${url}cover-$lang.png">
+  <meta property="og:image:alt" content="$description">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#f8f9f5">
+  <link rel="canonical" href="$local_url">
+  <link rel="alternate" hreflang="en" href="$url">
+  <link rel="alternate" hreflang="zh-CN" href="${url}zh/">
+  <link rel="icon" href="data:,">
+  <style>$css</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="$local_url">$logo Codex Flow</a>
+  <nav><a id="language" href="$other">$otherLabel</a>
+    <a class="guide" href="https://github.com/dominciyue/codex-flow/blob/main/$readme">$guide</a>
+    <a class="github" href="https://github.com/dominciyue/codex-flow">GitHub ↗</a>
+  </nav>
+</header>
+<main>
+  <section class="hero">
+    <div>
+      <div class="eyebrow"><i></i>$eyebrow <span> / </span> v$version</div>
+      <h1>$headline</h1>
+      <p>$lead</p>
+    </div>
+    <a class="primary" href="#install">$get <span>↓</span></a>
+  </section>
+  <noscript>$nojs</noscript>
+  <section class="workbench" aria-label="$titleGraph">
+    <div class="controls">
+      <div class="control"><strong>$limit</strong><div id="limits" role="group" aria-label="$limit"></div></div>
+      <label class="toggle" title="$toggleNote"><input id="shared" type="checkbox" role="switch"><span></span>$toggle</label>
+      <div class="total" aria-live="polite"><b id="total"></b> $waves</div>
+    </div>
+    <div class="notice"><span id="insight" role="status"></span></div>
+    <div class="diagram">
+      <div class="diagram-title">
+        <h2>$titleGraph <small>$tasks</small></h2>
+        <div class="key"><span>$longest</span><span id="conflict" hidden>$overlap</span></div>
+      </div>
+      <div id="canvas">
+        <svg id="edges" aria-hidden="true"></svg>
+        <div id="waves"></div>
+      </div>
+      <p class="tip">$pick</p>
+    </div>
+    <div class="detail">
+      <div id="task" aria-live="polite"></div>
+      <div class="links"><button id="download">↓ &nbsp;$plan</button><button id="share">$share</button></div>
+    </div>
+  </section>
+  <p class="fine">$offline</p>
+  <section id="install">
+    <div>
+      <h2>$install</h2>
+      <p>$how</p>
+      <a class="download" href="https://github.com/dominciyue/codex-flow/releases/latest/download/Codex-Flow.zip">$direct ↗</a>
+      <small>$run</small>
+    </div>
+    <div class="commands">
+      <div><code id="pip">python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v$version/codex_flow_workbench-$version-py3-none-any.whl
+codex-flow</code><button id="copy">$copy</button></div>
+      <p>$command <code>codex-flow capacity --plan flow-demo.json --lang $lang</code></p>
+    </div>
+  </section>
+</main>
+<footer>
+  <div><strong>$privacy</strong><p>$foot</p></div>
+  <a href="https://github.com/dominciyue/codex-flow/issues/new/choose">$issue ↗</a>
+</footer>
+<script type="application/json" id="fixtures">$data</script>
+<script>$js</script>
+</body>
+</html>

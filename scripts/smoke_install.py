@@ -63,6 +63,9 @@ def smoke(wheel: Path, folder: Path):
         c["id"] == "plan" and c["status"] == "warn" for c in before["checks"]
     )
     assert json.loads(cli("check"))["waves"]
+    capacity = json.loads(cli("capacity", "--json"))
+    assert capacity["demo"] and capacity["best_limit"] == 3
+    assert [row["wave_count"] for row in capacity["scenarios"]] == [8, 5, 4, 4, 4, 4]
     assert json.loads(cli("next", "--lang", "en", "--json"))["demo"]
     cli("bundle", "--lang", "en", "--out", "briefs.zip")
     with ZipFile(project / "briefs.zip") as archive:

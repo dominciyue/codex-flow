@@ -2,22 +2,24 @@
 
 [![CI](https://github.com/dominciyue/codex-flow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dominciyue/codex-flow/actions/workflows/ci.yml)
 
-[English](README.md) · [下载最新版](https://github.com/dominciyue/codex-flow/releases/latest) · [计划格式](docs/plan-format.md) · [工作流模板](recipes/README.md) · [贡献指南](CONTRIBUTING.md)
+[**在线体验**](https://dominciyue.github.io/codex-flow/zh/) · [English](README.md) · [下载最新版](https://github.com/dominciyue/codex-flow/releases/latest) · [工作流模板](recipes/README.md) · [贡献指南](CONTRIBUTING.md)
 
 **把一个仓库拆成可并行审查的任务，最后交付一份带证据的记录。** Codex Flow 根据依赖和文件范围安排批次，生成任务简报，记录阻塞与验收结果。你可以在网页、命令行或只读 MCP 客户端中查看进度。
 
 Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT 许可
 
-![工作流依赖图展示首批三项并行任务、四个批次和高亮的关键路径](docs/images/graph.zh-CN.png)
+[![在线体验一份八项任务、三路并行、四个批次的发布审查计划](site/cover-zh.png)](https://dominciyue.github.io/codex-flow/zh/)
 
-打开 **依赖图** 查看任务在等什么。用方向键切换节点，按 Enter 打开任务详情。也可以[按标题或编号搜索任务](docs/images/dashboard.zh-CN.png)，或将[计划检查接入 GitHub Actions](docs/github-action.md)。
+**三个代理够用吗？** [把并行上限从 3 调到 6](https://dominciyue.github.io/codex-flow/zh/)，这份计划依然需要 4 批。再让两项测试[写入同一个文件](https://dominciyue.github.io/codex-flow/zh/?limit=6&shared=1&task=plan-test)，就得多排一批。可以下载当前计划，或复制链接让同事看到相同的排程。演示无需登录，也不读取你的仓库。
+
+想比较自己的计划，运行 [`codex-flow capacity --lang zh`](docs/capacity.md#简体中文)，或在 **计划编排 → 排程预览** 中点选并行上限。选择只修改草稿。批次数根据完整计划计算，不能用来预测耗时。也可以[查看本地依赖图](docs/images/graph.zh-CN.png)，或将[计划检查接入 GitHub Actions](docs/github-action.md)。
 
 ## 在自己的项目里打开看板
 
-进入项目目录，在 Python 虚拟环境中安装 [1.5.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.5.0)。打开本地看板无需登录。
+进入项目目录，在 Python 虚拟环境中安装 [1.6.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.6.0)。打开本地看板无需登录。
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.5.0/codex_flow_workbench-1.5.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.6.0/codex_flow_workbench-1.6.0-py3-none-any.whl
 codex-flow
 ```
 
@@ -50,7 +52,7 @@ python -m workbench
 - **在终端更新了进度**，切回网页后按提示点 **刷新状态**。编辑器里的草稿会保留。
 - **编辑时误刷新**，在同一标签页点 **恢复草稿**。草稿由浏览器临时保存，只适用于当前服务和计划。关闭标签页或停止服务前，请另存计划或导出 JSON。
 - **另存了好几份计划**，运行 [`codex-flow plans --lang zh`](docs/plans.md) 查看每份计划的进度，复制对应命令即可继续。
-- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.5.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
+- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.6.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
 
 ## 在终端里工作
 
@@ -85,6 +87,7 @@ codex-flow report --out handoff.md
 | 目标 | 命令 |
 |---|---|
 | 列出本地计划和进度 | `codex-flow plans --lang zh` |
+| 比较六档并行上限，列出每个批次的任务 | `codex-flow capacity --json` |
 | 导出本批任务简报 | `codex-flow bundle --lang zh --out tasks.zip` |
 | 只看派发状态和耗时，隐藏回答和错误正文 | `codex-flow review .workbench/review-01.json --summary --lang zh` |
 | [导出离线交接页](docs/html-report.md#中文速览) | `codex-flow report --format html --lang zh --out handoff.html` |
@@ -109,7 +112,7 @@ codex-flow report --out handoff.md
 检出仓库并配置 Python 后，将下面的步骤加入只读 GitHub Actions 作业，替换成仓库中已提交的计划路径。
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.5.0
+- uses: dominciyue/codex-flow@v1.6.0
   with:
     plan: plans/review.json
 ```

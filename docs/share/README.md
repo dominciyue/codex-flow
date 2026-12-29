@@ -1,4 +1,10 @@
-# Codex Flow 1.3
+# Codex Flow demos
+
+**1.6** · [Interactive planner](https://dominciyue.github.io/codex-flow/) · [在线排程演示](https://dominciyue.github.io/codex-flow/zh/) · [Share cards and script / 双语分享图与演示脚本](launch.md)
+
+**1.5** · [Review saved results / 复核派发回执](review.md)
+
+## 1.3 · First project / 首次上手
 
 [English](#english) · [简体中文](#简体中文) · [Share card / 分享卡片](card.png) · [GitHub](https://github.com/dominciyue/codex-flow)
 

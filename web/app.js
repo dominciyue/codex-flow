@@ -88,7 +88,7 @@ function localize() {
   $(".sub").textContent = $(".crumb span").textContent = workspace;
   $("#nav").setAttribute("aria-label", workspace);
   $("#local").textContent = local;
-  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.5";
+  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.6";
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform)
     ? "⌘ K"
     : "Ctrl K";
@@ -659,9 +659,9 @@ function scheduleValidation() {
     if (!target.isConnected) return;
     try {
       const plan = JSON.parse(draft);
-      const analysis = await api("validate", { plan });
+      const analysis = await api("validate", { plan, capacity: true });
       if (draft === editText && target.isConnected)
-        target.innerHTML = scheduleHtml(plan, analysis);
+        showSchedule(target, plan, analysis);
     } catch (err) {
       if (draft !== editText || !target.isConnected) return;
       invalid.textContent = planError(err);
@@ -669,7 +669,7 @@ function scheduleValidation() {
     }
   }, 300);
 }
-function mountEditor() {
+function mountEditor(validate = true) {
   if (editMode === "form") {
     try {
       window.FlowPlanForm.mount($("#planForm"), {
@@ -692,7 +692,7 @@ function mountEditor() {
       return;
     }
   }
-  if (hasEdits()) scheduleValidation();
+  if (validate) scheduleValidation();
 }
 function editor() {
   const plan = data.plan;
@@ -721,12 +721,46 @@ function editor() {
  <button data-act="editMode" data-val="json" aria-pressed="${editMode === "json"}">JSON</button></div>
  <div id="planForm"></div>
  <textarea class="editor code" id="json" ${editMode === "form" ? "hidden" : ""} aria-label="${t("Plan JSON", "计划 JSON")}" spellcheck="false">${esc(editText)}</textarea><div id="invalid" role="alert" class="error"></div></div>
- <div class="card pad"><h2>${t("Schedule preview", "排程预览")}</h2><div id="schedule">${scheduleHtml(plan, data.analysis)}</div><div class="divider"></div>
+ <div class="card pad"><h2>${t("Schedule preview", "排程预览")}</h2><div id="schedule"></div><div class="divider"></div>
  <h3>${t("Scheduling rules", "编排规则")}</h3><div class="prose">
  <p>${t("Use depends_on to set dependencies. Set the parallel task limit between 1 and 6. Only build tasks can write files.", "用 depends_on 指定依赖，并行上限为 1 到 6。只有 build 任务可写入文件。")}</p>
  <p>${t("Use project-relative paths without trailing slashes or wildcards. Tasks run in separate waves when one writes to a path the other reads or writes.", "路径使用项目内相对路径，不带尾部斜杠或通配符。读写、写写范围重叠时，任务会分批执行。")}</p>
  <p>${t("Adjust template paths to your project. Validation checks structure and dependencies only. It skips file existence checks.", "模板路径需要按实际项目调整。校验只检查结构和依赖，不检查文件是否存在。")}</p></div></div></div>`
   );
+}
+function showSchedule(target, plan, analysis) {
+  const { best_limit, min_waves, scenarios } = analysis;
+  const label = t("Parallel limit", "并行上限");
+  const note = t(
+    `Limit ${best_limit} is the first to reach the fewest waves (${min_waves}). Select a limit to update this draft. Wave counts do not predict runtime.`,
+    `最少可排成 ${min_waves} 批，达到这个批次数只需 ${best_limit} 路并行。点击上限可修改草稿。批次数不代表耗时。`,
+  );
+  const choices = scenarios.map(({ limit, wave_count }) =>
+    `<button type="button" data-limit="${limit}" aria-pressed="${limit === plan.max_parallel}"
+      aria-label="${label} ${limit} · ${count(wave_count, "wave", "个批次")}">
+      <strong>${limit}</strong><span>${count(wave_count, "wave", "批")}</span></button>`,
+  ).join("");
+  target.innerHTML = `<div class="capacity"><h3>${label}</h3>
+    <div role="group" aria-label="${label}">${choices}</div><p class="fine">${note}</p></div>
+    <div class="schedule-detail" aria-live="polite">${scheduleHtml(plan, analysis)}</div>`;
+  const buttons = target.querySelectorAll("[data-limit]");
+  for (const button of buttons) {
+    button.addEventListener("click", () => {
+      const limit = Number(button.dataset.limit);
+      if (!button.isConnected || limit === plan.max_parallel) return;
+      // The validated scenarios differ only in their limit. Keep focus and reuse them.
+      plan.max_parallel = limit;
+      editText = $("#json").value = JSON.stringify(plan, null, 2);
+      persistDraft();
+      mountEditor(false);
+      for (const item of buttons)
+        item.setAttribute("aria-pressed", String(item === button));
+      target.querySelector(".schedule-detail").innerHTML = scheduleHtml(plan, {
+        ...analysis,
+        waves: scenarios[limit - 1].waves,
+      });
+    });
+  }
 }
 function scheduleHtml(plan, a) {
   const title = (k) => esc(plan.tasks.find((t) => t.id === k).title);
@@ -1183,9 +1217,9 @@ async function action(act, val) {
         alertUser(t("Plan saved locally", "计划已保存到本地"));
         return;
       }
-      const analysis = await api("validate", { plan });
+      const analysis = await api("validate", { plan, capacity: true });
       if (!invalid.isConnected || draft !== editText) return;
-      $("#schedule").innerHTML = scheduleHtml(plan, analysis);
+      showSchedule($("#schedule"), plan, analysis);
       if (act === "export")
         download(JSON.stringify(plan, null, 2), "plan.json");
       else alertUser(t("Plan validated", "计划校验通过"));

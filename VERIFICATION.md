@@ -12,6 +12,8 @@ node --check web/plan-form.js
 node --check web/quick.js
 node --check web/resume.js
 node --check web/review.js
+node --check site/demo.js
+python scripts/build_site.py
 node tests/browser_drafts.js
 python experiments/benchmark.py
 python -m build
@@ -50,6 +52,14 @@ Use `playwright-cli run-code --filename=scripts/check_recovery.js` on the fresh 
 Export HTML from the dashboard and from `codex-flow report --format html --lang en --out handoff.html` at the same revision and language. Compare the two files. Open the downloaded page offline to check progress, internal navigation, expanded history and print layout. The file can contain private notes and historical evidence.
 
 On the default demo at revision zero, run `playwright-cli run-code --filename=scripts/check_review.js`. It checks the ZIP download, synthetic replies, timeout details, task navigation and clearing the review at three viewport widths. Confirm that no task starts or completes. Compare a browser download with `codex-flow bundle --lang en --out tasks.zip` using the same language, current plan and revision.
+
+On the default demo, run `playwright-cli run-code --filename=scripts/check_capacity.js`. Check the six choices, form/JSON synchronization, conflicting writes and invalid drafts.
+
+### Public demo
+
+Run `python scripts/build_site.py` in the repository root, then serve the generated directory with `python -m http.server 8000 --bind 127.0.0.1 --directory build/site`. Open the English root in Playwright CLI and run `playwright-cli run-code --filename=scripts/check_site.js`. The check visits both languages and compares the wave counts for all limits and both file layouts. Download a plan and check it with `codex-flow capacity --plan flow-demo.json`.
+
+To refresh the two link previews, run `playwright-cli run-code --filename=scripts/capture_cards.js` on the English root, inspect the images in `site/`, then rebuild. Only the generated files in a clean output directory belong on the Pages branch. The site uses tracked examples and needs no server-side application.
 
 ## Scope of the local release check
 

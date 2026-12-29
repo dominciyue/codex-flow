@@ -196,3 +196,36 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.capacity {
+  container-type: inline-size;
+  margin-block: 14px;
+}
+.capacity [role="group"] {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
+  margin-block: 8px;
+}
+.capacity button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 2px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.capacity strong {
+  font-size: 16px;
+}
+.capacity button[aria-pressed="true"] {
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
+}
+@container (max-width: 424px) {
+  .capacity [role="group"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}

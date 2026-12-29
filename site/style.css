@@ -1,0 +1,142 @@
+* { box-sizing:border-box }
+:root {
+  --ink:#142f2b; --green:#11614e; --line:#dce3dc; --muted:#536c65; --lime:#c0f5ac;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  color:var(--ink); background:#f7f8f3;
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+}
+body,h1,h2,p { margin:0 }
+header, main, footer { width:min(1160px,92%); margin:auto }
+header, nav, .brand, .hero, .controls, .control, #limits, .toggle, .diagram-title, .key, .detail, .links, footer, .commands div, .primary {
+  display:flex; align-items:center; gap:16px;
+}
+header,.hero,.diagram-title,.detail,footer { justify-content:space-between }
+a { color:inherit; text-decoration:none }
+a:hover { text-decoration:underline; text-underline-offset:4px }
+button, input { font:inherit; cursor:pointer; color:inherit }
+button, .github { border:1px solid #cbd6ce; border-radius:8px; background:white; padding:9px 15px; font-size:14px; font-weight:600; white-space:nowrap }
+button:hover, .github:hover { background:#eef6eb; text-decoration:none; border-color:#8ca59d }
+:focus-visible { outline:3px solid #4084d7; outline-offset:3px }
+header { height:78px; border-bottom:1px solid var(--line) }
+.brand { font-size:22px; font-weight:740; gap:10px; letter-spacing:-.7px }
+.brand svg { width:34px; height:34px }
+nav { gap:28px; font-size:14px; font-weight:540 }
+.hero { padding:42px 0 32px; align-items:flex-end }
+.eyebrow, .wave-label, .tag { font:600 12px/1.4 var(--mono); text-transform:uppercase; letter-spacing:1px }
+.eyebrow { display:flex; align-items:center; gap:10px; color:var(--green) }
+.eyebrow i { height:9px; width:9px; background:#39a578; border-radius:50%; box-shadow:0 0 0 4px #e0f1df; margin-inline:3px }
+.eyebrow span { color:#829d8f }
+h1 { font-size:clamp(36px,4.45vw,62px); line-height:1.12; letter-spacing:-.054em; margin:12px 0 }
+h1, .hero p { text-wrap:balance }
+:lang(zh) h1 { letter-spacing:-.035em }
+.hero p { max-width:735px; color:var(--muted); font-size:18px }
+.primary { flex-shrink:0; color:white; background:var(--ink); padding:13px 20px; border-radius:10px; font-weight:620; font-size:15px }
+.primary:hover { color:var(--lime); text-decoration:none }
+.primary span { color:var(--lime); font-size:19px }
+.workbench { border-radius:18px; background:white; border:1px solid #cdd9d0; box-shadow:0 14px 38px -25px #2a4c4355; overflow:hidden }
+.controls { padding:19px 30px; gap:28px; flex-wrap:wrap; font-size:15px }
+#limits { gap:6px }
+#limits button { font:600 17px var(--mono); padding:0; height:42px; width:44px }
+#limits [aria-pressed=true] { background:var(--ink); color:var(--lime); border-color:var(--ink) }
+.toggle { gap:10px; cursor:pointer; position:relative; font-weight:550 }
+.toggle input { position:absolute; opacity:0; width:40px; margin:0; height:100% }
+.toggle span { width:40px; border-radius:100px; background:#b3c2bc; padding:3px; flex-shrink:0; pointer-events:none }
+.toggle span::before { content:""; display:block; height:17px; width:17px; background:white; border-radius:50%; box-shadow:0 1px 3px #0002 }
+.toggle input:focus-visible + span { outline:3px solid #4084d7; outline-offset:3px }
+.toggle input:checked + span { background:#aa510c }
+.toggle input:checked + span::before { transform:translateX(17px) }
+.total { margin-left:auto; color:var(--green); font-weight:550 }
+.total b { font:700 31px var(--mono); vertical-align:-2px }
+.notice { padding:11px 30px; font-size:15px; color:#135643; background:#e6f7e7; border-block:1px solid #d4e9d5 }
+.shared .notice { background:#fff1de; color:#7d410e; border-color:#eddabf }
+.diagram { padding:22px 30px 15px; background:radial-gradient(#dce3dd 0.8px,transparent 1px) 0 0 / 17px 17px,#fbfcf9 }
+h2 { font-size:20px; line-height:1.3; letter-spacing:-.025em }
+h2 small { font-size:14px; margin-left:7px; font-weight:480; letter-spacing:0; color:var(--muted) }
+.key { font-size:13px; color:var(--muted) }
+.key span::before { content:""; display:inline-block; width:22px; border-top:3px solid #328165; vertical-align:middle; margin-right:6px }
+.key #conflict::before { border-color:#c25f16; border-top-style:dashed }
+#canvas { position:relative; margin:20px auto 0 }
+#edges { position:absolute; width:100%; height:100%; pointer-events:none; overflow:visible }
+#waves { position:relative; display:grid; grid-template-columns:repeat(var(--n),minmax(0,1fr)); gap:clamp(28px,4.8vw,78px) }
+.wave { min-width:0; display:flex; flex-direction:column; gap:12px }
+.wave-label { color:#5a726a; text-align:center; letter-spacing:1.5px }
+.stack { flex:1; display:grid; align-content:center; gap:10px }
+.task { position:relative; white-space:normal; text-align:left; border-radius:10px; box-shadow:0 2px 3px #062a2110; min-height:61px; padding:10px 12px; overflow-wrap:anywhere; line-height:1.35 }
+.task .tag { display:block; color:#536c65; font-size:11px; letter-spacing:.5px; margin-bottom:3px }
+.task.chain { border-color:#63a587; background:#ecf8ee }
+.task.collision { border-color:#d68c51; background:#fff5e9 }
+.task:hover { border-color:#16493b; box-shadow:0 2px 6px #08281f23 }
+.task[aria-pressed=true] { background:var(--ink); color:white; border-color:var(--ink) }
+.task[aria-pressed=true] .tag { color:var(--lime) }
+.tip,.fine,small { color:var(--muted); font-size:13px }
+.tip { margin-top:14px; text-align:right }
+.detail { padding:20px 30px; border-top:1px solid var(--line); flex-wrap:wrap; gap:20px }
+#task { flex:1 1 430px; overflow-wrap:anywhere }
+#task p { font-size:14px; margin-top:4px; color:var(--muted) }
+#task code, .commands code { font:13px/1.6 var(--mono) }
+#task code { color:var(--green) }
+.links { gap:8px; flex-wrap:wrap }
+#download { background:var(--lime); border-color:#9bd497 }
+#download:hover { background:#d5fbc7 }
+.fine { margin:16px 0 32px }
+#install { padding:32px 0; border-top:1px solid var(--line); display:grid; grid-template-columns:2fr 3fr; gap:36px }
+#install h2 { font-size:26px }
+#install p,footer p { margin-top:8px; font-size:15px; color:var(--muted) }
+.download { margin-top:14px; display:block; font-weight:600; color:var(--green) }
+.commands { min-width:0 }
+.commands div { border-radius:12px; color:white; background:var(--ink); padding:18px; justify-content:space-between }
+.commands button { background:#25473f; border-color:#4b675f }
+.commands code { white-space:pre-wrap; overflow-wrap:anywhere }
+footer { padding:25px 0 40px; border-top:1px solid var(--line); font-size:14px; flex-wrap:wrap }
+footer p { font-size:13px }
+@media (min-width:901px) {
+  #waves.serial { gap:18px }
+  .serial .task { padding:9px 6px; font-size:13px; height:100% }
+  .serial .stack { grid-template-rows:1fr; padding-block:25px 34px }
+  .wave-label { margin-bottom:9px }
+  .serial .wave-label { font-size:10px; letter-spacing:0 }
+}
+@media (max-width:1060px) {
+  .controls { gap:18px }
+  .control { gap:10px }
+  .diagram, .controls, .notice, .detail { padding-inline:20px }
+  .hero p { max-width:610px }
+}
+@media (max-width:900px) {
+  .hero { display:block; padding:30px 0 22px }
+  .primary { display:inline-flex; margin-top:14px; padding:7px 14px }
+  .control { width:100%; justify-content:space-between }
+  #edges { display:none }
+  #waves { display:grid; grid-template-columns:1fr; gap:14px }
+  .wave { display:grid; grid-template-columns:64px minmax(0,1fr); gap:8px; align-items:center }
+  .wave-label { text-align:left; font-size:11px; letter-spacing:0 }
+  .stack { grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr)); gap:6px }
+  .task { font-size:13px; padding:8px 10px; min-height:54px }
+  .diagram-title,.key { flex-wrap:wrap; gap:6px 14px }
+  #install { grid-template-columns:1fr; gap:20px }
+}
+@media (max-width:560px) {
+  header { height:64px }
+  nav { gap:12px; font-size:13px }
+  .guide { display:none }
+  .brand { font-size:18px; gap:6px }
+  .brand svg { width:28px; height:28px }
+  .github { padding:6px 9px; font-size:13px }
+  .hero p { font-size:16px }
+  .hero { padding:24px 0 18px }
+  .control { display:grid; grid-template-columns:1fr; gap:8px }
+  #limits { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:5px }
+  #limits button { width:100%; height:39px }
+  .controls, .detail, .diagram, .notice { padding:14px; gap:10px; font-size:14px }
+  .total b { font-size:23px }
+  .toggle { gap:6px }
+  .stack { grid-template-columns:1fr }
+  .task { min-height:44px }
+  .task .tag { display:inline; font-size:10px; margin-right:8px }
+  .wave { grid-template-columns:46px minmax(0,1fr) }
+  .tip { text-align:left }
+  .links button, .commands button { padding:8px 10px; font-size:13px }
+  .commands div { align-items:start; gap:8px; padding:14px }
+  .hero h1 { font-size:clamp(31px,8vw,40px) }
+  .key span::before { border-width:6px; border-radius:1px; width:9px }
+}

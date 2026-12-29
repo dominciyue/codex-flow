@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.0
+
+- Compare static schedules for one to six parallel tasks with [`codex-flow capacity`](docs/capacity.md). See peak batch sizes, the longest dependency chain and file conflicts. Add `--json` for the tasks in every wave.
+- Choose a limit in the editor's schedule preview to update a draft. The saved plan and recorded evidence remain untouched until you explicitly save a new copy.
+- [Explore an eight-task release review](https://dominciyue.github.io/codex-flow/) in English or Chinese. Turn a file conflict on and off, inspect a task, then download the example plan or share a link. The demo uses the same Python scheduler as the CLI.
+- Existing commands, including `compare FILE` for paired experiments, remain compatible. No plan or state migration is required.
+
 ## 1.5.0
 
 - Export the scheduled batch as a [ZIP of individual briefs](docs/bundle.md) from the board or with `codex-flow bundle --out tasks.zip`. Repeat `--task ID` to select a subset for manual assignment.
