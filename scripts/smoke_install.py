@@ -63,6 +63,7 @@ def smoke(wheel: Path, folder: Path):
         c["id"] == "plan" and c["status"] == "warn" for c in before["checks"]
     )
     assert json.loads(cli("check"))["waves"]
+    assert json.loads(cli("next", "--lang", "en", "--json"))["demo"]
     for topic in ("coding", "planning", "memory", "retrieval"):
         assert cli("lab", topic).strip()
     for language, term in (("en", "RAG"), ("zh", "上下文")):
@@ -82,6 +83,9 @@ def smoke(wheel: Path, folder: Path):
     assert cli("graph", "--format", "markdown").startswith("```mermaid")
     assert json.loads(cli("check"))["waves"]
     first = json.loads(cli("status"))["batch"][0]
+    suggestion = json.loads(cli("next", "--json"))
+    assert not suggestion["demo"] and suggestion["batch"][0] == first
+    assert cli("brief") == cli("brief", first)
     assert "Acceptance criteria" in cli("brief", first)
     dispatched = json.loads(cli("dispatch", "--task", first, "--speed", "fast"))
     assert dispatched[0]["status"] == "preview"
@@ -122,7 +126,19 @@ def check_http(first):
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        for path in ("/", "/app.js", "/logo.svg", "/style.css", "/mobile.css", "/api/data"):
+        for path in (
+            "/",
+            "/app.js",
+            "/logo.svg",
+            "/style.css",
+            "/mobile.css",
+            "/plan-form.css",
+            "/plan-form.js",
+            "/quick.css",
+            "/quick.js",
+            "/start.css",
+            "/api/data",
+        ):
             conn = HTTPConnection("127.0.0.1", port, timeout=5)
             try:
                 if path.startswith("/api"):

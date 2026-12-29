@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.3.0
+
+- Run `codex-flow` to open the local board on a free port. Preview the current project's review tasks, adjust parallelism and confirm before saving the first plan. Use `serve --root PATH` for another project.
+- Edit tasks, dependencies and file scopes in a form or JSON with automatic schedule previews. Keep the original plan's history, reload a saved copy and copy its CLI command.
+- Press Ctrl+K or ⌘K to jump to a task, graph, brief or page in either language.
+- Run [`next`](docs/next.md) to see the suggested batch. Omit the task ID in `brief` to inspect its first task. Both commands are read-only.
+- Identify duplicate IDs, broken dependencies and cycles with more precise validation messages. Try the [three-file demo](docs/share/README.md) without an account.
+
 ## 1.2.0
 
 - Search the queue by title or ID. Explore dependencies, jump between waves and open tasks from the keyboard in English or Chinese.

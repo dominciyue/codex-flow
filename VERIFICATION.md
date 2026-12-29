@@ -8,6 +8,8 @@ python -m unittest discover -v
 ruff check .
 ruff format --check .
 node --check web/app.js
+node --check web/plan-form.js
+node --check web/quick.js
 python experiments/benchmark.py
 python -m build
 python scripts/smoke_install.py
@@ -34,7 +36,11 @@ The build command creates a source distribution and builds the wheel from that d
 
 Start `python -m workbench serve --port 0 --open` in a disposable checkout. Switch between English and Chinese, inspect a wave brief, validate a template, and try a narrow viewport. Record one task with evidence, refresh and check that the handoff contains it. Confirm that the console is free of runtime errors. Use only example data in screenshots.
 
-With Playwright CLI available, open the fresh demo in a test session and run `playwright-cli run-code --filename=scripts/check_dashboard.js`. It checks the board at desktop and mobile widths, template validation, editor drafts across language changes, guide search and the usage sample. It does not save progress.
+With Playwright CLI available, open the fresh demo in a test session and run `playwright-cli run-code --filename=scripts/check_dashboard.js`. It checks the board at desktop and mobile widths, quick find, keyboard focus, form and JSON draft preservation, templates, guide search and the usage sample. It does not save progress.
+
+For the first-run flow, start in a temporary copy of the [three-file project](docs/share/README.md#demo-files). Preview and cancel, check that no plan exists, then preview again and confirm. Record the README review. Check that `next` shows the remaining two independent tasks and `brief` selects the first. Save a copy in the editor, reload it, and switch to the main plan to verify that the original evidence is intact.
+
+With the main plan and its saved copy available, run `playwright-cli run-code --filename=scripts/check_plan_switch.js` from a fresh board. It delays responses to check that the latest selection wins and typing during a switch preserves the new draft.
 
 ## Scope of the local release check
 

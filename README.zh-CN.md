@@ -12,38 +12,45 @@ Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT �
 
 打开 **依赖图** 查看任务在等什么。用方向键切换节点，按 Enter 打开任务详情。也可以[按标题或编号搜索任务](docs/images/dashboard.zh-CN.png)，或将[计划检查接入 GitHub Actions](docs/github-action.md)。
 
-## 先用示例试一遍
+## 在自己的项目里打开看板
 
-在 Python 虚拟环境中安装 [1.2.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.2.0)，然后启动本地示例。
-
-```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.2.0/codex_flow_workbench-1.2.0-py3-none-any.whl
-codex-flow serve --port 0 --open
-```
-
-也可以免安装运行。解压源码包，进入含有 `pyproject.toml` 的目录，运行下列命令。Windows 还可双击 [Start.cmd](Start.cmd)。
+进入项目目录，在 Python 虚拟环境中安装 [1.3.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.3.0)。打开本地看板无需登录。
 
 ```sh
-python -m workbench serve --port 0 --open
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.3.0/codex_flow_workbench-1.3.0-py3-none-any.whl
+codex-flow
 ```
 
-点 **本批简报** 查看三个相互独立的任务。选中 **核对统计口径**，对照 **用量与评测** 页的合成示例检查验收条件。网页的“开始任务”只更新进度，不调用模型。终端按 Ctrl+C 停止服务。
+1. 点 **预览当前项目**，核对文件名和并行上限，确认后点 **创建计划**。计划保存在 `.workbench/plan.json`，下次启动会直接打开它。
+2. 按 **Ctrl+K** 或 **⌘K** 直达任务或页面。点 **本批简报** 查看可同时开始的工作。网页里的“开始任务”只记录进度，不调用模型。
+3. 在 **计划编排** 中用表单调整任务和依赖，排程会自动更新，也可随时切到 JSON。点 **另存计划** 会保留原有历史。在副本看板上点 **复制终端命令**，就能在终端接着查看这份计划。
 
-## 在自己的项目里使用
+[看 18 秒演示](docs/share/demo.zh-CN.gif) · [跟着三个文件试一遍](docs/share/README.md#demo-files) · [分享卡片和演示脚本](docs/share/README.md#简体中文)
+
+想免安装体验示例，解压源码包，进入含有 `pyproject.toml` 的目录，运行下列命令。Windows 还可双击 [Start.cmd](Start.cmd)。
+
+```sh
+python -m workbench
+```
+
+要打开其他目录，可用 `codex-flow serve --root "项目目录" --port 0 --open`。终端按 Ctrl+C 停止服务。
+
+## 在终端里工作
 
 在源码目录的虚拟环境里运行 `python -m pip install .`，也可用 `pipx install .`。如果已经下载 wheel，可使用 `python -m pip install --no-index 文件路径` 离线安装。
 
-切换到**要审查的项目根目录**，运行以下命令。
+在**要审查的项目根目录**运行以下命令。如果已在网页创建计划，跳过前两条 `init` 命令。
 
 ```sh
 codex-flow init --lang zh --preview
 codex-flow init --lang zh
-codex-flow doctor
-codex-flow status
-codex-flow serve --port 0 --open
+codex-flow next
+codex-flow brief
 ```
 
 预览只检查文件名和元数据，不写文件，也不执行项目代码。初始化会创建 `.workbench/plan.json`，已有计划不会被覆盖。扫描会选取配置、测试和最多四个源码区域，跳过隐藏项、常见依赖、链接与疑似凭据文件。请先检查所选范围。默认并行上限是 3，可在创建时用 `--max-parallel 2` 调整。
+
+[`next`](docs/next.md) 会推荐下一批任务，或者解释当前需要等待什么。`brief` 省略编号时直接显示推荐首项的简报。两条命令都不会改变进度。
 
 如果根目录有 `README.md`、`main.py` 和 `tests/test_main.py`，首批可以并行审查配置、源码与测试。三份结果齐备后，`synthesis` 任务负责汇总。以下示例展示如何记录配置审查。录入前请核对实际行号和结论。
 
@@ -81,7 +88,7 @@ codex-flow report --out handoff.md
 检出仓库并配置 Python 后，将下面的步骤加入只读 GitHub Actions 作业，替换成仓库中已提交的计划路径。
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.2.0
+- uses: dominciyue/codex-flow@v1.3.0
   with:
     plan: plans/review.json
 ```

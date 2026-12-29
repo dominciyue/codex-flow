@@ -329,8 +329,40 @@ def generate(root: Path, *, language: str = "en", max_parallel: int = 3) -> dict
     return plan
 
 
+def _require_absent(parent: Path, fd: int | None, name: str) -> None:
+    # Even a dangling symlink or a Windows reparse point occupies this name.
+    try:
+        os.stat(parent / name if fd is None else name, dir_fd=fd, follow_symlinks=False)
+    except FileNotFoundError:
+        return
+    raise FileExistsError(name)
+
+
+def setup_available(root: Path) -> bool:
+    """Check the fixed project destination without creating or following links."""
+    root = Path(root).absolute()
+    parent = root / ".workbench"
+    try:
+        with ExitStack() as stack:
+            fd = _open_root(stack, root)
+            try:
+                fd = _directory(stack, parent, fd)
+            except FileNotFoundError:
+                return True
+            for name in ("plan.json", "plan.state.json", "plan.state.json.lock"):
+                _require_absent(parent, fd, name)
+            return True
+    except (OSError, ValueError):
+        return False
+
+
 def init_plan(
-    root: Path, destination: Path, *, language: str = "en", max_parallel: int = 3
+    root: Path,
+    destination: Path,
+    *,
+    language: str = "en",
+    max_parallel: int = 3,
+    expected_plan: dict | None = None,
 ) -> dict:
     """Exclusively create a UTF-8 plan below an existing, link-free root."""
     root = Path(root).absolute()
@@ -340,6 +372,10 @@ def init_plan(
     if dest.anchor or not dest.parts or not all(map(_safe_name, dest.parts)):
         raise ValueError("destination must be a safe path inside root")
     plan = generate(root, language=language, max_parallel=max_parallel)
+    if expected_plan is not None and plan != expected_plan:
+        raise ValueError(
+            "Project changed. Preview again." if language == "en" else "项目已变化，请重新预览"
+        )
     data = json.dumps(plan, ensure_ascii=False, indent=2) + "\n"
     with ExitStack() as stack:
         fd = _open_root(stack, root)
@@ -351,11 +387,26 @@ def init_plan(
             except NotADirectoryError as exc:
                 raise ValueError("destination parent must be a real directory") from exc
         name = parent / dest.name if fd is None else dest.name
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+        if expected_plan is not None:
+            # Serialize with state.save, including writers in another process.
+            state_name = dest.with_suffix(".state.json").name
+            lock_name = state_name + ".lock"
+            lock = parent / lock_name if fd is None else lock_name
+            _require_absent(parent, fd, lock_name)
+            os.close(os.open(lock, flags, 0o600, dir_fd=fd))
+            stack.callback(os.unlink, lock, dir_fd=fd)
+            _require_absent(parent, fd, state_name)
         # The Windows CRT may follow a dangling final symlink even with O_EXCL.
-        # Refuse an existing directory entry regardless of the target's existence.
-        if os.name == "nt" and os.path.lexists(name):
-            raise FileExistsError(str(name))
-        output = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600, dir_fd=fd)
-        with os.fdopen(output, "w", encoding="utf-8", newline="\n") as stream:
-            stream.write(data)
+        _require_absent(parent, fd, dest.name)
+        output = os.open(name, flags, 0o600, dir_fd=fd)
+        info = os.fstat(output)
+        try:
+            with os.fdopen(output, "w", encoding="utf-8", newline="\n") as stream:
+                stream.write(data)
+        except OSError:
+            # Never remove a replacement installed by another process.
+            if os.path.samestat(info, os.stat(name, dir_fd=fd, follow_symlinks=False)):
+                os.unlink(name, dir_fd=fd)
+            raise
     return plan

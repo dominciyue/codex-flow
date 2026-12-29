@@ -104,9 +104,30 @@ async (page) => {
       .getByText(/Acceptance criteria/)
       .waitFor();
     await page.keyboard.press("Escape");
+    await page.keyboard.press("Control+k");
+    await page.locator("#quickSearch").fill("plan-test");
+    await page.keyboard.press("Enter");
+    await checkCount('.task.active[data-val="plan-test"]', 1);
+    await checkCount("#detail:focus", 1);
+    await button("Quick find").click();
+    await checkWidth(width);
+    await page.keyboard.press("Escape");
+    await checkCount("#quickOpen:focus", 1);
     await button("Plan editor").click();
+    await button("Form").click();
+    await checkWidth(width);
     const editor = page.locator("#json");
     const original = await editor.inputValue();
+    const title = page.locator('#planForm [data-field="title"]');
+    await title.fill("Draft plan");
+    await button("JSON").click();
+    if (JSON.parse(await editor.inputValue()).title !== "Draft plan")
+      throw Error("Form changes lost in JSON");
+    await editor.fill("{");
+    await button("Form").click();
+    if (!(await editor.isVisible()) || (await editor.inputValue()) !== "{")
+      throw Error("Invalid JSON draft lost");
+    await editor.fill(original);
     await page.locator("#recipe").selectOption("feature");
     await page
       .locator("#schedule")
@@ -149,5 +170,5 @@ async (page) => {
   if (size) await page.setViewportSize(size);
   await select.selectOption(previous);
   if (errors.length) throw Error(errors.join("\n"));
-  return "PASS · task search, dependency graph, keyboard navigation, wave briefs, templates, draft preservation, guide search and demo usage at both widths";
+  return "PASS · quick find, task search, graph, keyboard navigation, briefs, forms, JSON, templates, draft preservation, guides and demo usage at both widths";
 }

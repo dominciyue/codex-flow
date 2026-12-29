@@ -1,0 +1,154 @@
+#quickDialog {
+  width: min(560px, calc(100vw - 24px));
+  max-width: calc(100% - 24px);
+  max-height: min(640px, 84vh);
+  max-height: min(640px, 84dvh);
+  margin: 8vh auto auto;
+  margin-top: 8dvh;
+  padding: 0;
+  overflow: hidden;
+  background: white;
+  color: var(--ink);
+}
+#quickDialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+#quickDialog .quick-search {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px 9px 18px;
+  border-bottom: 1px solid var(--line);
+  color: var(--green);
+}
+#quickDialog .quick-search:focus-within {
+  border-bottom-color: #79bf9d;
+}
+#quickDialog #quickSearch {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  border: none;
+  outline: none;
+  color: var(--ink);
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+#quickDialog #quickClose {
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border: 0;
+  color: var(--muted);
+  padding: 0;
+}
+#quickDialog #quickResults {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px 8px;
+}
+#quickDialog #quickResults:empty {
+  display: none;
+}
+#quickDialog .quick-heading {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.6px;
+  padding: 12px 12px 5px;
+}
+#quickDialog .quick-option {
+  min-height: 44px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 8px;
+  line-height: 1.4;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+#quickDialog .quick-option[aria-selected="true"] {
+  background: var(--mint);
+  color: var(--green);
+  box-shadow: inset 3px 0 var(--green);
+}
+#quickDialog .quick-label {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+#quickDialog .quick-id {
+  display: block;
+  font: 12px/1.45 var(--mono);
+  margin-top: 3px;
+  color: var(--muted);
+}
+#quickDialog .quick-state {
+  flex-shrink: 0;
+  max-width: 40%;
+  border-radius: 20px;
+  padding: 3px 9px;
+  font-size: 12px;
+}
+#quickDialog .quick-state.pending {
+  background: #f1f3f4;
+  color: #52625e;
+}
+#quickDialog .quick-arrow {
+  color: var(--green);
+  font-size: 18px;
+}
+#quickDialog #quickEmpty {
+  padding: 32px 16px;
+  text-align: center;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+#quickDialog .quick-help,
+#quickDialog .quick-hint {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#quickDialog .quick-help {
+  padding: 10px 18px;
+  gap: 18px;
+  flex-wrap: wrap;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+  color: var(--muted);
+}
+#quickDialog kbd {
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 5px;
+  font: 12px/1.4 var(--mono);
+}
+@media (max-width: 480px), (max-height: 420px) {
+  #quickDialog {
+    margin: 5vh auto auto;
+    margin-top: 5dvh;
+    max-height: 90vh;
+    max-height: 90dvh;
+  }
+  #quickDialog .quick-help {
+    display: none;
+  }
+  #quickDialog .quick-search {
+    padding: 6px 8px 6px 14px;
+    gap: 8px;
+  }
+  #quickDialog .quick-option {
+    padding: 9px;
+    gap: 8px;
+  }
+}
+@media (forced-colors: active) {
+  #quickDialog .quick-option[aria-selected="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

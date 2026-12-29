@@ -7,6 +7,11 @@
     <link rel="icon" href="/logo.svg" />
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/mobile.css" media="(max-width:755px)" />
+    <link rel="stylesheet" href="/plan-form.css" />
+    <link rel="stylesheet" href="/quick.css" />
+    <link rel="stylesheet" href="/start.css" />
+    <script defer src="/plan-form.js"></script>
+    <script defer src="/quick.js"></script>
     <script defer src="/app.js"></script>
   </head>
   <body>
@@ -18,7 +23,7 @@
       <nav id="nav" aria-label="Workspace"></nav>
       <div class="railfoot">
         <div class="online"><i></i><span id="local">Local workspace</span></div>
-        <span id="access">Local access only · v1.2</span>
+        <span id="access">Local access only · v1.3</span>
       </div>
     </aside>
     <main>
@@ -27,6 +32,11 @@
           <span>Workspace</span> <b> / </b><strong id="pageName"></strong>
         </div>
         <div class="tools">
+          <button
+            id="quickOpen"
+            aria-keyshortcuts="Control+k Meta+k"
+            disabled
+          ></button>
           <label class="selector" id="choose"></label>
           <select id="language" aria-label="Language">
             <option value="en" lang="en">English</option>
@@ -40,9 +50,13 @@
           ></button>
         </div>
       </header>
-      <div id="content"><div class="empty" id="loading">Loading local plan…</div></div>
+      <div id="content">
+        <div class="empty" id="loading">Loading local plan…</div>
+      </div>
     </main>
-    <dialog id="modal" aria-labelledby="dialogTitle"><div id="dialogContent"></div></dialog>
+    <dialog id="modal" aria-labelledby="dialogTitle">
+      <div id="dialogContent"></div>
+    </dialog>
     <div role="status" id="toast" hidden></div>
   </body>
 </html>

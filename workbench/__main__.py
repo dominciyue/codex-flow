@@ -18,6 +18,7 @@ from . import (
     dispatch,
     bootstrap,
     doctor,
+    nextstep,
     graph,
     receipts,
     __version__,
@@ -27,7 +28,7 @@ from . import (
 def parser():
     p = argparse.ArgumentParser(
         prog="codex-flow",
-        description="Plan parallel work, dispatch read-only reviews and verify results locally.",
+        description="Run codex-flow without arguments to open your local board. Plan parallel work, dispatch read-only reviews and verify results locally.",
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -69,6 +70,12 @@ def parser():
         return command
 
     server = project("serve", "Launch the local dashboard")
+    server.add_argument(
+        "--root",
+        type=Path,
+        default=Path.cwd(),
+        help="Project folder to open or preview (default: current directory)",
+    )
     server.add_argument("--port", type=int, default=8765, help="Use 0 for a free port")
     server.add_argument("--open", action="store_true", help="Open the dashboard in a browser")
     server.add_argument(
@@ -77,8 +84,11 @@ def parser():
     server.add_argument("--pairs", type=Path, help="Paired experiment JSON")
     project("check", "Validate dependencies and show schedule and conflicts")
     project("status", "Show ready tasks, waits and state revision")
+    recommendation = project("next", "Show what to do next without changing any tasks")
+    recommendation.add_argument("--language", "--lang", choices=["en", "zh"])
+    recommendation.add_argument("--json", action="store_true")
     b = project("brief", "Print a self-contained task brief")
-    b.add_argument("id", help="Task ID")
+    b.add_argument("id", nargs="?", help="Task ID (default: first task in the next batch)")
     b.add_argument(
         "--pack", action="store_true", help="Include excerpts from declared read paths"
     )
@@ -170,7 +180,12 @@ def output(value):
 
 
 def main(argv=None):
-    a = parser().parse_args(argv)
+    args = sys.argv[1:] if argv is None else argv
+    a = parser().parse_args(args or ["serve", "--port", "0", "--open"])
+    if a.cmd == "serve":
+        if not a.root.is_dir():
+            raise ValueError("Choose an existing project directory with --root.")
+        a.setup_root = a.root if a.plan is None and a.state is None else None
     if a.cmd == "doctor":
         result = doctor.diagnose(a.root, require_dispatch=a.require_dispatch)
         output(result if a.json else doctor.render(result))
@@ -258,7 +273,31 @@ def main(argv=None):
             return 0
         path = a.state or core.default_state(a.plan)
         s = state.load(path, plan)
-        if a.cmd == "brief":
+        if a.cmd == "next":
+            demo = a.plan in (core.DEFAULT, core.DEMO_EN)
+            display = (
+                core.read_plan(core.DEMO_EN)
+                if a.plan == core.DEFAULT and a.language == "en"
+                else plan
+            )
+            result = nextstep.suggest(plan, s, language=a.language, display=display)
+            if a.json:
+                output(dict(result, demo=demo))
+            else:
+                if demo:
+                    output(
+                        "示例计划 · 运行 codex-flow 打开项目看板。"
+                        if result["language"] == "zh"
+                        else "Demo plan · Run codex-flow to open your project board."
+                    )
+                output(nextstep.render(result))
+        elif a.cmd == "brief":
+            if a.id is None:
+                result = nextstep.suggest(plan, s)
+                if not result["batch"]:
+                    output(nextstep.render(result))
+                    return 0
+                a.id = result["batch"][0]
             text = core.task_prompt(plan, s, a.id)
             if a.pack:
                 data = contextpack.build_pack(

@@ -86,7 +86,13 @@ function localize() {
   $(".sub").textContent = $(".crumb span").textContent = workspace;
   $("#nav").setAttribute("aria-label", workspace);
   $("#local").textContent = local;
-  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.2";
+  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.3";
+  const shortcut = /Mac|iPhone|iPad/.test(navigator.platform)
+    ? "⌘ K"
+    : "Ctrl K";
+  $("#quickOpen").title = t("Quick find", "快速查找") + " · " + shortcut;
+  $("#quickOpen").setAttribute("aria-label", t("Quick find", "快速查找"));
+  $("#quickOpen").innerHTML = icon("explore") + `<span>${shortcut}</span>`;
   $("#language").value = language;
   $("#language").setAttribute("aria-label", t("Language", "语言"));
   $("#refresh").title = t("Refresh status", "刷新状态");
@@ -116,6 +122,11 @@ let data,
   query = "",
   timer,
   editText = null,
+  editMode = "form",
+  formTask = "",
+  validationTimer,
+  viewRequest = 0,
+  setupDraft,
   notes = [],
   preview = "";
 const task = (k) => tasksById.get(k);
@@ -167,15 +178,21 @@ async function api(op, extra = {}) {
   return result;
 }
 function accept(result, reset = false) {
+  ++viewRequest;
   data = result;
   tasksById = new Map(data.plan.tasks.map((item) => [item.id, item]));
   key = data.key;
+  $("#quickOpen").disabled = false;
+  if (reset)
+    history.replaceState(null, "", key === "main" ? "/" : "/#plan=" + key);
   if (reset) {
     selected = "";
     filter = "";
     taskQuery = "";
     boardView = "queue";
     editText = null;
+    editMode = "form";
+    formTask = "";
     page = "board";
   }
   if (!task(selected))
@@ -213,6 +230,31 @@ function modal(title, body) {
     `<div class="between"><h2 id="dialogTitle">${esc(title)}</h2>${btn("close", t("Close", "关闭"), "close", "link")}</div>${body}<div class="error" role="alert" id="modalError"></div>`;
   $("#modal").showModal();
 }
+function setupBanner() {
+  if (!data.setup?.demo) return "";
+  const { available, folder } = data.setup;
+  const title = t("You're viewing a demo", "你正在查看示例计划");
+  if (!available) return `<div class="demo-label">${title}</div>`;
+  return `<section class="setup-banner">
+    ${icon("folder")}
+    <div><h2>${title}</h2><p>${t("Preview a review plan for", "预览项目")} <strong dir="auto">${esc(folder)}</strong>${t(". Nothing is written until you confirm.", " 的审查计划，确认后才会写入文件。")}</p></div>
+    ${btn("setup", t("Preview project", "预览当前项目"), "go", "primary")}
+  </section>`;
+}
+async function previewSetup(limit = 3) {
+  setupDraft = null;
+  const panel = $("#setupPanel");
+  panel.textContent = t("Checking filenames…", "正在检查文件名…");
+  const draft = await api("setup-preview", { max_parallel: limit });
+  if (!panel.isConnected || !$("#modal").open) return;
+  setupDraft = draft;
+  const { plan } = draft;
+  panel.innerHTML = `<p class="hint">${t("Review the proposed file list. This step reads names and metadata only.", "请核对文件范围。这一步只读取名称和元数据。")}</p>
+  <label class="field">${t("Parallel limit", "并行上限")}<select id="setupLimit">${[1, 2, 3, 4, 5, 6].map((n) => option(n, n, limit === n)).join("")}</select></label>
+  <div class="setup-list">${plan.tasks.map((item) => `<section><h3>${esc(item.title)} <code>${esc(item.id)}</code></h3>${item.reads.length ? `<ul>${item.reads.map((path) => `<li><code dir="auto">${esc(path)}</code></li>`).join("")}</ul>` : `<p>${esc(item.objective)}</p>`}</section>`).join("")}</div>
+  <p class="hint">${t("Creates", "创建")} <code>.workbench/plan.json</code> · ${t("No model calls", "不调用模型")}</p>
+  <div class="actions">${btn("setup-create", t("Create plan", "创建计划"), "check", "primary")}</div>`;
+}
 function board() {
   const { plan, analysis, statuses, batch } = data;
   const done = Object.values(statuses).filter((s) => s === "done").length,
@@ -240,10 +282,14 @@ function board() {
     )
     .join("");
   return (
+    setupBanner() +
     heading(
       plan.title,
       plan.goal,
-      btn("briefs", t("Wave briefs", "本批简报"), "copy") +
+      (key !== "main"
+        ? btn("nextCommand", t("Copy CLI command", "复制终端命令"), "queue")
+        : "") +
+        btn("briefs", t("Wave briefs", "本批简报"), "copy") +
         btn("page", t("Edit plan", "编排计划"), "edit", "primary", "edit"),
     ) +
     `<section class="card summary space">
@@ -484,6 +530,51 @@ function detail() {
  <div class="fine">${t("Starting a task only updates its status. Copy the brief to the agent to assign it.", "开始仅记录任务状态。派发时请复制简报给代理。")}</div>
  <div class="divider"></div><h3>${t("Related guides", "相关手册")}</h3><div class="related">${links}</div>`;
 }
+function scheduleValidation() {
+  clearTimeout(validationTimer);
+  const draft = editText,
+    target = $("#schedule"),
+    invalid = $("#invalid");
+  invalid.textContent = "";
+  target.textContent = t("Checking your draft…", "正在校验草稿…");
+  validationTimer = setTimeout(async () => {
+    if (!target.isConnected) return;
+    try {
+      const plan = JSON.parse(draft);
+      const analysis = await api("validate", { plan });
+      if (draft === editText && target.isConnected)
+        target.innerHTML = scheduleHtml(plan, analysis);
+    } catch (err) {
+      if (draft !== editText || !target.isConnected) return;
+      invalid.textContent = planError(err);
+      target.textContent = planError(err);
+    }
+  }, 300);
+}
+function mountEditor() {
+  if (editMode === "form") {
+    try {
+      window.FlowPlanForm.mount($("#planForm"), {
+        plan: JSON.parse(editText),
+        language,
+        selectedId: formTask,
+        onChange(plan, id) {
+          formTask = id;
+          const value = JSON.stringify(plan, null, 2);
+          if (value === editText) return;
+          editText = $("#json").value = value;
+          scheduleValidation();
+        },
+      });
+    } catch (err) {
+      editMode = "json";
+      render();
+      $("#invalid").textContent = planError(err);
+      return;
+    }
+  }
+  if (hasEdits()) scheduleValidation();
+}
 function editor() {
   const plan = data.plan;
   if (editText === null) editText = JSON.stringify(plan, null, 2);
@@ -505,7 +596,11 @@ function editor() {
  )
    .map(([k, t]) => option(k, t.title))
    .join("")}</select></label>
- <textarea class="editor code" id="json" aria-label="${t("Plan JSON", "计划 JSON")}" spellcheck="false">${esc(editText)}</textarea><div id="invalid" role="alert" class="error"></div></div>
+ <div class="view-switch editor-switch" role="group" aria-label="${t("Editor mode", "编辑模式")}">
+ <button data-act="editMode" data-val="form" aria-pressed="${editMode === "form"}">${t("Form", "表单")}</button>
+ <button data-act="editMode" data-val="json" aria-pressed="${editMode === "json"}">JSON</button></div>
+ <div id="planForm"></div>
+ <textarea class="editor code" id="json" ${editMode === "form" ? "hidden" : ""} aria-label="${t("Plan JSON", "计划 JSON")}" spellcheck="false">${esc(editText)}</textarea><div id="invalid" role="alert" class="error"></div></div>
  <div class="card pad"><h2>${t("Schedule preview", "排程预览")}</h2><div id="schedule">${scheduleHtml(plan, data.analysis)}</div><div class="divider"></div>
  <h3>${t("Scheduling rules", "编排规则")}</h3><div class="prose">
  <p>${t("Use depends_on to set dependencies. Set the parallel task limit between 1 and 6. Only build tasks can write files.", "用 depends_on 指定依赖，并行上限为 1 到 6。只有 build 任务可写入文件。")}</p>
@@ -687,11 +782,7 @@ function render() {
     else showQueue();
   }
   if (page === "library") showNotes();
-  if (page === "edit" && editText !== JSON.stringify(data.plan, null, 2))
-    $("#schedule").textContent = t(
-      "Validate the plan to see the new schedule.",
-      "校验后显示新排程。",
-    );
+  if (page === "edit") mountEditor();
 }
 function chooseTask(id) {
   const fromGraph = boardView === "graph";
@@ -724,6 +815,27 @@ async function transition(action, note = "", evidence = []) {
   );
 }
 async function action(act, val) {
+  if (act === "setup") {
+    modal(
+      t("Preview project", "预览当前项目") + " · " + data.setup.folder,
+      '<div id="setupPanel"></div>',
+    );
+    return previewSetup();
+  }
+  if (act === "setup-create" && setupDraft && confirmReplace()) {
+    const result = await api("setup-create", {
+      token: setupDraft.token,
+      max_parallel: setupDraft.plan.max_parallel,
+    });
+    $("#modal").close();
+    accept(result, true);
+    alertUser(t("Created .workbench/plan.json", "已创建 .workbench/plan.json"));
+  }
+  if (act === "editMode" && editMode !== val) {
+    editMode = val;
+    render();
+    $('.editor-switch [aria-pressed="true"]').focus({ preventScroll: true });
+  }
   if (act === "page") {
     page = val;
     render();
@@ -800,23 +912,46 @@ async function action(act, val) {
     );
   }
   if (act === "copyReport") await copy(handoff());
+  if (act === "nextCommand" && /^[0-9a-f]{16}$/.test(key)) {
+    await copy("codex-flow next --plan .workbench/plans/" + key + ".json");
+  }
   if (act === "saveReport") download(handoff(), "handoff.md");
   if (["create", "check", "export"].includes(act)) {
-    $("#invalid").textContent = "";
+    const invalid = $("#invalid"),
+      draft = editText,
+      request = viewRequest;
+    invalid.textContent = "";
     try {
-      const plan = JSON.parse(editText);
+      const plan = JSON.parse(draft);
       if (act === "create") {
-        accept(await api("create", { plan }), true);
+        const saved = await api("create", { plan });
+        if (request !== viewRequest || draft !== editText) {
+          if (!data.choices[saved.key]) {
+            const title = saved.plan.title;
+            data.choices[saved.key] = title;
+            $("#project").add(new Option("· " + title, saved.key));
+          }
+          alertUser(
+            t(
+              "Saved a copy. Kept your current view and edits.",
+              "已保存副本，当前页面和新修改已保留。",
+            ),
+          );
+          return;
+        }
+        accept(saved, true);
         alertUser(t("Plan saved locally", "计划已保存到本地"));
         return;
       }
       const analysis = await api("validate", { plan });
+      if (!invalid.isConnected || draft !== editText) return;
       $("#schedule").innerHTML = scheduleHtml(plan, analysis);
       if (act === "export")
         download(JSON.stringify(plan, null, 2), "plan.json");
       else alertUser(t("Plan validated", "计划校验通过"));
     } catch (err) {
-      $("#invalid").textContent = planError(err);
+      if (!invalid.isConnected || draft !== editText) return error(err);
+      invalid.textContent = planError(err);
       $("#schedule").textContent = t("Fix the plan first.", "请先修正计划。");
     }
   }
@@ -891,10 +1026,7 @@ document.addEventListener("input", (e) => {
   const { id, value } = e.target;
   if (id === "json") {
     editText = value;
-    $("#schedule").textContent = t(
-      "Changes have not been validated.",
-      "有未校验的修改。",
-    );
+    scheduleValidation();
   }
   if (id === "search") {
     query = value;
@@ -934,6 +1066,7 @@ window.addEventListener("beforeunload", (e) => {
 });
 document.addEventListener("change", async (e) => {
   const { id, value } = e.target;
+  if (id === "setupLimit") return previewSetup(Number(value)).catch(error);
   if (id === "language") {
     const edited = hasEdits();
     const quota = $("#quota");
@@ -948,16 +1081,13 @@ document.addEventListener("change", async (e) => {
     }
     $("#toast").hidden = true;
     localize();
-    if (!data) {
-      if (!$("#loading")) loadPlan();
-      return;
-    }
+    if (!data) return loadPlan();
     if (!edited) editText = null;
     if (categoryId)
       category =
         localizedNotes().find((n) => n.id === categoryId)?.category || "";
     await loadPlan();
-    if (fields) {
+    if (fields && $("#quota")) {
       for (const [name, v] of fields) $("#quota").elements[name].value = v;
       if (estimated && $("#quota").checkValidity())
         showEstimate(Object.fromEntries(fields));
@@ -980,7 +1110,18 @@ document.addEventListener("change", async (e) => {
     )
       return;
     const reader = new FileReader();
+    const before = editText,
+      importKey = key;
     reader.onload = () => {
+      if (key !== importKey || editText !== before) {
+        alertUser(
+          t(
+            "Draft changed. Import again to replace it.",
+            "草稿已变化，如需替换请重新导入。",
+          ),
+        );
+        return;
+      }
       try {
         const parsed = JSON.parse(String(reader.result));
         if (
@@ -995,6 +1136,7 @@ document.addEventListener("change", async (e) => {
             ),
           );
         editText = JSON.stringify(parsed, null, 2);
+        formTask = "";
         if (page === "edit") render();
         alertUser(
           t(
@@ -1012,13 +1154,32 @@ document.addEventListener("change", async (e) => {
     return;
   }
   if (id === "project") {
-    if (!confirmReplace()) {
+    const request = ++viewRequest,
+      draft = editText;
+    if (value === key || !confirmReplace()) {
       e.target.value = key;
       return;
     }
-    api("data", { key: value })
-      .then((d) => accept(d, true))
-      .catch(error);
+    try {
+      const result = await api("data", { key: value });
+      if (request !== viewRequest) return;
+      if (editText !== draft && hasEdits()) {
+        $("#project").value = key;
+        alertUser(
+          t(
+            "Draft changed. Stayed on this plan.",
+            "草稿有新修改，已保留当前计划。",
+          ),
+        );
+        return;
+      }
+      accept(result, true);
+    } catch (err) {
+      if (request !== viewRequest) return;
+      $("#project").value = key;
+      error(err);
+    }
+    return;
   }
   if (id === "filter") {
     filter = value;
@@ -1039,15 +1200,36 @@ document.addEventListener("change", async (e) => {
       null,
       2,
     );
-    $("#json").value = editText;
-    action("check").catch(error);
+    formTask = "";
+    render();
   }
 });
 async function loadPlan(refresh = false) {
+  const request = ++viewRequest;
   try {
-    accept(await api("data"));
+    const saved = !data && /^#plan=([0-9a-f]{16})$/.exec(location.hash);
+    if (saved) {
+      try {
+        const result = await api("data", { key: saved[1] });
+        if (request === viewRequest) accept(result);
+        return;
+      } catch {
+        if (request !== viewRequest) return;
+        history.replaceState(null, "", "/");
+        alertUser(
+          t(
+            "Saved plan unavailable. Opening the main plan.",
+            "找不到另存的计划，已打开主计划。",
+          ),
+        );
+      }
+    }
+    const result = await api("data");
+    if (request !== viewRequest) return;
+    accept(result);
     if (refresh) alertUser(t("Task status refreshed", "已刷新任务状态"));
   } catch (err) {
+    if (request !== viewRequest) return;
     if (data) error(err);
     else
       $("#content").textContent =
@@ -1055,6 +1237,29 @@ async function loadPlan(refresh = false) {
   }
 }
 localize();
+const finder = window.FlowQuick.install({
+  getContext: () =>
+    data && {
+      language,
+      tasks: data.plan.tasks,
+      statuses: data.statuses,
+      batch: data.batch,
+      pages,
+    },
+  onSelect({ type, value }) {
+    if (type === "task") {
+      page = "board";
+      filter = taskQuery = "";
+      chooseTask(value);
+      $("#detail").focus({ preventScroll: true });
+    } else if (type === "graph") {
+      boardView = "graph";
+      action("page", "board").catch(error);
+    } else if (type === "page") action("page", value).catch(error);
+    else if (type === "briefs") action("briefs").catch(error);
+  },
+});
+$("#quickOpen").onclick = () => finder.open();
 $("#refresh").innerHTML = icon("refresh");
 $("#refresh").onclick = () => loadPlan(true);
 loadPlan();

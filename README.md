@@ -12,38 +12,45 @@ Python 3.11+ · No runtime dependencies · English and Chinese · MIT
 
 Open **Dependency graph** to see why a task is waiting. Follow an arrow or use the arrow keys, then press Enter to inspect its brief. [See the searchable task queue](docs/images/dashboard.png) or [add a plan check to GitHub Actions](docs/github-action.md).
 
-## Try it without an account
+## Open a board in your project
 
-Install the [1.2.0 release](https://github.com/dominciyue/codex-flow/releases/tag/v1.2.0) in a Python virtual environment and start the local demo.
-
-```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.2.0/codex_flow_workbench-1.2.0-py3-none-any.whl
-codex-flow serve --port 0 --open
-```
-
-Or run it directly from the extracted source directory without installing anything.
+In your project's directory, install [1.3.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.3.0) in a Python virtual environment. No account is needed.
 
 ```sh
-python -m workbench serve --port 0 --open
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.3.0/codex_flow_workbench-1.3.0-py3-none-any.whl
+codex-flow
 ```
 
-Choose **Wave briefs** to inspect three independent tasks. Open **Verify usage totals** and compare its acceptance criteria with the sample data under **Usage**. The board records progress locally. Starting a task on the board makes no model call. Press Ctrl+C in the terminal to stop the server.
+1. Select **Preview project**. Check the filenames and parallel limit, then choose **Create plan**. This creates `.workbench/plan.json` once. If you already have a plan, the board opens it directly.
+2. Press **Ctrl+K** or **⌘K** to find a task or view. Open **Wave briefs** to get instructions for the next batch. Starting a task on the board only records progress.
+3. Open **Plan editor** to adjust tasks and dependencies in a form. The schedule updates as you type. Switch to JSON at any time. **Save as new plan** keeps the original history. On the saved copy, **Copy CLI command** gives you the corresponding `next --plan` command.
 
-## Use it in your own repository
+[Watch the 18-second demo](docs/share/demo.gif) · [Try the three-file example](docs/share/README.md#demo-files) · [Share card and walkthrough](docs/share/README.md)
+
+To explore the bundled example, run this from the extracted source directory. Windows users can also double-click [Start.cmd](Start.cmd).
+
+```sh
+python -m workbench
+```
+
+To choose a different folder, run `codex-flow serve --root "/path/to/project" --port 0 --open`. Press Ctrl+C in the terminal to stop the server.
+
+## Work from the terminal
 
 From this source directory, install the command in a virtual environment with `python -m pip install .` or use `pipx install .`. To install a downloaded wheel offline, pass its file path to `python -m pip install --no-index`. Python may be named `python3` on your system.
 
-Then change to your project's root and run these commands.
+From your project's root, skip the two `init` commands if you already created a plan in the browser.
 
 ```sh
 codex-flow init --preview
 codex-flow init
-codex-flow doctor
-codex-flow status
-codex-flow serve --port 0 --open
+codex-flow next
+codex-flow brief
 ```
 
 The preview inspects filenames and metadata, writes nothing and runs no project code. Initialization creates `.workbench/plan.json` once. It samples configuration, tests and up to four source areas. It skips hidden entries, common dependencies, links and likely credential names. Check what it found before sharing anything. Use `--lang zh` to generate a Chinese plan or `--max-parallel 2` to lower the default limit of three.
+
+[`next`](docs/next.md) suggests a batch or explains why work is waiting. `brief` prints instructions for the first suggested task. Both leave progress unchanged.
 
 A project with `README.md`, `main.py` and `tests/test_main.py` gets three initial tasks. A fourth task, `synthesis`, waits for all three. The following example records the documentation review. Use it only after verifying the referenced line yourself.
 
@@ -81,7 +88,7 @@ To keep a result for later review, add `--save .workbench/review-01.json` to an 
 After checkout and Python setup, add this step to a read-only GitHub Actions job. Replace the path with a plan committed to your repository.
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.2.0
+- uses: dominciyue/codex-flow@v1.3.0
   with:
     plan: plans/review.json
 ```

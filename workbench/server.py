@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 import json
+import stat
+from copy import deepcopy
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import threading
+import time
 import webbrowser
 import secrets
 from urllib.parse import urlsplit
-from . import core, state, planner, usage, experiments
+from . import bootstrap, core, state, planner, usage, experiments
 from .messages import diagnostic
 
 STATIC = {
@@ -17,6 +20,11 @@ STATIC = {
     "/style.css": "style.css",
     "/logo.svg": "logo.svg",
     "/mobile.css": "mobile.css",
+    "/plan-form.js": "plan-form.js",
+    "/plan-form.css": "plan-form.css",
+    "/quick.js": "quick.js",
+    "/quick.css": "quick.css",
+    "/start.css": "start.css",
 }
 TYPES = {
     ".html": "text/html",
@@ -25,13 +33,35 @@ TYPES = {
     ".svg": "image/svg+xml",
 }
 MAX_BODY = 1_000_000
+PREVIEW_TTL = 600
 
 
 class Project:
-    def __init__(self, plan_file, state_file=None, directory=None, logs=None, pairs=None):
+    def __init__(
+        self,
+        plan_file,
+        state_file=None,
+        directory=None,
+        logs=None,
+        pairs=None,
+        *,
+        setup_root=None,
+    ):
+        self.setup_root = Path(setup_root).absolute() if setup_root is not None else None
+        workspace = (self.setup_root or Path.cwd()) / ".workbench"
         self.plan_file = Path(plan_file).resolve()
-        self.state_file = state_file or core.default_state(self.plan_file)
-        self.directory = directory or Path.cwd() / ".workbench/plans"
+        self._allow_setup = (
+            self.setup_root is not None
+            and Path(plan_file).absolute() == core.DEFAULT
+            and state_file is None
+        )
+        self._preview = None
+        self.state_file = state_file or (
+            workspace / "demo.state.json"
+            if self.plan_file == core.DEFAULT
+            else core.default_state(self.plan_file)
+        )
+        self.directory = directory or workspace / "plans"
         self.notes = core.handbook()
         self.notes_en = core.handbook("en")
         self.templates = {
@@ -53,24 +83,111 @@ class Project:
         self.lock = threading.RLock()
         self.current("main")
 
+    def _can_setup(self, key):
+        return (
+            self._allow_setup
+            and key == "main"
+            and self.plan_file == core.DEFAULT
+            and bootstrap.setup_available(self.setup_root)
+        )
+
+    def _local_storage(self, path):
+        """Keep implicit project storage out of linked directories and files."""
+        if self.setup_root is None or not path.is_relative_to(self.setup_root / ".workbench"):
+            return True
+        if ".." in path.parts:
+            return False
+        for component in (*reversed(path.parents), path):
+            try:
+                info = component.lstat()
+            except FileNotFoundError:
+                return True
+            except OSError:
+                return False
+            if (
+                stat.S_ISLNK(info.st_mode)
+                or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            ):
+                return False
+            if not stat.S_ISDIR(info.st_mode):
+                return component == path and stat.S_ISREG(info.st_mode) and info.st_nlink == 1
+        return True
+
+    def _setup(self, op, data):
+        lang = data.get("language")
+        en = lang == "en"
+        limit = data.get("max_parallel")
+        fields = {"key", "language", "max_parallel"}
+        if op == "setup-create":
+            fields.add("token")
+        if (
+            data.keys() != fields
+            or data.get("key") != "main"
+            or lang not in ("en", "zh")
+            or type(limit) is not int
+            or not 1 <= limit <= 6
+        ):
+            raise ValueError("Invalid setup options." if en else "初始化参数无效")
+        if not self._can_setup("main"):
+            raise ValueError(
+                "Setup unavailable. Check the project folder, plan and state files."
+                if en
+                else "无法初始化，请检查项目目录、计划和状态文件"
+            )
+        if op == "setup-preview":
+            plan = bootstrap.generate(self.setup_root, language=lang, max_parallel=limit)
+            token = secrets.token_urlsafe(32)
+            self._preview = (token, time.monotonic(), deepcopy(plan))
+            return dict(plan=plan, analysis=planner.analyze(plan), token=token)
+
+        token = data["token"]
+        if (
+            not self._preview
+            or not isinstance(token, str)
+            or not token.isascii()
+            or not secrets.compare_digest(token, self._preview[0])
+            or time.monotonic() - self._preview[1] >= PREVIEW_TTL
+            or self._preview[2]["language"] != lang
+            or self._preview[2]["max_parallel"] != limit
+        ):
+            raise ValueError(
+                "Invalid or expired preview. Preview again."
+                if en
+                else "预览无效或已过期，请重新预览"
+            )
+        expected = self._preview[2]
+        self._preview = None
+        dest = self.setup_root / ".workbench" / "plan.json"
+        plan = bootstrap.init_plan(
+            self.setup_root, dest, language=lang, max_parallel=limit, expected_plan=expected
+        )
+        self.plan_file = dest
+        self.state_file = dest.with_suffix(".state.json")
+        return plan
+
     def choices(self):
         options = {"main": self.plan_file}
-        if self.directory.is_dir():
+        if self._local_storage(self.directory) and self.directory.is_dir():
             for f in sorted(self.directory.glob("*.json")):
                 if (
                     not f.is_symlink()
                     and len(f.stem) == 16
                     and all(c in "0123456789abcdef" for c in f.stem)
+                    and self._local_storage(f)
                 ):
                     options[f.stem] = f
         return options
 
     def current(self, key):
         path = self.choices().get(key)
-        if not path:
+        if not path or not self._local_storage(path):
             raise ValueError("找不到计划，请刷新")
         plan = core.read_plan(path)
         dest = self.state_file if key == "main" else core.default_state(path)
+        if not self._local_storage(dest):
+            if key == "main" and self.plan_file == core.DEFAULT:
+                return plan, state.initial(plan), None
+            raise ValueError("状态文件无效")
         return plan, state.load(dest, plan), dest
 
     def handle(self, op, data):
@@ -81,6 +198,8 @@ class Project:
             if lang not in (None, "en", "zh"):
                 raise ValueError("Unsupported language")
             key = data.get("key", "main")
+            if op == "setup-preview":
+                return self._setup(op, data)
             if not isinstance(key, str):
                 raise ValueError("计划编号无效")
             if op in ("validate", "create"):
@@ -90,17 +209,31 @@ class Project:
                     raise ValueError("工作台每个计划最多容纳 200 项任务")
                 if op == "validate":
                     return planner.analyze(plan)
+                if not self._local_storage(self.directory):
+                    raise ValueError(
+                        "Unsafe plan directory." if lang == "en" else "计划目录不安全"
+                    )
                 self.directory.mkdir(parents=True, exist_ok=True)
                 key = secrets.token_hex(8)
                 with (self.directory / f"{key}.json").open("x", encoding="utf-8") as fh:
                     json.dump(plan, fh, ensure_ascii=False, indent=2)
-            plan, s, dest = self.current(key)
+            if op == "setup-create":
+                plan = self._setup(op, data)
+                s = state.initial(plan)
+            else:
+                plan, s, dest = self.current(key)
             # Keep one canonical state and fingerprint across UI language changes.
-            demo = key == "main" and self.plan_file == core.DEFAULT
-            display = core.read_plan(core.DEMO_EN) if demo and lang == "en" else plan
+            demo = key == "main" and self.plan_file in (core.DEFAULT, core.DEMO_EN)
+            display = (
+                core.read_plan(core.DEMO_EN)
+                if demo and lang == "en" and self.plan_file == core.DEFAULT
+                else plan
+            )
             if op == "brief":
                 return {"text": core.task_prompt(display, s, data.get("task"), lang)}
             if op == "action":
+                if dest is None:
+                    raise ValueError("状态文件无效")
                 if (
                     type(data.get("revision")) is not int
                     or data["revision"] != s["revision"]
@@ -117,17 +250,18 @@ class Project:
                 )
                 state.save(dest, plan, updated, s["revision"])
                 s = updated
-            elif op not in ("data", "create"):
+            elif op not in ("data", "create", "setup-create"):
                 raise ValueError("操作无效")
             choices = {}
             for k, path in self.choices().items():
+                if k == key:
+                    choices[k] = display["title"]
+                    continue
                 try:
                     choices[k] = core.read_plan(path)["title"]
                 except (OSError, ValueError):
                     continue
             dashboard = core.dashboard(plan, s, lang, display)
-            if display is not plan:
-                choices["main"] = display["title"]
             return dict(
                 key=key,
                 choices=choices,
@@ -137,6 +271,11 @@ class Project:
                 usage=usage.localize(self.usage, lang),
                 pairs=self.pairs,
                 demo=self.demo,
+                setup=dict(
+                    available=self._can_setup(key),
+                    demo=demo,
+                    folder=self.setup_root.name if self.setup_root else "",
+                ),
                 **dashboard,
             )
 
@@ -206,8 +345,14 @@ class Handler(BaseHTTPRequestHandler):
             lang = data.get("language") if isinstance(data, dict) else None
             return self.respond(400, {"error": diagnostic(exc, lang)})
         except OSError:
+            en = isinstance(data, dict) and data.get("language") == "en"
             return self.respond(
-                409, {"error": "无法读写本地计划或状态文件，请检查权限和磁盘空间"}
+                409,
+                {
+                    "error": "Cannot read or write the project. Check files and permissions."
+                    if en
+                    else "无法读写本地计划或状态文件，请检查权限和磁盘空间"
+                },
             )
         self.respond(200, result)
 
@@ -221,7 +366,13 @@ def make_server(project, port=0):
 
 
 def serve(args):
-    project = Project(args.plan, args.state, logs=args.log, pairs=args.pairs)
+    project = Project(
+        args.plan,
+        args.state,
+        logs=args.log,
+        pairs=args.pairs,
+        setup_root=getattr(args, "setup_root", None),
+    )
     with make_server(project, args.port) as server:
         url = f"http://127.0.0.1:{server.server_address[1]}/"
         print(f"Codex Flow · {url} · Ctrl+C to stop", flush=True)

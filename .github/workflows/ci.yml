@@ -56,7 +56,10 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: node --check web/app.js
+      - run: node --check web/plan-form.js
+      - run: node --check web/quick.js
       - run: node --check scripts/check_dashboard.js
+      - run: node --check scripts/check_plan_switch.js
       - name: Exercise this repository's composite action
         id: plan
         uses: ./

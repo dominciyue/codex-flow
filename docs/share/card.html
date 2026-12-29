@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=1280, initial-scale=1" />
+    <title>Codex Flow · Parallel code review</title>
+    <style>
+      :root {
+        --nav: #122f2b;
+        --mint: #aff2b4;
+        --paper: #f5f7f5;
+        --mono: Consolas, "Liberation Mono", Menlo, monospace;
+        font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+        color: var(--paper);
+        background: var(--nav);
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      main {
+        position: relative;
+        width: 1280px;
+        height: 640px;
+        overflow: hidden;
+        isolation: isolate;
+        background:
+          radial-gradient(ellipse 54% 95% at 84% 49%, #195343 0%, transparent 84%),
+          var(--nav);
+      }
+      main::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background: radial-gradient(circle, #aff2b43d 1.25px, transparent 1.5px) 0 0 / 24px 24px;
+        mask-image: radial-gradient(ellipse 41% 82% at 81% 50%, #000 35%, transparent);
+      }
+      header,
+      h1,
+      p,
+      footer,
+      figure {
+        position: absolute;
+        left: 76px;
+      }
+      header {
+        top: 79px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        color: var(--mint);
+        font: 22px var(--mono);
+      }
+      h1 {
+        top: 188px;
+        left: 71px;
+        font-size: 98px;
+        line-height: 1.1;
+        letter-spacing: -5.6px;
+        font-weight: 700;
+      }
+      p {
+        top: 326px;
+        font-size: 39px;
+        line-height: 1.32;
+        letter-spacing: -1.3px;
+        font-weight: 500;
+      }
+      p strong {
+        display: block;
+        color: var(--mint);
+        font-weight: 600;
+      }
+      footer {
+        bottom: 80px;
+        display: flex;
+        align-items: center;
+        gap: 13px;
+        color: #c1d9cf;
+        font: 21px var(--mono);
+      }
+      figure {
+        left: 620px;
+        top: 120px;
+        width: 590px;
+        height: 400px;
+      }
+      .routes {
+        position: absolute;
+        inset: 0;
+      }
+      ol {
+        display: grid;
+        gap: 47px;
+        padding: 0;
+        list-style: none;
+      }
+      li {
+        position: relative;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        width: 288px;
+        height: 102px;
+        padding-left: 22px;
+        background: var(--nav);
+        border: 1.5px solid #548775;
+        border-radius: 18px;
+        box-shadow: 0 8px 20px #072b2626;
+        font-size: 25px;
+        font-weight: 600;
+        letter-spacing: -0.6px;
+      }
+      li svg {
+        color: var(--mint);
+      }
+      code {
+        display: block;
+        margin-top: 5px;
+        font: 17px/1.25 var(--mono);
+        color: #bcdbcf;
+        letter-spacing: -0.3px;
+      }
+      figcaption {
+        position: absolute;
+        right: 0;
+        top: 90px;
+        width: 172px;
+        text-align: center;
+        color: var(--mint);
+        font: bold 23px var(--mono);
+      }
+      figcaption svg {
+        display: block;
+        margin: 0 auto 16px;
+        filter: drop-shadow(0 12px 16px #072b2633);
+      }
+      @page {
+        size: 1280px 640px;
+        margin: 0;
+      }
+      @media print {
+        main {
+          print-color-adjust: exact;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <!-- The project mark from web/logo.svg, embedded for offline sharing. -->
+        <svg width="68" height="68" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+          <rect width="40" height="40" rx="12" fill="#AFF2B4" />
+          <g stroke="#143c34" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+            <path d="M10 12h7l6 8h7M10 28h7l6-8M23 12h7M23 28h7" />
+          </g>
+        </svg>
+        v1.3
+      </header>
+      <h1>Codex Flow</h1>
+      <p>Review code in parallel.<strong>Hand off the evidence.</strong></p>
+      <figure aria-label="Three parallel reviews feed into a single Markdown handoff.">
+        <svg class="routes" width="590" height="400" viewBox="0 0 590 400" fill="none" aria-hidden="true">
+          <g stroke="#aff2b4" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M285 51h29q41 0 41 41v67q0 41 41 41h30" />
+            <path d="M285 349h29q41 0 41-41v-67q0-41 41-41" />
+            <path d="M285 200h141m-12-12 12 12-12 12" />
+          </g>
+        </svg>
+        <ol>
+          <li>
+            <svg width="36" height="36" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <path d="M16 8Q10 4 3 6v20q7-2 13 2 6-4 13-2V6Q22 4 16 8v20" />
+            </svg>
+            <div>Docs<code>README.md</code></div>
+          </li>
+          <li>
+            <svg width="36" height="36" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <path d="m9 9-7 7 7 7m14-14 7 7-7 7M19 5l-6 22" />
+            </svg>
+            <div>Source<code>main.py</code></div>
+          </li>
+          <li>
+            <svg width="36" height="36" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <path d="M10 3h12m-9 0v10L5 25q-2 4 3 4h16q5 0 3-4l-8-12V3M10 18h12" />
+              <circle cx="14" cy="23" r="1" fill="currentColor" />
+            </svg>
+            <div>Tests<code>tests/test_main.py</code></div>
+          </li>
+        </ol>
+        <figcaption>
+          <svg width="146" height="180" viewBox="0 0 146 180" fill="none" aria-hidden="true">
+            <path d="M0 16Q0 0 16 0h85l45 45v119q0 16-16 16H16q-16 0-16-16Z" fill="#aff2b4" />
+            <path d="M101 0v30q0 15 15 15h30Z" fill="#65ba8a" />
+            <g stroke="#143c34" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M26 37h46" stroke-width="9" />
+              <path d="m25 76 6 6 11-13m-17 37 6 6 11-13m-17 37 6 6 11-13" stroke-width="5" />
+              <path d="M58 76h60m-60 30h47m-47 30h55" stroke-width="6" />
+            </g>
+          </svg>
+          handoff.md
+        </figcaption>
+      </figure>
+      <footer>
+        <svg width="23" height="25" viewBox="0 0 23 25" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 20V5a3 3 0 0 1 3-3h14v15H6a3 3 0 0 0 0 6h1m9 0h4l-1-3M8 7h6" />
+          <path d="M10 20h3v4l-1.5-1-1.5 1Z" fill="currentColor" stroke="none" />
+        </svg>
+        github.com/dominciyue/codex-flow
+      </footer>
+    </main>
+  </body>
+</html>

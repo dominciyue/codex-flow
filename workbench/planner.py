@@ -7,28 +7,25 @@ from collections import defaultdict, deque
 from heapq import heapify, heappop, heappush
 from itertools import chain
 
+from .messages import PlanError
+
 _ID = re.compile(r"^[a-z][a-z0-9-]{0,47}$")
 _ROLES = {"explore", "build", "verify", "research"}
 
 
-def _bad(field: str, task: str | None = None) -> None:
-    suffix = f"（任务 {task}）" if task else ""
-    raise ValueError(f"字段 {field} 非法{suffix}")
-
-
-def _path(p: object, field: str, task: str) -> str:
+def _path(p: object, field: str, task: str, index: int | None = None) -> str:
     if not isinstance(p, str) or not p or any(ord(c) < 32 for c in p):
-        _bad(field, task)
-    if p.startswith(("/", "\\")) or re.match(r"^[A-Za-z]:", p) or "\\" in p or ":" in p:
-        _bad(field, task)
+        raise PlanError(field, task, "path", index=index)
+    if p.startswith("/") or any(c in p for c in '\\:*?"<>|'):
+        raise PlanError(field, task, "path", index=index)
     parts = p.split("/")
     if any(
         not x.strip()
         or x.endswith((".", " "))
         or re.fullmatch(r"(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?", x, re.I)
         for x in parts
-    ) or any(c in p for c in '*?"<>|'):
-        _bad(field, task)
+    ):
+        raise PlanError(field, task, "path_segment", index=index)
     return p
 
 
@@ -54,56 +51,68 @@ def _validated_topology(plan):
     if not isinstance(plan, dict):
         raise ValueError("计划必须是对象")
     if "language" in plan and plan["language"] not in ("en", "zh"):
-        _bad("language")
+        raise PlanError("language")
     for f in ("title", "goal"):
         if not isinstance(plan.get(f), str) or not plan[f].strip():
-            _bad(f)
+            raise PlanError(f, code="text")
     mp = plan.get("max_parallel")
     if not isinstance(mp, int) or isinstance(mp, bool) or not 1 <= mp <= 6:
-        _bad("max_parallel")
+        raise PlanError("max_parallel")
     ts = plan.get("tasks")
     if not isinstance(ts, list) or not ts:
-        _bad("tasks")
-    ids, names = set(), set()
-    for t in ts:
+        raise PlanError("tasks")
+    ids, names = set(), {}
+    for i, t in enumerate(ts):
         if not isinstance(t, dict):
-            _bad("tasks")
+            raise PlanError("tasks", index=i)
         tid = t.get("id")
-        if not isinstance(tid, str) or not _ID.fullmatch(tid) or tid in ids:
-            _bad("id", str(tid))
+        if not isinstance(tid, str) or not _ID.fullmatch(tid):
+            raise PlanError("id", index=i)
+        if tid in ids:
+            raise PlanError("id", tid, "duplicate_id", index=i)
         ids.add(tid)
         for f in ("title", "objective"):
             if not isinstance(t.get(f), str) or not t[f].strip():
-                _bad(f, tid)
+                raise PlanError(f, tid, "text")
         if t["title"] in names:
-            _bad("title", tid)
-        names.add(t["title"])
+            raise PlanError("title", tid, "duplicate_title", ref=names[t["title"]])
+        names[t["title"]] = tid
         if not isinstance(t.get("role"), str) or t["role"] not in _ROLES:
-            _bad("role", tid)
-        for f in ("depends_on", "reads", "writes", "acceptance"):
+            raise PlanError("role", tid)
+        for f in ("depends_on", "reads"):
             if not isinstance(t.get(f), list):
-                _bad(f, tid)
-        if not t["acceptance"] or not all(
-            isinstance(x, str) and x.strip() for x in t["acceptance"]
+                raise PlanError(f, tid, "list")
+        if (
+            not isinstance(t.get("acceptance"), list)
+            or not t["acceptance"]
+            or not all(isinstance(x, str) and x.strip() for x in t["acceptance"])
         ):
-            _bad("acceptance", tid)
-        if t["role"] == "build" and not t["writes"]:
-            _bad("writes", tid)
-        if t["role"] != "build" and t["writes"]:
-            _bad("writes", tid)
-        for dep in t["depends_on"]:
-            if not isinstance(dep, str) or dep == tid:
-                _bad("depends_on", tid)
-        if len(set(t["depends_on"])) != len(t["depends_on"]):
-            _bad("depends_on", tid)
+            raise PlanError("acceptance", tid)
+        if t["role"] == "build":
+            if not isinstance(t.get("writes"), list) or not t["writes"]:
+                raise PlanError("writes", tid, "build_writes")
+        elif t.get("writes") != []:
+            raise PlanError("writes", tid, "readonly_writes")
+        deps = set()
+        for j, dep in enumerate(t["depends_on"]):
+            if not isinstance(dep, str) or not _ID.fullmatch(dep):
+                raise PlanError("depends_on", tid, "dependency", index=j)
+            if dep == tid:
+                raise PlanError("depends_on", tid, "self_dependency")
+            if dep in deps:
+                raise PlanError("depends_on", tid, "duplicate_dependency", ref=dep)
+            deps.add(dep)
         for f in ("reads", "writes"):
-            for p in t[f]:
-                _path(p, f, tid)
-            if len(set(x.casefold() for x in t[f])) != len(t[f]):
-                _bad(f, tid)
+            paths = set()
+            for j, p in enumerate(t[f]):
+                key = _path(p, f, tid, j).casefold()
+                if key in paths:
+                    raise PlanError(f, tid, "duplicate_path", index=j)
+                paths.add(key)
     for t in ts:
-        if not set(t["depends_on"]).issubset(ids):
-            _bad("depends_on", t["id"])
+        for dep in t["depends_on"]:
+            if dep not in ids:
+                raise PlanError("depends_on", t["id"], "unknown_dependency", ref=dep)
     return _topology(ts)
 
 
@@ -124,7 +133,17 @@ def _topology(ts):
             if indeg[n] == 0:
                 q.append(n)
     if len(seen) != len(graph):
-        raise ValueError("字段 depends_on 非法（存在依赖环）")
+        # Each remaining task has an unresolved dependency. Following one per
+        # task reaches a cycle, possibly after a chain of blocked dependents.
+        node = next(k for k in graph if indeg[k])
+        positions = {}
+        trail = []
+        while node not in positions:
+            positions[node] = len(trail)
+            trail.append(node)
+            node = next(d for d in graph[node] if indeg[d])
+        cycle = (*trail[positions[node] :], node)
+        raise PlanError("depends_on", node, "cycle", cycle=cycle)
     return seen, out
 
 
@@ -171,7 +190,8 @@ def brief(plan: dict, task_id: str) -> str:
     validate(plan)
     t = next((task for task in plan["tasks"] if task["id"] == task_id), None)
     if t is None:
-        raise ValueError(f"字段 task_id 非法（任务 {task_id}）")
+        safe_id = task_id if isinstance(task_id, str) and _ID.fullmatch(task_id) else None
+        raise PlanError("task_id", safe_id)
     lines = [
         f"# 任务简报：{t['title']}",
         "",

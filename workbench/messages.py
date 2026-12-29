@@ -43,7 +43,122 @@ _EN = {
 }
 
 
+_PLAN_HINTS = {
+    "language": ("请选择 zh 或 en。", "Choose zh or en."),
+    "text": ("请填写非空文本。", "Enter nonempty text."),
+    "max_parallel": ("请填入 1 到 6 的整数。", "Use an integer from 1 to 6."),
+    "tasks": (
+        "请提供包含至少一个任务对象的列表。",
+        "Provide a list of at least one task object.",
+    ),
+    "id": (
+        "任务 ID 须以小写英文字母开头，只含小写英文字母、数字或连字符，最多 48 个字符。",
+        "Start the ID with a lowercase letter. Use up to 48 characters from a-z, 0-9 and -.",
+    ),
+    "duplicate_id": (
+        "任务 ID 重复，请改用唯一的 ID。",
+        "Duplicate task ID. Choose a unique ID.",
+    ),
+    "task_id": ("请使用计划中已有的任务 ID。", "Use an existing task ID from the plan."),
+    "duplicate_title": (
+        "与任务 {ref} 的任务名重复，请修改其中一个标题。",
+        "Duplicate title shared with task '{ref}'. Rename one of the tasks.",
+    ),
+    "role": (
+        "请选择 explore、build、verify 或 research。",
+        "Choose explore, build, verify or research.",
+    ),
+    "list": ("请使用列表，无内容时填 []。", "Use a list. Enter [] if empty."),
+    "acceptance": (
+        "请在列表中填写至少一条可验证的验收标准，每项都应为非空文本。",
+        "List at least one testable acceptance criterion. Each entry must be nonempty text.",
+    ),
+    "build_writes": (
+        "build 任务须在列表中写明至少一个要修改的相对路径。",
+        "For a build task, list at least one relative path to modify.",
+    ),
+    "readonly_writes": (
+        "只有 build 任务可以写入。请将 writes 设为 []，或将修改交给 build 任务。",
+        "Only build tasks can write files. Set writes to [] or move the edits to a build task.",
+    ),
+    "dependency": (
+        "请用计划中已有的任务 ID 表示依赖，无依赖时填 []。",
+        "Use an existing task ID for each dependency. Enter [] for no dependencies.",
+    ),
+    "self_dependency": (
+        "任务不能依赖自己，请从依赖列表中移除自身 ID。",
+        "A task cannot depend on itself. Remove its own ID from the list.",
+    ),
+    "duplicate_dependency": (
+        "依赖 {ref} 重复，请只保留一次。",
+        "Duplicate dependency '{ref}'. Keep only one entry.",
+    ),
+    "unknown_dependency": (
+        "找不到依赖任务 {ref}，请核对任务 ID 或移除该依赖。",
+        "Unknown dependency '{ref}'. Correct the task ID or remove this dependency.",
+    ),
+    "path": (
+        "请使用项目相对路径，如 src/main.py。用 / 分隔，避免 ..、通配符和保留字符。",
+        "Use a project-relative path like src/main.py with / separators. "
+        "Avoid .., wildcards and reserved characters.",
+    ),
+    "path_segment": (
+        "请检查相对路径的各段，去掉空段、..、末尾的点或空格，避开系统保留名。",
+        "Check each part of the relative path. Avoid empty parts, .., trailing dots "
+        "or spaces, and reserved names.",
+    ),
+    "duplicate_path": (
+        "路径重复，请只保留一项。比较路径时忽略大小写。",
+        "Remove the duplicate path. Paths are compared case-insensitively.",
+    ),
+}
+
+
+class PlanError(ValueError):
+    """Only pass validated task IDs as context, never raw field values."""
+
+    def __init__(self, field, task_id=None, code=None, *, ref=None, cycle=(), index=None):
+        self.field = field
+        self.task_id = task_id
+        self.code = code or field
+        self.ref = ref
+        self.cycle = cycle
+        self.index = index
+        super().__init__(self.render("zh"))
+
+    def render(self, language):
+        en = language == "en"
+        if self.cycle:
+            ids = self.cycle
+            if len(ids) > 64 or len(" -> ".join(ids)) > 320:
+                ids = (*ids[:4], "...", *ids[-2:])
+            route = " -> ".join(ids)
+            if en:
+                return (
+                    f"Dependency cycle in depends_on ({route}). "
+                    f"Check whether '{ids[0]}' needs '{ids[1]}'. "
+                    "Remove or correct one dependency in the cycle."
+                )
+            return (
+                f"字段 depends_on 非法（存在依赖环）{route}。"
+                f"请检查 {ids[0]} 是否需要依赖 {ids[1]}，移除或修正环中的一条依赖。"
+            )
+        zh_hint, en_hint = _PLAN_HINTS[self.code]
+        hint = (en_hint if en else zh_hint).format(ref=self.ref)
+        item = ""
+        if self.index is not None:
+            name = "tasks" if self.field == "id" else self.field
+            item = f" ({name}[{self.index}])" if en else f"（{name}[{self.index}]）"
+        if en:
+            where = f" in task '{self.task_id}'" if self.task_id else ""
+            return f"Invalid field '{self.field}'{where}{item}. {hint}"
+        where = f"（任务 {self.task_id}）" if self.task_id else ""
+        return f"字段 {self.field} 非法{where}{item}。{hint}"
+
+
 def diagnostic(exc, language):
+    if isinstance(exc, PlanError):
+        return exc.render(language)
     message = str(exc)
     if language != "en":
         return message
