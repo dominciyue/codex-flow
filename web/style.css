@@ -1019,6 +1019,12 @@ dialog h2 {
 dialog .between {
   margin-bottom: 16px;
 }
+#briefControls {
+  margin: 0;
+  border: 0;
+  padding: 0;
+  min-width: 0;
+}
 .brief-picker {
   display: flex;
   align-items: center;

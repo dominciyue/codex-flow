@@ -250,6 +250,7 @@ async function checkRevision() {
     ) {
       outdated = true;
       $("#changedNotice").hidden = false;
+      markOutdatedBrief();
     }
   } catch {
     // A background probe must not interrupt editing when the service is offline.
@@ -375,6 +376,12 @@ function lockDialog(dialog) {
     for (const node of controls) node.disabled = false;
   };
 }
+function markOutdatedBrief() {
+  const controls = $("#briefControls");
+  if (!controls || !outdated) return;
+  controls.disabled = true;
+  $("#briefWarning").hidden = false;
+}
 function showBriefs(items, batch) {
   const multiple = items.length > 1;
   preview = items.map((item) => item.text).join("\n\n---\n\n");
@@ -390,14 +397,20 @@ function showBriefs(items, batch) {
   const copyLabel = multiple ? t("Copy all", "复制全部") : t("Copy brief", "复制简报");
   modal(
     t("Task briefs · ", "任务简报 · ") + count(items.length, "task", "项"),
-    `${picker}<pre id="briefText" tabindex="0"></pre>
+    `<div id="briefWarning" class="flow-notice" role="alert" hidden>
+      <strong>${t("Progress changed. Refresh before sharing this brief.", "进度已变化，请刷新后再分发简报。")}</strong>
+      ${btn("sync", t("Refresh status", "刷新状态"), "refresh")}
+    </div>
+    <fieldset id="briefControls" aria-labelledby="dialogTitle">
+    ${picker}<pre id="briefText" tabindex="0"></pre>
     ${batch ? `<p class="handoff-reminder">${t("Check paths and prior evidence. Share only the brief each person needs.", "核对路径和上游证据，只向每位协作者发送其所需的简报。")}</p>` : ""}
     <div class="actions">
       ${batch ? btn("bundle", t("Download ZIP", "下载 ZIP"), "down") : ""}
       ${btn("saveBrief", save, "down")}
       ${btn("copyBrief", copyLabel, "copy", multiple ? "" : "primary")}
-    </div>`,
+    </div></fieldset>`,
   );
+  markOutdatedBrief();
   const body = $("#briefText");
   body.textContent = items[0].text;
   if (!multiple) return;
@@ -1309,7 +1322,10 @@ async function transition(action, note = "", evidence = []) {
   );
 }
 async function action(act, val) {
-  if (act === "sync") return loadPlan(true);
+  if (act === "sync") {
+    if ($("#briefControls")) $("#modal").close();
+    return loadPlan(true);
+  }
   if (act === "discardDraft" && confirmReplace()) {
     window.FlowDrafts.clear(draftScope());
     draftPending = false;
@@ -1411,9 +1427,22 @@ async function action(act, val) {
   if (act === "saveBrief") download(preview, "brief.md");
   if (act === "bundle") {
     const snapshot = data;
-    const blob = await api("bundle", snapshotFields());
-    if (snapshot === data && $("#modal").open && blob instanceof Blob)
-      download(blob, "briefs.zip", "application/zip");
+    const controls = $("#briefControls");
+    try {
+      const blob = await api("bundle", snapshotFields());
+      if (
+        snapshot === data &&
+        controls?.isConnected &&
+        !controls.disabled &&
+        $("#modal").open &&
+        blob instanceof Blob
+      )
+        download(blob, "briefs.zip", "application/zip");
+    } catch (err) {
+      if (!controls?.isConnected) return;
+      checkRevision();
+      throw err;
+    }
   }
   if (act === "copyBrief") {
     await copy(preview);

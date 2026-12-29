@@ -103,6 +103,19 @@ async (board) => {
       await nav("board").click();
       if (await page.locator(".resume-bar").count()) throw Error("Review changed progress");
     }
+    await page.locator("[data-act=briefs]").click();
+    await page.locator("#briefControls").waitFor();
+    await page.route("**/api/revision", route => route.fulfill({json: {
+      revision: plan.state.revision + 1, fingerprint: plan.state.plan_fingerprint,
+    }}), {times: 1});
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+    await page.locator("#briefWarning").waitFor();
+    for (const selector of ["#copyOne", "[data-act=copyBrief]", "[data-act=saveBrief]", "[data-act=bundle]"])
+      if (!await page.locator(selector).isDisabled())
+        throw Error("An outdated brief could still be shared using " + selector);
+    await page.locator("#modal [data-act=sync]").click();
+    await page.locator("#changedNotice").waitFor({state: "hidden"});
+    await page.locator("#modal").waitFor({state: "hidden"});
     // A revision change makes notes read-only. A different workspace must never inherit them.
     await nav("review").click();
     await control("example").click();
