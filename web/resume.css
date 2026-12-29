@@ -1,0 +1,111 @@
+#resume:empty {
+  display: none;
+}
+.resume-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid #d1e6dc;
+  border-left: 3px solid #399273;
+  border-radius: 10px;
+  background: #edf7f1;
+  line-height: 1.45;
+}
+.resume-info {
+  flex: 1 1 38%;
+  min-width: 0;
+}
+.resume-meta {
+  margin-bottom: 2px;
+  color: #526a60;
+  font-size: 12px;
+}
+.resume-activity,
+.resume-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.resume-activity {
+  font-weight: 600;
+}
+.resume-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  min-width: 0;
+  max-width: 62%;
+  color: var(--green);
+  font-size: 13px;
+}
+.resume-actions button {
+  padding: 8px 11px;
+}
+.resume-actions .resume-main {
+  min-width: 0;
+  background: var(--green);
+  border-color: var(--green);
+  color: white;
+}
+.resume-actions .resume-main:hover {
+  background: #0e5140;
+}
+.resume-title {
+  max-width: 32ch;
+  padding-left: 9px;
+  border-left: 1px solid #ffffff66;
+  font-weight: 500;
+}
+.resume-actions .resume-report,
+.resume-actions .resume-shortcut {
+  flex: none;
+  background: transparent;
+  border-color: transparent;
+}
+.resume-actions .resume-shortcut {
+  border-color: #bfd7cb;
+}
+.resume-actions .resume-report:hover,
+.resume-actions .resume-shortcut:hover {
+  background: white;
+  border-color: #adcbbe;
+}
+.resume-done {
+  margin-right: 6px;
+}
+@media (max-width: 755px) {
+  .resume-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 12px;
+    gap: 9px;
+  }
+  .resume-actions {
+    max-width: none;
+    justify-content: space-between;
+  }
+  .resume-actions button {
+    min-height: 40px;
+    padding-inline: 9px;
+  }
+  .resume-main:first-child {
+    flex: 1;
+  }
+  .resume-title {
+    max-width: none;
+  }
+}
+@media (max-width: 480px) {
+  .resume-actions {
+    flex-wrap: wrap;
+  }
+  .resume-main:first-child:nth-last-child(3) {
+    flex-basis: 100%;
+  }
+  .resume-actions .resume-shortcut {
+    flex: 1;
+  }
+}

@@ -93,6 +93,11 @@ def smoke(wheel: Path, folder: Path):
     cli("start", first)
     cli("finish", first, "--note", "Sample reviewed", "--evidence", "app.py:1")
     assert "app.py:1" in cli("report")
+    listing = json.loads(cli("plans", "--json"))
+    assert listing["plans"][0]["completed"] == 1 and listing["skipped"] == 0
+    cli("report", "--format", "html", "--out", "handoff.html", "--lang", "zh")
+    html = (project / "handoff.html").read_text(encoding="utf-8")
+    assert "交接记录" in html and "app.py:1" in html and "<script" not in html
     assert f"{first} · done" in cli("graph")
     assert "app.py:1" not in cli("graph")
 
@@ -137,6 +142,9 @@ def check_http(first):
             "/quick.css",
             "/quick.js",
             "/start.css",
+            "/resume.css",
+            "/resume.js",
+            "/drafts.js",
             "/api/data",
         ):
             conn = HTTPConnection("127.0.0.1", port, timeout=5)

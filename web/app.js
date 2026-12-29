@@ -86,7 +86,7 @@ function localize() {
   $(".sub").textContent = $(".crumb span").textContent = workspace;
   $("#nav").setAttribute("aria-label", workspace);
   $("#local").textContent = local;
-  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.3";
+  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.4";
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform)
     ? "⌘ K"
     : "Ctrl K";
@@ -123,6 +123,10 @@ let data,
   timer,
   editText = null,
   editMode = "form",
+  draftPending = false,
+  draftStored = true,
+  outdated = false,
+  checkingRevision = false,
   formTask = "",
   validationTimer,
   viewRequest = 0,
@@ -177,8 +181,73 @@ async function api(op, extra = {}) {
   if (!r.ok) throw Error(result.error || t("Request failed.", "请求失败。"));
   return result;
 }
+function draftScope() {
+  return {
+    session: data.draft_session,
+    key,
+    fingerprint: data.state.plan_fingerprint,
+  };
+}
+function persistDraft() {
+  draftPending = false;
+  draftStored = hasEdits()
+    ? window.FlowDrafts.write(draftScope(), editText)
+    : window.FlowDrafts.clear(draftScope());
+  if (!draftStored) window.FlowDrafts.clear(draftScope());
+  showDraftStatus();
+}
+function showDraftStatus() {
+  const label = $("#draftStatus");
+  if (!label) return;
+  label.textContent = !hasEdits()
+    ? ""
+    : draftStored
+      ? t(
+          "Unsaved · recoverable in this tab while the server runs",
+          "未保存 · 服务运行期间可在本标签页恢复",
+        )
+      : t(
+          "Recovery unavailable. Save or export before leaving.",
+          "无法暂存，请在离开前另存或导出。",
+        );
+}
+function recoveryBanner() {
+  if (!draftPending) return "";
+  return `<section id="draftRecovery" class="flow-notice"><strong>${t("There’s an unsaved draft in this tab.", "这个标签页里有一份未保存的草稿。")}</strong>
+  <div class="actions">${btn("discardDraft", t("Discard", "丢弃"))}${btn("page", t("Resume draft", "恢复草稿"), "edit", "primary", "edit")}</div></section>`;
+}
+async function checkRevision() {
+  if (!data || checkingRevision || document.hidden || outdated) return;
+  const current = data;
+  checkingRevision = true;
+  try {
+    const latest = await api("revision");
+    if (current !== data) return;
+    if (
+      latest.revision !== data.state.revision ||
+      latest.fingerprint !== data.state.plan_fingerprint
+    ) {
+      outdated = true;
+      $("#changedNotice").hidden = false;
+    }
+  } catch {
+    // A background probe must not interrupt editing when the service is offline.
+  } finally {
+    checkingRevision = false;
+  }
+}
 function accept(result, reset = false) {
   ++viewRequest;
+  const first = !data;
+  if (reset && data && hasEdits()) window.FlowDrafts.clear(draftScope());
+  if (
+    !first &&
+    !reset &&
+    data.state.plan_fingerprint !== result.state.plan_fingerprint &&
+    !hasEdits()
+  )
+    editText = null;
+  outdated = false;
   data = result;
   tasksById = new Map(data.plan.tasks.map((item) => [item.id, item]));
   key = data.key;
@@ -195,6 +264,13 @@ function accept(result, reset = false) {
     formTask = "";
     page = "board";
   }
+  if (first || reset) {
+    const saved = window.FlowDrafts.read(draftScope());
+    draftPending =
+      saved !== null && saved !== JSON.stringify(data.plan, null, 2);
+    draftStored = true;
+    if (draftPending) editText = saved;
+  }
   if (!task(selected))
     selected =
       data.batch[0] ||
@@ -202,10 +278,10 @@ function accept(result, reset = false) {
       data.plan.tasks[0].id;
   render();
 }
-function download(text, filename) {
+function download(text, filename, mime = "text/plain") {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(
-    new Blob([text], { type: "text/plain;charset=utf-8" }),
+    new Blob([text], { type: mime + ";charset=utf-8" }),
   );
   a.download = filename;
   a.click();
@@ -297,6 +373,7 @@ function board() {
  <div><small>${t("Completed", "已完成")}</small><div class="count">${done} <span>/ ${n}</span></div></div></div>
  <div class="wide"><div class="between"><h3>${t("Execution waves", "执行批次")}</h3><small>${t(`${batch.length} ready to assign · Up to ${plan.max_parallel} in parallel`, `可派发 ${batch.length} 项 · 并行上限 ${plan.max_parallel}`)}</small></div><div class="pipes">${waves}</div></div>
  </section>
+ <div id="resume"></div>
  <div class="view-switch" role="group" aria-label="${t("Board view", "看板视图")}">${views}</div>` +
     (boardView === "graph" ? dependencyGraph() : queue())
   );
@@ -563,6 +640,7 @@ function mountEditor() {
           const value = JSON.stringify(plan, null, 2);
           if (value === editText) return;
           editText = $("#json").value = value;
+          persistDraft();
           scheduleValidation();
         },
       });
@@ -590,6 +668,7 @@ function editor() {
         btn("create", t("Save as new plan", "另存计划"), "plus", "primary"),
     ) +
     `<div class="grid"><div class="card pad"><div class="between"><h2>${t("Edit plan", "编辑计划")}</h2>${btn("check", t("Validate and schedule", "校验与排程"), "check")}</div>
+ <div id="draftStatus" role="status"></div>
  <input type="file" id="planImport" accept="application/json,.json" hidden>
  <label class="field">${t("Load template", "导入模板")}<select id="recipe">${option("", t("Choose a plan template…", "选择计划模板…"), true)}${option("current", t("Restore current plan", "恢复当前计划"))}${Object.entries(
    data.templates,
@@ -635,13 +714,10 @@ function report() {
         "按当前状态汇总未决事项、验收证据和历史事件。",
       ),
       btn("copyReport", t("Copy handoff", "复制交接"), "copy") +
-        btn(
-          "saveReport",
-          t("Export Markdown", "导出 Markdown"),
-          "down",
-          "primary",
-        ),
+        btn("saveReport", t("Export Markdown", "导出 Markdown"), "down") +
+        btn("saveHtml", t("Export HTML", "导出 HTML"), "down", "primary"),
     ) +
+    `<p class="handoff-reminder">${t("HTML opens offline and includes prior evidence. Review the full history before sharing.", "HTML 可离线打开，内含历史证据。分享前请检查完整记录。")}</p>` +
     `<div class="grid"><div class="card pad"><h2>${t("Event timeline", "事件时间线")}</h2>${
       data.state.history
         .slice()
@@ -774,15 +850,33 @@ function render() {
     )
       .map(([k, v]) => option(k, (k === "main" ? "" : "· ") + v, k === key))
       .join("")}</select>`;
+  if (page === "edit") draftPending = false;
   $("#content").innerHTML =
     '<div id="pageError" class="error" role="alert"></div>' +
+    `<div class="flow-notice" id="changedNotice" ${outdated ? "" : "hidden"}><strong>${t("Progress changed in another window or terminal.", "其他窗口或终端更新了进度。")}</strong>${btn("sync", t("Refresh status", "刷新状态"), "refresh")}</div>` +
+    recoveryBanner() +
     { board, edit: editor, report, usage, library }[page]();
   if (page === "board") {
+    window.FlowResume.mount($("#resume"), {
+      data,
+      language,
+      onTask: openTask,
+      onReport: () => action("page", "report").catch(error),
+    });
     if (boardView === "graph") mountGraph();
     else showQueue();
   }
   if (page === "library") showNotes();
-  if (page === "edit") mountEditor();
+  if (page === "edit") {
+    mountEditor();
+    showDraftStatus();
+  }
+}
+function openTask(id) {
+  page = "board";
+  filter = taskQuery = "";
+  chooseTask(id);
+  $("#detail").focus({ preventScroll: true });
 }
 function chooseTask(id) {
   const fromGraph = boardView === "graph";
@@ -815,6 +909,14 @@ async function transition(action, note = "", evidence = []) {
   );
 }
 async function action(act, val) {
+  if (act === "sync") return loadPlan(true);
+  if (act === "discardDraft" && confirmReplace()) {
+    window.FlowDrafts.clear(draftScope());
+    draftPending = false;
+    editText = null;
+    render();
+    return;
+  }
   if (act === "setup") {
     modal(
       t("Preview project", "预览当前项目") + " · " + data.setup.folder,
@@ -916,6 +1018,14 @@ async function action(act, val) {
     await copy("codex-flow next --plan .workbench/plans/" + key + ".json");
   }
   if (act === "saveReport") download(handoff(), "handoff.md");
+  if (act === "saveHtml") {
+    const snapshot = data;
+    const result = await api("html-report", {
+      revision: data.state.revision,
+      fingerprint: data.state.plan_fingerprint,
+    });
+    if (snapshot === data) download(result.html, "handoff.html", "text/html");
+  }
   if (["create", "check", "export"].includes(act)) {
     const invalid = $("#invalid"),
       draft = editText,
@@ -1026,6 +1136,7 @@ document.addEventListener("input", (e) => {
   const { id, value } = e.target;
   if (id === "json") {
     editText = value;
+    persistDraft();
     scheduleValidation();
   }
   if (id === "search") {
@@ -1059,7 +1170,7 @@ function confirmReplace() {
   );
 }
 window.addEventListener("beforeunload", (e) => {
-  if (hasEdits()) {
+  if (hasEdits() && !draftPending) {
     e.preventDefault();
     e.returnValue = true;
   }
@@ -1136,6 +1247,7 @@ document.addEventListener("change", async (e) => {
             ),
           );
         editText = JSON.stringify(parsed, null, 2);
+        persistDraft();
         formTask = "";
         if (page === "edit") render();
         alertUser(
@@ -1200,6 +1312,7 @@ document.addEventListener("change", async (e) => {
       null,
       2,
     );
+    persistDraft();
     formTask = "";
     render();
   }
@@ -1247,12 +1360,8 @@ const finder = window.FlowQuick.install({
       pages,
     },
   onSelect({ type, value }) {
-    if (type === "task") {
-      page = "board";
-      filter = taskQuery = "";
-      chooseTask(value);
-      $("#detail").focus({ preventScroll: true });
-    } else if (type === "graph") {
+    if (type === "task") openTask(value);
+    else if (type === "graph") {
       boardView = "graph";
       action("page", "board").catch(error);
     } else if (type === "page") action("page", value).catch(error);
@@ -1262,4 +1371,6 @@ const finder = window.FlowQuick.install({
 $("#quickOpen").onclick = () => finder.open();
 $("#refresh").innerHTML = icon("refresh");
 $("#refresh").onclick = () => loadPlan(true);
+window.addEventListener("focus", checkRevision);
+document.addEventListener("visibilitychange", checkRevision);
 loadPlan();

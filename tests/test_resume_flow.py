@@ -1,0 +1,87 @@
+"""Exercise the catalog and handoff from both public entry points."""
+
+from contextlib import chdir, redirect_stdout
+import io
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+from workbench import core
+from workbench.__main__ import main
+from workbench.server import Project
+
+
+def run_cli(*args):
+    output = io.StringIO()
+    with redirect_stdout(output):
+        main(list(args))
+    return output.getvalue()
+
+
+class ResumeFlowTests(unittest.TestCase):
+    def setUp(self):
+        directory = self.enterContext(tempfile.TemporaryDirectory())
+        self.root = Path(directory).resolve()
+        self.enterContext(chdir(self.root))
+        self.demo = Project(core.DEFAULT, setup_root=self.root)
+        self.data = self.demo.handle("data", {"language": "en"})
+        self.request = {
+            "language": "en",
+            "key": "main",
+            "revision": 0,
+            "fingerprint": self.data["state"]["plan_fingerprint"],
+        }
+
+    def test_catalog_and_html_do_not_initialize_a_project(self):
+        self.assertEqual(json.loads(run_cli("plans", "--json")), {"plans": [], "skipped": 0})
+        exported = self.demo.handle("html-report", self.request)["html"]
+        self.assertIn(self.data["plan"]["title"], exported)
+        self.assertIn("Workflow readiness review", run_cli("report", "--lang", "en"))
+        self.assertEqual(
+            exported.strip(), run_cli("report", "--lang", "en", "--format", "html").strip()
+        )
+        self.assertFalse((self.root / ".workbench").exists())
+
+    def test_session_survives_language_and_revision_but_not_restart(self):
+        first = self.data["draft_session"]
+        run_cli("start", "map")
+        after = self.demo.handle("data", {"language": "zh"})
+        self.assertEqual(first, after["draft_session"])
+        self.assertNotEqual(first, Project(core.DEFAULT).handle("data", {})["draft_session"])
+        self.assertEqual(
+            self.demo.handle("revision", {}),
+            {"revision": 1, "fingerprint": self.request["fingerprint"]},
+        )
+        self.assertNotIn(
+            first, self.demo.handle("html-report", {**self.request, "revision": 1})["html"]
+        )
+
+    def test_stale_exports_refuse_to_mix_revisions(self):
+        for extra in ({"revision": False}, {"revision": 1}, {"fingerprint": "wrong"}):
+            with self.subTest(extra), self.assertRaises(ValueError):
+                self.demo.handle("html-report", {**self.request, **extra})
+        run_cli("start", "map")
+        with self.assertRaises(ValueError):
+            self.demo.handle("html-report", self.request)
+        run_cli("finish", "map", "--note", "Checked the plan", "--evidence", "planner.py:5")
+        html = self.demo.handle("html-report", {**self.request, "revision": 2})["html"]
+        self.assertIn("planner.py:5", html)
+        self.assertIn("Revision 2", html)
+
+    def test_copy_has_its_own_state_and_cli_export(self):
+        copy = self.demo.handle("create", {"plan": self.data["plan"], "language": "en"})
+        catalog = json.loads(run_cli("plans", "--json"))
+        self.assertEqual(len(catalog["plans"]), 1)
+        self.assertEqual(copy["key"], catalog["plans"][0]["key"])
+        path = catalog["plans"][0]["path"]
+        run_cli("start", "map", "--plan", path)
+        self.assertIn("进行中 1", run_cli("plans", "--lang", "zh"))
+        self.assertEqual(self.demo.handle("revision", {})["revision"], 0)
+        run_cli("report", "--format", "html", "--out", "report.html", "--plan", path)
+        report = Path("report.html")
+        before = report.read_bytes()
+        self.assertIn(b"Revision 1", before)
+        with self.assertRaises(FileExistsError):
+            run_cli("report", "--out", "report.html")
+        self.assertEqual(report.read_bytes(), before)

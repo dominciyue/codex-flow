@@ -1,0 +1,196 @@
+import copy
+from html.parser import HTMLParser
+import unittest
+
+from workbench import core, htmlreport, state
+
+
+class Page(HTMLParser):
+    """Inspect the resulting elements, including anything injected by input."""
+
+    def __init__(self, source):
+        super().__init__()
+        self.tags = []
+        self.ids = []
+        self.links = []
+        self.feed(source)
+        self.close()
+
+    def handle_starttag(self, tag, attrs):
+        self.tags.append((tag, dict(attrs)))
+        for name, value in attrs:
+            if name == "id":
+                self.ids.append(value)
+            if name == "href":
+                self.links.append(value)
+
+
+class HtmlReportTests(unittest.TestCase):
+    def setUp(self):
+        self.plan = core.read_plan(core.DEFAULT)
+        self.display = core.read_plan(core.DEMO_EN)
+        self.snapshot = state.initial(self.plan)
+
+    def apply(self, *args):
+        self.snapshot = state.transition(self.plan, self.snapshot, *args)
+
+    def english(self):
+        return htmlreport.render(self.plan, self.snapshot, "en", display=self.display)
+
+    def test_demo_translation_keeps_original_state_and_schedule(self):
+        self.apply("map", "start")
+        self.apply("map", "finish", "Verified", ["workbench/planner.py:12"])
+        self.apply("sources", "start")
+        self.apply("sources", "block", "缺少来源")
+        self.apply("sample", "start")
+        self.display["max_parallel"] = 1
+        self.display["tasks"].reverse()
+        for task in self.display["tasks"]:
+            task["depends_on"] = []
+            task["writes"] = ["overlap"]
+        inputs = (self.plan, self.snapshot, self.display)
+        before = copy.deepcopy(inputs)
+        html = self.english()
+        self.assertEqual(html, self.english())
+        self.assertEqual(inputs, before)
+        self.assertTrue(html.endswith("\n"))
+        for text in (
+            '<html lang="en">',
+            self.display["title"],
+            "Revision 5",
+            "1/8",
+            "Parallel limit · 6",
+            "Waiting for Verify usage totals",
+            "workbench/planner.py:12",
+            "缺少来源",
+            "Blocked",
+            "In progress",
+            "Test the scheduler",
+            "Acceptance criteria",
+        ):
+            self.assertIn(text, html)
+        self.assertNotIn(self.plan["title"], html)
+        batch = html.split('<section id="next">')[1].split("</section>")[0]
+        self.assertEqual(Page(batch).links, ["#task-4"])
+        zh = htmlreport.render(self.plan, self.snapshot)
+        for text in (
+            'lang="zh-CN"',
+            "交接记录",
+            "等待 核对统计口径",
+            "阻塞与进行中",
+            "已完成与证据",
+        ):
+            self.assertIn(text, zh)
+
+    def test_static_page_has_only_resolvable_fragment_links(self):
+        html = self.english()
+        self.assertIn("default-src 'none'", html)
+        self.assertIn("@media print", html)
+        self.assertIn("No events yet.", html)
+        page = Page(html)
+        self.assertEqual(len(set(page.ids)), len(page.ids))
+        self.assertIn("#history", page.links)
+        self.assertIn("#top", page.links)
+        for link in page.links:
+            self.assertTrue(link.startswith("#"))
+            self.assertIn(link[1:], page.ids)
+        self.assertIn(("details", {"id": "history"}), page.tags)
+        for tag, attrs in page.tags:
+            self.assertNotIn(tag, ("script", "link", "img", "iframe", "form", "object", "base"))
+            self.assertNotIn("src", attrs)
+            self.assertFalse(any(k.startswith("on") for k in attrs))
+
+    def test_untrusted_text_and_extensions_never_create_markup(self):
+        payload = """</title><script>alert("x")</script><img src=x onerror='x'>&#60;"""
+        self.plan["title"] = self.plan["goal"] = payload
+        task = self.plan["tasks"][0]
+        task.update(title=payload, objective=payload, acceptance=[payload])
+        self.plan["custom"] = task["custom"] = "private-extension"
+        self.snapshot = state.initial(self.plan)
+        self.apply("map", "start")
+        self.apply("map", "finish", payload, [payload, "javascript:alert(1)"])
+        self.snapshot["history"][0]["at"] = payload
+        self.snapshot["history"][0]["extra"] = "private-extension"
+        self.snapshot["tasks"]["map"]["custom"] = "private-extension"
+        self.snapshot["custom"] = "private-extension"
+        html = htmlreport.render(self.plan, self.snapshot)
+        self.assertIn("&lt;/title&gt;&lt;script&gt;alert(&quot;x&quot;)", html)
+        self.assertIn("&#x27;x&#x27;&gt;&amp;#60;", html)
+        self.assertNotIn("<script", html)
+        self.assertNotIn("<img", html)
+        self.assertNotIn("private-extension", html)
+        self.assertNotIn(self.snapshot["plan_fingerprint"], html)
+        self.assertNotIn(task["reads"][0], html)
+        self.assertTrue(all(link.startswith("#") for link in Page(html).links))
+
+    def test_absolute_paths_removed_including_history_and_display(self):
+        self.display["title"] = "From /Users/hidden-name/notes.txt"
+        self.display["tasks"][1]["acceptance"] = [r"See \\hidden-host\share\x.txt"]
+        self.apply("map", "start")
+        self.apply(
+            "map",
+            "finish",
+            r"Log C:\Hidden Folder\hidden-file.log",
+            [
+                "file:///tmp/hidden-uri.txt",
+                "测试：/home/hidden-account/log",
+                "workbench/core.py:42",
+                "python -m unittest tests.test_state",
+            ],
+        )
+        self.apply("map", "reopen", "See D:/hidden-folder/a.txt")
+        html = self.english()
+        self.assertNotIn("hidden-", html)
+        self.assertNotIn("Hidden Folder", html)
+        self.assertIn("workbench/core.py:42", html)
+        self.assertIn("python -m unittest tests.test_state", html)
+        self.assertIn("Downstream reset", html)
+        self.assertIn("plan-test", html.split("<details")[1])
+        self.assertNotIn("workbench/core.py:42", html.split("<details")[0])
+
+    def test_capacity_file_conflicts_and_completion(self):
+        plan = self.display
+        plan["max_parallel"] = 1
+        self.plan = plan
+        self.snapshot = state.initial(plan)
+        self.apply("map", "start")
+        html = htmlreport.render(plan, self.snapshot)
+        self.assertIn("Parallel capacity reached", html)
+        self.assertIn("No tasks can start right now.", html)
+        plan["max_parallel"] = 2
+        plan["tasks"][0].update(role="build", writes=["workbench/usage.py"])
+        self.snapshot = state.initial(plan)
+        self.apply("map", "start")
+        html = htmlreport.render(plan, self.snapshot)
+        self.assertIn("File conflict with Map task dependencies", html)
+        plan["tasks"] = plan["tasks"][:1]
+        self.snapshot = state.initial(plan)
+        self.apply("map", "start")
+        self.apply("map", "finish", "Passed", ["exit 0"])
+        html = htmlreport.render(plan, self.snapshot)
+        self.assertIn("All tasks are complete.", html)
+        self.assertIn("100%", html)
+        self.assertNotIn("Acceptance criteria", html)
+
+    def test_snapshot_must_match_original_even_with_display(self):
+        with self.assertRaises(ValueError):
+            htmlreport.render(self.display, self.snapshot, "zh", display=self.plan)
+
+    def test_legacy_events_and_untrusted_translation(self):
+        self.apply("sample", "start")
+        self.apply("sample", "finish", "Checked", ["usage.py:5"])
+        for event in self.snapshot["history"]:
+            del event["reset"], event["evidence"]
+        self.display["goal"] = "Line 1\r\nLine 2\x00\u202e"
+        task = self.display["tasks"][0]
+        task["title"] = '<a href="#done">misleading</a>'
+        task["objective"] = "Local copy https://untrusted.invalid/bad\nRead this too"
+        task["acceptance"] = ["<style>body{display:none}</style>"]
+        html = self.english()
+        self.assertIn("Line 1\nLine 2</p>", html)
+        self.assertIn("Waiting for &lt;a href=&quot;#done&quot;", html)
+        self.assertIn("Local copy […]\nRead this too", html)
+        self.assertIn("&lt;style&gt;body{display:none}&lt;/style&gt;", html)
+        self.assertEqual(html.count("<style>"), 1)
+        self.assertEqual(html.count("usage.py:5"), 1)
+        self.assertIn("Checked", html.split("<details")[1])

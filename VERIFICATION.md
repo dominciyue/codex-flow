@@ -10,6 +10,8 @@ ruff format --check .
 node --check web/app.js
 node --check web/plan-form.js
 node --check web/quick.js
+node --check web/resume.js
+node tests/browser_drafts.js
 python experiments/benchmark.py
 python -m build
 python scripts/smoke_install.py
@@ -41,6 +43,10 @@ With Playwright CLI available, open the fresh demo in a test session and run `pl
 For the first-run flow, start in a temporary copy of the [three-file project](docs/share/README.md#demo-files). Preview and cancel, check that no plan exists, then preview again and confirm. Record the README review. Check that `next` shows the remaining two independent tasks and `brief` selects the first. Save a copy in the editor, reload it, and switch to the main plan to verify that the original evidence is intact.
 
 With the main plan and its saved copy available, run `playwright-cli run-code --filename=scripts/check_plan_switch.js` from a fresh board. It delays responses to check that the latest selection wins and typing during a switch preserves the new draft.
+
+Use `playwright-cli run-code --filename=scripts/check_recovery.js` on the fresh board to exercise reload, language changes and discarding a draft in an isolated tab. Test a running task, update its state in a terminal, then return to the board and refresh when prompted. The updated shortcut should open the next task and the editor should retain any new input.
+
+Export HTML from the dashboard and from `codex-flow report --format html --lang en --out handoff.html` at the same revision and language. Compare the two files. Open the downloaded page offline to check progress, internal navigation, expanded history and print layout. The file can contain private notes and historical evidence.
 
 ## Scope of the local release check
 

@@ -79,6 +79,29 @@
 #schedule {
   overflow-wrap: anywhere;
 }
+.flow-notice:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  background: #fff7e4;
+  color: #744913;
+  border: 1px solid #ecdbb3;
+  border-radius: 12px;
+}
+#draftStatus:not(:empty) {
+  font-size: 13px;
+  margin-block: 10px;
+  color: var(--green);
+}
+.handoff-reminder {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 18px;
+}
 @media (max-width: 960px) {
   #quickOpen span {
     display: none;

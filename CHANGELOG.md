@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.4.0
+
+- Reopen a project to see the last recorded action and jump to active work, a blocker, the next task or the final handoff. Returning to a tab checks for progress made elsewhere and offers a refresh.
+- Recover form edits and incomplete JSON after reloading the same tab. Recovery depends on session storage and the same running server. Use **Save as new plan** or export JSON for a durable copy.
+- List the main plan and dashboard copies with [`codex-flow plans`](docs/plans.md). Each entry includes progress and the command to inspect its next batch.
+- Export a [printable offline handoff](docs/html-report.md) from the dashboard or with `report --format html`. Choose English or Chinese with `--lang`. Markdown remains the default. Existing plans and progress files need no migration.
+
 ## 1.3.0
 
 - Run `codex-flow` to open the local board on a free port. Preview the current project's review tasks, adjust parallelism and confirm before saving the first plan. Use `serve --root PATH` for another project.

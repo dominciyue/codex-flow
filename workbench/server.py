@@ -11,7 +11,7 @@ import time
 import webbrowser
 import secrets
 from urllib.parse import urlsplit
-from . import bootstrap, core, state, planner, usage, experiments
+from . import bootstrap, core, state, planner, usage, experiments, htmlreport
 from .messages import diagnostic
 
 STATIC = {
@@ -25,6 +25,9 @@ STATIC = {
     "/quick.js": "quick.js",
     "/quick.css": "quick.css",
     "/start.css": "start.css",
+    "/drafts.js": "drafts.js",
+    "/resume.js": "resume.js",
+    "/resume.css": "resume.css",
 }
 TYPES = {
     ".html": "text/html",
@@ -56,6 +59,8 @@ class Project:
             and state_file is None
         )
         self._preview = None
+        # Public namespace for this server's per-tab drafts. It grants no permissions.
+        self.draft_session = secrets.token_hex(16)
         self.state_file = state_file or (
             workspace / "demo.state.json"
             if self.plan_file == core.DEFAULT
@@ -231,15 +236,20 @@ class Project:
             )
             if op == "brief":
                 return {"text": core.task_prompt(display, s, data.get("task"), lang)}
-            if op == "action":
-                if dest is None:
-                    raise ValueError("状态文件无效")
+            if op == "revision":
+                return {"revision": s["revision"], "fingerprint": s["plan_fingerprint"]}
+            if op in ("html-report", "action"):
                 if (
                     type(data.get("revision")) is not int
                     or data["revision"] != s["revision"]
                     or data.get("fingerprint") != s["plan_fingerprint"]
                 ):
                     raise ValueError("该计划已更新，请刷新后检查最新状态")
+                if op == "html-report":
+                    return {"html": htmlreport.render(plan, s, lang, display=display)}
+            if op == "action":
+                if dest is None:
+                    raise ValueError("状态文件无效")
                 updated = state.transition(
                     plan,
                     s,
@@ -264,6 +274,7 @@ class Project:
             dashboard = core.dashboard(plan, s, lang, display)
             return dict(
                 key=key,
+                draft_session=self.draft_session,
                 choices=choices,
                 notes=self.notes,
                 notes_en=self.notes_en,

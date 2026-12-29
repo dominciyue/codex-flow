@@ -63,7 +63,7 @@ include = [
     "/workbench/*.py", "/flow_mcp.py", "/web", "/library", "/recipes",
     "/examples/plan.json", "/examples/plan.en.json", "/examples/review.en.json",
     "/examples/usage-demo.jsonl", "/schema", "/experiments", "/tests/*.py",
-    "/playbooks", "/scripts/*.py", "/scripts/check_dashboard.js", "/docs", "/README*.md", "/CONTRIBUTING.md",
+    "/playbooks", "/scripts/*.py", "/scripts/check_*.js", "/tests/browser_drafts.js", "/docs", "/README*.md", "/CONTRIBUTING.md",
     "/SECURITY.md", "/Start.cmd", "/CHANGELOG.md", "/VERIFICATION.md", "/action.yml",
 ]
 exclude = ["**/__pycache__", "*.pyc", "*.state.json", "*.lock", "*.log", ".workbench"]

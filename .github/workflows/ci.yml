@@ -58,8 +58,11 @@ jobs:
       - run: node --check web/app.js
       - run: node --check web/plan-form.js
       - run: node --check web/quick.js
+      - run: node --check web/resume.js
+      - run: node tests/browser_drafts.js
       - run: node --check scripts/check_dashboard.js
       - run: node --check scripts/check_plan_switch.js
+      - run: node --check scripts/check_recovery.js
       - name: Exercise this repository's composite action
         id: plan
         uses: ./

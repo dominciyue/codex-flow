@@ -1,0 +1,65 @@
+# Find a local plan
+
+Run `codex-flow plans` in your project to see which plans have work in
+progress. Each summary includes a command you can copy to inspect the
+[next batch](next.md).
+
+```text
+codex-flow plans [--root DIR] [--lang en|zh] [--json]
+```
+
+For example, a project with a main plan and a dashboard plan might show
+
+```text
+main · Review the workflow planner · Completed 1/4 · Running 1 · Blocked 0 · Revision 3
+  codex-flow next --plan .workbench/plan.json
+0123456789abcdef · Review tests · Completed 0/3 · Running 0 · Blocked 1 · Revision 2
+  codex-flow next --plan .workbench/plans/0123456789abcdef.json
+```
+
+Run the printed commands from the selected project directory. If you used
+`--root` from another directory, change to that project first. Use
+`--lang zh` for Simplified Chinese labels. Plan titles keep their original
+language.
+
+## What gets listed
+
+The selected directory defaults to the current directory. The main
+[plan](plan-format.md) at `.workbench/plan.json` appears first when available.
+Dashboard plans follow in key order. Each filename in `.workbench/plans/`
+must contain exactly 16 lowercase hexadecimal digits followed by `.json`.
+The command never searches parent directories, scans subfolders for plans,
+or falls back to the bundled demo.
+
+Each plan uses the adjacent state file with the suffix `.state.json`.
+Missing state means revision zero, with all tasks pending. The command
+creates no files, starts no tasks and makes no network requests.
+
+## JSON and skipped entries
+
+```sh
+codex-flow plans --root . --json
+```
+
+The result has a `plans` array and a `skipped` count. Each row has `key`,
+project-relative `path`, display `title`, state `revision`, task counts
+(`completed`, `total`, `running`, `blocked`) and `batch`. The batch contains
+task IDs in scheduler order and can be empty. An empty project returns
+`{"plans": [], "skipped": 0}`.
+
+Check `skipped` before relying on the list. A damaged plan, mismatched state
+or unreadable file omits that plan and adds one to the count. An unsafe or
+inaccessible directory counts once. Use real directories and regular files
+without symbolic links, hard links or Windows reparse points. Check the
+main plan with [the offline doctor](doctor.md) and back up any saved state
+before repairing a plan.
+
+To bound the scan, the command skips the saved-plans directory as a unit if
+it contains more than 16,384 entries. Otherwise it checks the first 256
+matching filenames in sorted order and counts each additional match as
+skipped. Individual plan and state files are limited to 8 MiB each.
+
+Both output formats omit goals, task details, notes, evidence, history and
+raw errors. The command skips plans with terminal controls in their titles,
+replaces words containing slashes or backslashes with an ellipsis and limits
+display titles to 80 characters. Review titles and task IDs before sharing.

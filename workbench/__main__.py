@@ -19,6 +19,8 @@ from . import (
     bootstrap,
     doctor,
     nextstep,
+    catalog,
+    htmlreport,
     graph,
     receipts,
     __version__,
@@ -32,6 +34,12 @@ def parser():
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
+    plans = sub.add_parser(
+        "plans", help="Find the main plan and dashboard copies in this project"
+    )
+    plans.add_argument("--root", type=Path, default=Path.cwd())
+    plans.add_argument("--language", "--lang", choices=("en", "zh"), default="en")
+    plans.add_argument("--json", action="store_true")
     diag = sub.add_parser("doctor", help="Check local setup and project readiness offline")
     diag.add_argument("--root", type=Path, default=Path.cwd())
     diag.add_argument("--json", action="store_true", help="Print machine-readable diagnostics")
@@ -109,7 +117,10 @@ def parser():
                 required=True,
                 help="Verifiable evidence (repeatable)",
             )
-    project("report", "Export a Markdown handoff").add_argument("--out", type=Path)
+    report = project("report", "Export a Markdown or standalone HTML handoff")
+    report.add_argument("--out", type=Path, help="New file (default: stdout)")
+    report.add_argument("--format", choices=("markdown", "html"), default="markdown")
+    report.add_argument("--language", "--lang", choices=("en", "zh"))
     diagram = project("graph", "Export a dependency diagram with current task statuses")
     diagram.add_argument("--format", choices=("mermaid", "markdown", "dot"), default="mermaid")
     diagram.add_argument("--out", type=Path, help="New file for the diagram (default: stdout)")
@@ -186,6 +197,10 @@ def main(argv=None):
         if not a.root.is_dir():
             raise ValueError("Choose an existing project directory with --root.")
         a.setup_root = a.root if a.plan is None and a.state is None else None
+    if a.cmd == "plans":
+        result = catalog.list_plans(a.root, language=a.language)
+        output(result if a.json else catalog.render(result, language=a.language))
+        return 0
     if a.cmd == "doctor":
         result = doctor.diagnose(a.root, require_dispatch=a.require_dispatch)
         output(result if a.json else doctor.render(result))
@@ -310,11 +325,20 @@ def main(argv=None):
             receipt = receipts.load(a.file, plan, s)
             output(receipt if a.json else receipts.render(receipt))
         elif a.cmd in ("graph", "report"):
-            text = (
-                graph.render(plan, s, format=a.format)
-                if a.cmd == "graph"
-                else core.report(plan, s)
-            )
+            if a.cmd == "graph":
+                text = graph.render(plan, s, format=a.format)
+            else:
+                display = (
+                    core.read_plan(core.DEMO_EN)
+                    if a.plan == core.DEFAULT and a.language == "en"
+                    else plan
+                )
+                if a.format == "html":
+                    text = htmlreport.render(plan, s, a.language, display=display)
+                else:
+                    info = planner.analyze(plan)
+                    current = core.schedule(plan, s, info, language=a.language, display=display)
+                    text = core.report(display, s, a.language, info=info, current=current)
             if a.out:
                 if a.out.resolve() == path.resolve():
                     raise ValueError("Choose an output separate from the state file.")
