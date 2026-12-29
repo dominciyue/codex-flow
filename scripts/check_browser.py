@@ -1,8 +1,11 @@
-"""Run the local board's Playwright checks with disposable plans and no model calls."""
+"""Check the board and a temporary copy of the public demo without model calls."""
 
 from __future__ import annotations
 
 import argparse
+from contextlib import contextmanager
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 import subprocess
 import sys
@@ -12,8 +15,26 @@ import threading
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class StaticFiles(SimpleHTTPRequestHandler):
+    def log_message(self, format, *args):
+        pass
+
+
+@contextmanager
+def serve(host):
+    with host:
+        thread = threading.Thread(target=host.serve_forever, daemon=True)
+        thread.start()
+        try:
+            yield f"http://127.0.0.1:{host.server_port}/"
+        finally:
+            host.shutdown()
+            thread.join(timeout=5)
+
+
 def main():
     sys.path.insert(0, str(ROOT))
+    from scripts import build_site
     from workbench import core, server
 
     parser = argparse.ArgumentParser(description=__doc__)
@@ -23,25 +44,27 @@ def main():
         root = Path(tmp).resolve()
         project = server.Project(core.DEFAULT, setup_root=root)
         copy = project.handle("create", {"plan": core.read_plan(core.DEFAULT)})
-        with server.make_server(project) as host:
-            thread = threading.Thread(target=host.serve_forever, daemon=True)
-            thread.start()
-            try:
-                subprocess.run(
-                    [
-                        "node",
-                        ROOT / "scripts/check_browser.js",
-                        f"http://127.0.0.1:{host.server_port}/",
-                        copy["key"],
-                        args.channel or "",
-                    ],
-                    check=True,
-                    timeout=180,
-                    cwd=ROOT,
-                )
-            finally:
-                host.shutdown()
-                thread.join(timeout=5)
+        # Match the GitHub Pages subdirectory, including language switches and links.
+        public = root / "public"
+        build_site.build(public / "codex-flow")
+        files = partial(StaticFiles, directory=str(public))
+        with (
+            serve(server.make_server(project)) as board,
+            serve(ThreadingHTTPServer(("127.0.0.1", 0), files)) as site,
+        ):
+            subprocess.run(
+                [
+                    "node",
+                    ROOT / "scripts/check_browser.js",
+                    board,
+                    copy["key"],
+                    args.channel or "",
+                    site + "codex-flow/",
+                ],
+                check=True,
+                timeout=180,
+                cwd=ROOT,
+            )
         # Only the final test submits evidence. The saved copy must be untouched.
         snapshot = project.current("main")[1]
         assert snapshot["revision"] == 5

@@ -65,7 +65,7 @@ jobs:
       - run: node --check scripts/check_site.js
       - run: python scripts/build_site.py
       - run: node tests/browser_drafts.js
-      - name: Test the local board in headless Chrome
+      - name: Test the local board and public planner in headless Chrome
         run: |
           npm install --prefix "$RUNNER_TEMP/board" --no-save --no-package-lock --ignore-scripts --no-audit --no-fund playwright@1.66.1
           NODE_PATH="$RUNNER_TEMP/board/node_modules" python scripts/check_browser.py --channel chrome

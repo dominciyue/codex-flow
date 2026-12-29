@@ -13,7 +13,14 @@ async (home) => {
   const fits = async () => check(await page.evaluate(() =>
     document.documentElement.scrollWidth <= innerWidth), "Overflow at " + page.viewportSize().width);
   try {
-    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    // A separate clipboard per document keeps these checks away from the desktop.
+    await context.addInitScript(() => {
+      let copied = "";
+      Object.defineProperty(navigator, "clipboard", {value: {
+        writeText: async value => { copied = value; },
+        readText: async () => copied,
+      }});
+    });
     for (const [lang, width] of [["",1440],["zh/",390],["",320],["zh/",800]]) {
       await page.setViewportSize({width,height:930});
       await page.goto(root + lang);

@@ -5,7 +5,7 @@ const fs = require("node:fs");
 const path = require("node:path");
 const vm = require("node:vm");
 const { chromium } = require("playwright");
-const [url, copy, channel] = process.argv.slice(2);
+const [url, copy, channel, site] = process.argv.slice(2);
 
 async function verifySave(page) {
   const control = (name) => page.locator(`[data-review="${name}"]`);
@@ -45,16 +45,18 @@ async function verifySave(page) {
 
 async function main() {
   assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/$/);
+  assert.match(site, /^http:\/\/127\.0\.0\.1:\d+\/codex-flow\/$/);
   assert.match(copy, /^[0-9a-f]{16}$/);
   const browser = await chromium.launch({ channel: channel || undefined });
   try {
-    for (const name of ["dashboard", "capacity", "recovery", "plan_switch", "review", "save"]) {
+    for (const name of ["dashboard", "capacity", "recovery", "plan_switch", "review", "save", "home", "site"]) {
       const page = await browser.newPage({ locale: "en-US" });
       const errors = [];
       page.on("pageerror", (err) => errors.push(err.message));
       try {
-        await page.goto(url);
-        await page.locator("#project").waitFor();
+        const address = name === "home" ? site : name === "site" ? site + "demo/" : url;
+        await page.goto(address);
+        if (address === url) await page.locator("#project").waitFor();
         const filename = path.join(__dirname, "check_" + name + ".js");
         // The CLI checks are standalone function expressions shared with playwright-cli.
         const check = name === "save" ? verifySave

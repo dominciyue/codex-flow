@@ -46,7 +46,7 @@ npm install --no-save --no-package-lock --ignore-scripts playwright@1.66.1
 python scripts/check_browser.py --channel chrome
 ```
 
-Omit `--channel chrome` to use a Playwright-managed Chromium installation. The runner starts a loopback server on an available port, tests the board, saves two synthetic review records and checks the resulting state on disk. It leaves the project and system clipboard untouched. No Codex login or model call is needed.
+Omit `--channel chrome` to use a Playwright-managed Chromium installation. The runner starts two loopback servers on available ports. It saves two synthetic review records, reopens one task and checks the state on disk. It also tests the public site under its deployment path, including language switches, offline schedules and plan downloads. The project and system clipboard stay untouched. No Codex login or model call is needed.
 
 ### Individual checks
 
