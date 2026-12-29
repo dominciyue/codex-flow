@@ -150,6 +150,30 @@ class RecordReviewsTests(unittest.TestCase):
             )
         self.assertEqual(before, self.path.read_bytes())
 
+    def test_storage_checks_all_reviews_against_the_dispatch_snapshot(self):
+        for other, limit in (
+            ({"id": "sample", "depends_on": ["map"]}, 2),
+            ({"id": "sample"}, 1),
+        ):
+            plan = {"tasks": [{"id": "map"}, other], "max_parallel": limit}
+            initial = state.initial(plan)
+            with self.subTest(plan=plan), self.assertRaises(ValueError):
+                state.save_reviews(self.path, plan, initial, [self.first, self.second])
+            self.assertEqual(state.initial(plan), initial)
+            self.assertFalse(self.path.exists())
+
+    def test_six_reviews_validate_the_history_once_per_snapshot(self):
+        records = [dict(self.first, id=f"task-{i}") for i in range(6)]
+        plan = {"tasks": [{"id": row["id"]} for row in records], "max_parallel": 6}
+        initial = state.initial(plan)
+        self.path.write_text(json.dumps(initial), encoding="utf-8")
+        with patch.object(state, "_check_history", wraps=state._check_history) as check:
+            saved = state.save_reviews(self.path, plan, initial, records)
+        self.assertEqual(check.call_count, 2)  # Input and the locked on-disk snapshot.
+        self.assertEqual(saved["revision"], 12)
+        self.assertEqual(state.load(self.path, plan), saved)
+        self.assertEqual(initial, state.initial(plan))
+
     def test_failed_publish_preserves_existing_state_and_cleans_lock(self):
         initial = state.initial(self.plan)
         self.path.write_text(json.dumps(initial), encoding="utf-8")

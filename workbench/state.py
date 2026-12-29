@@ -220,6 +220,22 @@ def statuses(plan, state):
     return out
 
 
+def _check_start(task, snapshot, running, limit):
+    if snapshot["tasks"][task["id"]]["status"] != "pending" or not _deps_done(task, snapshot):
+        raise ValueError("任务未就绪")
+    if len(running) >= limit:
+        raise ValueError("已达到最大并行数")
+    if any(conflict(task, r) for r in running):
+        raise ValueError("任务读写范围冲突")
+
+
+def _check_findings(note, evidence):
+    if not _text(note) or not note.strip():
+        raise ValueError("完成必须提供总结")
+    if not evidence or not _strings(evidence):
+        raise ValueError("完成必须提供非空证据字符串列表")
+
+
 def transition(plan, state, task_id, action, note="", evidence=None):
     by_id, running = _check(plan, state)
     if not all(_text(x) for x in (task_id, action, note)):
@@ -230,20 +246,13 @@ def transition(plan, state, task_id, action, note="", evidence=None):
         raise ValueError("不支持的动作")
     task = by_id[task_id]
     old = state["tasks"][task_id]["status"]
+    descendants = ()
     if action == "start":
-        if old != "pending" or not _deps_done(task, state):
-            raise ValueError("任务未就绪")
-        if len(running) >= plan["max_parallel"]:
-            raise ValueError("已达到最大并行数")
-        if any(conflict(task, r) for r in running):
-            raise ValueError("任务读写范围冲突")
+        _check_start(task, state, running, plan["max_parallel"])
     elif action == "finish":
         if old != "running":
             raise ValueError("只有运行中任务才能完成")
-        if not isinstance(note, str) or not note.strip():
-            raise ValueError("完成必须提供总结")
-        if not evidence or not _strings(evidence):
-            raise ValueError("完成必须提供非空证据字符串列表")
+        _check_findings(note, evidence)
     elif action == "block":
         if old != "running":
             raise ValueError("只有运行中任务才能阻塞")
@@ -261,7 +270,13 @@ def transition(plan, state, task_id, action, note="", evidence=None):
         if any(state["tasks"][x]["status"] == "running" for x in descendants):
             raise ValueError("存在运行中的下游任务，不能重开")
     out = json.loads(json.dumps(state, ensure_ascii=False))
-    out["revision"] = state["revision"] + 1
+    _record(out, task_id, action, note, evidence, descendants)
+    return out
+
+
+def _record(out, task_id, action, note="", evidence=None, descendants=()):
+    """Apply one validated event to a private copy."""
+    out["revision"] += 1
     out["tasks"][task_id]["status"] = _ACTIONS[action][1]
     if action in {"finish", "block", "reopen"}:
         out["tasks"][task_id]["note"] = note
@@ -281,7 +296,6 @@ def transition(plan, state, task_id, action, note="", evidence=None):
             "reset": sorted(descendants) if action == "reopen" else [],
         }
     )
-    return out
 
 
 def _unique_object(pairs):
@@ -340,20 +354,29 @@ def save_reviews(path: Path, plan, snapshot: dict, records: list[dict]) -> dict:
     """Publish verified reviews together, preserving ordinary start/finish history."""
     if not isinstance(records, list) or not 1 <= len(records) <= 6:
         raise ValueError("复核记录无效")
-    tasks = _plan_tasks(plan)
-    updated = snapshot
+    tasks, running = _check(plan, snapshot)
+    seen = set()
+    # A completed review must not free a slot or unlock a dependency for this batch.
     for item in records:
         if (
             not isinstance(item, dict)
             or item.keys() != {"id", "note", "evidence"}
             or not _text(item["id"])
             or item["id"] not in tasks
+            or item["id"] in seen
             or tasks[item["id"]].get("writes")
         ):
             raise ValueError("复核记录无效")
         tid = item["id"]
-        updated = transition(plan, updated, tid, "start")
-        updated = transition(plan, updated, tid, "finish", item["note"], item["evidence"])
+        _check_start(tasks[tid], snapshot, running, plan["max_parallel"])
+        _check_findings(item["note"], item["evidence"])
+        seen.add(tid)
+        running.append(tasks[tid])
+
+    updated = json.loads(json.dumps(snapshot, ensure_ascii=False))
+    for item in records:
+        _record(updated, item["id"], "start")
+        _record(updated, item["id"], "finish", item["note"], item["evidence"])
 
     # No intermediate revision can escape, even if another process updated a
     # different task while the reviewer was checking the last entry.
