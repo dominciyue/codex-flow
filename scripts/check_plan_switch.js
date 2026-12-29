@@ -88,6 +88,12 @@ async (page) => {
   const submit = page.locator('#event [type="submit"]');
   await loadSlowly(async () => {
     await page.locator('#detail [data-val="finish"]').click();
+    const criteria = await page.locator("#detail .checklist li").allTextContents();
+    const shown = await page.locator("#event .checklist li").allTextContents();
+    if (!criteria.length || JSON.stringify(shown) !== JSON.stringify(criteria))
+      throw Error("The completion form does not show the current acceptance criteria");
+    if (!["Save and mark complete", "保存并标记完成"].includes(await submit.innerText()))
+      throw Error("The completion button does not explain the change of status");
     await note.fill("Checked in the original plan");
     await page.locator('#event [name="evidence"]').fill("test.txt:42");
   });

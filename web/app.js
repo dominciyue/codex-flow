@@ -70,7 +70,7 @@ function localize() {
   };
   verbs = {
     start: t("Start task", "开始任务"),
-    finish: t("Submit for review", "提交验收"),
+    finish: t("Review and finish", "核验并完成"),
     block: t("Mark as blocked", "标记阻塞"),
     retry: t("Requeue", "重新排队"),
     reopen: t("Reopen task", "重开任务"),
@@ -759,6 +759,11 @@ function resultReference(id) {
       );
   return `<details class="result-reference"><summary>${title}</summary><p>${tip}</p><pre>${esc(row.answer || row.error)}</pre></details>`;
 }
+function acceptanceCriteria(item) {
+  return `<h3>${t("Acceptance criteria", "验收条件")}</h3><ul class="checklist">${item.acceptance
+    .map((v) => `<li>${icon("check")}<span>${esc(v)}</span></li>`)
+    .join("")}</ul>`;
+}
 function detail() {
   const item = task(selected),
     s = data.statuses[item.id],
@@ -777,7 +782,7 @@ function detail() {
  <h2 id="taskTitle">${esc(item.title)}</h2><p>${esc(item.objective)}</p>
  <dl class="fields"><dt>${t("Depends on", "前置任务")}</dt><dd>${item.depends_on.map((id) => btn("select", task(id).title, "", "link", id)).join("　") || t("None", "无")}</dd>
  <dt>${t("Reads", "读取范围")}</dt><dd>${files(item.reads) || t("Unspecified", "未指定")}</dd><dt>${t("Writes", "写入范围")}</dt><dd>${files(item.writes) || t("Read only", "只读")}</dd></dl>
- <div class="divider"></div><h3>${t("Acceptance criteria", "验收条件")}</h3><ul class="checklist">${item.acceptance.map((v) => `<li>${icon("check")}<span>${esc(v)}</span></li>`).join("")}</ul>
+ <div class="divider"></div>${acceptanceCriteria(item)}
  ${r.note ? `<div class="hint"><b>${t("Latest update", "最近记录")}</b><p>${esc(r.note)}</p>${r.evidence.map((v) => "<p>· " + esc(v) + "</p>").join("")}</div>` : ""}
  ${data.wait[item.id] ? '<div class="hint">' + esc(data.wait[item.id]) + "</div>" : ""}
  ${reviewedResult(item.id) ? btn("reviewTask", loadedReceipt.stale ? t("Review earlier result", "复核此前结果") : t("Review result", "复核结果"), "review", "link", item.id) : ""}
@@ -1589,13 +1594,17 @@ async function action(act, val) {
   }
   if (act === "act") {
     if (val === "start" || val === "retry") return transition(val);
+    const confirm = val === "finish"
+      ? t("Save and mark complete", "保存并标记完成")
+      : t(verbs[val], "确认" + verbs[val]);
     modal(
       verbs[val] + " · " + task(selected).title,
       `<form id="event">${val === "reopen" ? `<div class="warn hint">${t("Reopening resets the status and current evidence of all downstream tasks. Event history is kept. You cannot reopen while any downstream task is running.", "此操作会重置所有下游任务的状态与当前证据，历史事件仍会保留。有下游任务进行中时无法重开。")}</div>` : ""}
+   ${val === "finish" ? acceptanceCriteria(task(selected)) : ""}
    ${val === "finish" || val === "block" ? resultReference(selected) : ""}
    <label class="field">${val === "finish" ? t("Review summary", "验收总结") : t("Reason", "原因")}<textarea required rows="3" name="note"></textarea></label>
    ${val === "finish" ? `<label class="field">${t("Verifiable evidence (one item per line)", "可复核证据（每行一条）")}<textarea required rows="4" name="evidence" placeholder="${t("Files and line numbers, commands and exit codes, sources…", "文件与行号、命令及退出码、引用来源…")}"></textarea></label>` : ""}
-   <button type="submit" class="primary">${t(verbs[val], "确认" + verbs[val])}</button></form>`,
+   <button type="submit" class="primary">${confirm}</button></form>`,
     );
     bindEventForm(val);
   }

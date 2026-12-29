@@ -20,8 +20,8 @@ codex-flow
 ```
 
 1. Select **Preview project**. Check the filenames and parallel limit, then choose **Create plan**. This creates `.workbench/plan.json` once. If you already have a plan, the board opens it directly.
-2. Open **Wave briefs**. When several tasks are ready, select a task and choose **Copy this brief**. Give each reviewer just their own instructions. Starting a task on the board only records progress.
-3. Check each answer against the acceptance criteria. Record your summary and a file reference or test result, then open **Handoff** to see what passed and what still needs work.
+2. Open **Wave briefs**. Select each task and choose **Copy this brief**. Give each reviewer their instructions, then choose **Start task** on the board to mark the task in progress. This button never launches an agent.
+3. Open the running task and check the answer against its acceptance criteria. Enter your summary and a file reference or test result. Confirming marks that task complete. Open **Handoff** to see what still needs work.
 
 [![Two answers ready to review, one timeout and the evidence behind a finding](docs/images/review.png)](docs/share/review.md)
 
@@ -35,6 +35,15 @@ python -m workbench
 ```
 
 To open a project from the ZIP, run `python -m workbench serve --root "/path/to/project" --port 0 --open`. With the installed CLI, use `codex-flow serve --root "/path/to/project" --port 0 --open`. Press Ctrl+C to stop the server.
+
+</details>
+
+<details>
+<summary>Update an existing installation without losing your place</summary>
+
+Save or export unfinished plans and copy any unsaved review notes before stopping the server. Back up your project's `.workbench` folder. If you use custom `--plan` or `--state` files, keep those together too.
+
+Install the new wheel in the same environment or extract the new ZIP to a separate folder. Reopen the original project and select your plan from the top menu. Check its progress in **Handoff** before resuming. Skip `init` for an existing plan.
 
 </details>
 
