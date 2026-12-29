@@ -32,7 +32,8 @@ async (board) => {
         page.locator("[data-act=briefs]").click(),
       ]);
       const body = request.postDataJSON();
-      if (body.revision !== plan.state.revision || body.fingerprint !== plan.state.plan_fingerprint)
+      if (body.revision !== plan.state.revision || body.fingerprint !== plan.state.plan_fingerprint ||
+          body.draft_session !== plan.draft_session)
         throw Error("Batch preview did not use the displayed plan revision");
       const items = (await (await request.response()).json()).briefs;
       const picker = page.locator("#briefTask");

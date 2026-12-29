@@ -172,7 +172,12 @@ async function api(op, extra = {}) {
     r = await fetch("/api/" + op, {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Flow": "local" },
-      body: JSON.stringify({ key, language, ...extra }),
+      body: JSON.stringify({
+        key,
+        language,
+        draft_session: data?.draft_session,
+        ...extra,
+      }),
     });
   } catch {
     throw Error(t("Could not reach the local server.", "无法连接本地服务器。"));
@@ -239,6 +244,7 @@ async function checkRevision() {
     const latest = await api("revision");
     if (current !== data) return;
     if (
+      latest.workspace_changed ||
       latest.revision !== data.state.revision ||
       latest.fingerprint !== data.state.plan_fingerprint
     ) {

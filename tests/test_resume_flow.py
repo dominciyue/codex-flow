@@ -69,6 +69,25 @@ class ResumeFlowTests(unittest.TestCase):
         self.assertIn("planner.py:5", html)
         self.assertIn("Revision 2", html)
 
+    def test_old_tab_cannot_write_to_a_restarted_board_at_the_same_revision(self):
+        restarted = Project(core.DEFAULT, setup_root=self.root)
+        stale = {**self.request, "draft_session": self.data["draft_session"]}
+        current = restarted.handle("data", stale)
+        self.assertEqual(current["state"], self.data["state"])
+        self.assertNotEqual(current["draft_session"], stale["draft_session"])
+        for op, extra in (
+            ("action", {"task": "map", "action": "start"}),
+            ("create", {"plan": self.data["plan"]}),
+            ("briefs", {}),
+            ("bundle", {}),
+        ):
+            with self.subTest(op=op), self.assertRaisesRegex(ValueError, "工作台"):
+                restarted.handle(op, {**stale, **extra})
+        self.assertFalse((self.root / ".workbench").exists())
+        self.assertEqual(restarted.handle("revision", stale), {"workspace_changed": True})
+        fresh = dict(stale, draft_session=current["draft_session"], task="map", action="start")
+        self.assertEqual(restarted.handle("action", fresh)["state"]["revision"], 1)
+
     def test_copy_has_its_own_state_and_cli_export(self):
         copy = self.demo.handle("create", {"plan": self.data["plan"], "language": "en"})
         catalog = json.loads(run_cli("plans", "--json"))

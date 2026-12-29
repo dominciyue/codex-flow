@@ -21,6 +21,7 @@ _EN = {
     "复核记录无效": "Choose distinct answered tasks and supply your own summary and evidence.",
     "回执已过期，无法批量验收": "This receipt is outdated. Check the latest progress on the board.",
     "该计划已更新，请刷新后检查最新状态": "The plan has changed. Refresh before trying again.",
+    "工作台已更换，请刷新并核对当前计划": "The workspace changed. Refresh and check the current plan before continuing.",
     "找不到计划，请刷新": "Plan not found. Refresh to reload the list.",
     "工作台每个计划最多容纳 200 项任务": "The editor accepts up to 200 tasks per plan.",
     "任务依赖未完成": "Complete this task's dependencies first.",

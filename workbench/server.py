@@ -218,6 +218,14 @@ class Project:
             lang = data.get("language")
             if lang not in (None, "en", "zh"):
                 raise ValueError("Unsupported language")
+            # A different project can reuse this port, plan and revision. Older clients
+            # omit the session ID. It is a freshness check, not an access credential.
+            data = data.copy()
+            session = data.pop("draft_session", self.draft_session)
+            if op != "data" and session != self.draft_session:
+                if op == "revision":
+                    return {"workspace_changed": True}
+                raise ValueError("工作台已更换，请刷新并核对当前计划")
             key = data.get("key", "main")
             if op == "setup-preview":
                 return self._setup(op, data)
@@ -303,9 +311,8 @@ class Project:
                     raise ValueError("状态文件无效")
                 # Revalidate the original bytes against this snapshot. Neither the
                 # displayed answer nor a client-provided result status is trusted.
-                request = data.copy()
-                records = request.pop("records", None)
-                receipt = self._review(request, plan, s, lang)
+                records = data.pop("records", None)
+                receipt = self._review(data, plan, s, lang)
                 if receipt["stale"]:
                     raise ValueError("回执已过期，无法批量验收")
                 eligible = {row["id"] for row in receipt["results"] if row["status"] == "ok"}

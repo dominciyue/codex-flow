@@ -39,6 +39,7 @@ class RecordReviewsTests(unittest.TestCase):
         )
 
     def test_two_records_one_write_no_answers_or_dispatch(self):
+        self.options["draft_session"] = self.project.draft_session
         with (
             patch("workbench.dispatch.run_batch", side_effect=AssertionError),
             patch("workbench.state._write_snapshot", wraps=state._write_snapshot) as publish,
@@ -98,6 +99,7 @@ class RecordReviewsTests(unittest.TestCase):
 
     def test_original_receipt_and_fresh_snapshot_required(self):
         for changes in (
+            dict(draft_session="replaced-workspace"),
             dict(revision=False),
             dict(revision=1),
             dict(fingerprint="0" * 64),
