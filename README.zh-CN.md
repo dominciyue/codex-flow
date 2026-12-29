@@ -12,10 +12,10 @@ Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT �
 
 ## 在自己的项目里打开看板
 
-进入项目目录，在 Python 虚拟环境中安装 [1.10.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.10.0)。打开本地看板无需登录。
+进入项目目录，在 Python 虚拟环境中安装 [1.10.1 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.10.1)。打开本地看板无需登录。
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.10.0/codex_flow_workbench-1.10.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.10.1/codex_flow_workbench-1.10.1-py3-none-any.whl
 codex-flow
 ```
 
@@ -62,7 +62,7 @@ python -m workbench
 - **项目已更换或服务已重启**，先取消放弃草稿的提示，点 **下载草稿** 备份计划。没写完的 JSON 也能原样保存。复核笔记请在刷新前另行复制。
 - **编辑时误刷新**，在同一标签页点 **恢复草稿**。草稿由浏览器临时保存，只适用于当前服务和计划。关闭标签页或停止服务前，请另存计划或导出 JSON。
 - **另存了好几份计划**，在副本看板点 **复制终端命令**，或用 [`codex-flow plans --lang zh`](docs/plans.md) 找到对应命令，在项目根目录运行。按 **Ctrl+K** 或 **⌘K** 可在看板直达任务。
-- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.10.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
+- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.10.1/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
 
 ## 在终端里工作
 
@@ -122,7 +122,7 @@ codex-flow report --out handoff.md
 检出仓库并配置 Python 后，将下面的步骤加入只读 GitHub Actions 作业，替换成仓库中已提交的计划路径。
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.10.0
+- uses: dominciyue/codex-flow@v1.10.1
   with:
     plan: plans/review.json
 ```

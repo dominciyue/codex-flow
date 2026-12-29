@@ -12,10 +12,10 @@ Python 3.11+ · No runtime dependencies · English and Chinese · MIT
 
 ## Open a board in your project
 
-In your project's directory, install [1.10.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.10.0) in a Python virtual environment. No account is needed.
+In your project's directory, install [1.10.1](https://github.com/dominciyue/codex-flow/releases/tag/v1.10.1) in a Python virtual environment. No account is needed.
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.10.0/codex_flow_workbench-1.10.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.10.1/codex_flow_workbench-1.10.1-py3-none-any.whl
 codex-flow
 ```
 
@@ -62,7 +62,7 @@ Open a project with recorded progress to see [the last activity and a shortcut b
 - **Switched projects or restarted the server?** Cancel the discard prompt and choose **Download draft** to keep your plan, even with unfinished JSON. Copy any unsaved review notes before refreshing.
 - **Reloaded while editing?** Choose **Resume draft** in the same tab. Recovery uses browser session storage tied to the running server and plan. Save a copy or export JSON before closing the tab or stopping the server.
 - **Several copies?** Use **Copy CLI command** on a saved copy or [`codex-flow plans`](docs/plans.md) to find it. Run the command from the project folder. Press **Ctrl+K** or **⌘K** on the board to jump to a task.
-- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.10.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
+- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.10.1/handoff.en.html) or see [what the export contains](docs/html-report.md).
 
 ## Work from the terminal
 
@@ -122,7 +122,7 @@ To keep a result for later review, add `--save .workbench/review-01.json` to an 
 After checkout and Python setup, add this step to a read-only GitHub Actions job. Replace the path with a plan committed to your repository.
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.10.0
+- uses: dominciyue/codex-flow@v1.10.1
   with:
     plan: plans/review.json
 ```

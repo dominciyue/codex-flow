@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.10.1
+
+- Compare all six parallel limits with one dependency graph and one file conflict check. Large conflict lists now expand by task. Changing the limit keeps the inspected task open.
+- Switch between form and JSON while a copy saves without submitting it twice. A damaged import leaves the draft intact. A failed write leaves no partial plan.
+- Checking progress and exporting a brief or handoff now read only the selected plan. Markdown points to earlier evidence in the HTML history when a completed task reopens.
+
 ## 1.10.0
 
 - Select a task in **Wave briefs** and copy just its instructions. Preview and ZIP export use the same scheduling rules. Returning to a changed board pauses sharing until you refresh. Overlapping write scopes now include equivalent Unicode spellings.
