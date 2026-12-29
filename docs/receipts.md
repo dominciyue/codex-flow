@@ -13,6 +13,8 @@ If you choose a brief language with `dispatch --lang en` or `--lang zh`, repeat 
 
 `--save` requires `--execute`. Choose a new filename in an existing local directory for each batch. Existing files are never overwritten. Use a path without links or `..` components. This checkout ignores `.workbench/` in Git. Check the ignore rules in your own project before saving sensitive results.
 
+The CLI saves the receipt before printing the results. If a downstream pipe closes, check the saved file before repeating a run. If another process takes the filename during execution, the CLI reports an error and still prints the answers without replacing that file.
+
 ## Review a batch
 
 ```text

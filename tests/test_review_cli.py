@@ -67,6 +67,33 @@ class ReviewCliTests(unittest.TestCase):
             self.run_cli("dispatch", "--execute", "--save", "saved.json", code=1)
         self.assertIn("timed out", self.run_cli("review", "saved.json"))
 
+    def test_receipt_survives_a_closed_stdout_pipe(self):
+        row = dict(id="config", status="ok", error="", seconds=1, answer="Checked README")
+        with (
+            patch("workbench.dispatch.run_batch", return_value=[row]) as launch,
+            patch("workbench.__main__.output", side_effect=BrokenPipeError),
+            self.assertRaises(BrokenPipeError),
+        ):
+            main(["dispatch", "--execute", "--save", "saved.json"])
+        launch.assert_called_once()
+        self.assertIn("Checked README", self.run_cli("review", "saved.json"))
+
+    def test_receipt_name_claimed_during_dispatch_still_emits_the_answer(self):
+        row = dict(id="config", status="ok", error="", seconds=1, answer="Checked README")
+
+        def finish(*args, **kwargs):
+            Path("saved.json").write_text("existing receipt", encoding="utf-8")
+            return [row]
+
+        with (
+            patch("workbench.dispatch.run_batch", side_effect=finish),
+            redirect_stdout(io.StringIO()) as out,
+            self.assertRaises(FileExistsError),
+        ):
+            main(["dispatch", "--execute", "--save", "saved.json"])
+        self.assertEqual(json.loads(out.getvalue()), [row])
+        self.assertEqual(Path("saved.json").read_text(encoding="utf-8"), "existing receipt")
+
     def test_dispatch_and_review_keep_the_same_root_from_another_folder(self):
         results = self.root / "receipts"
         results.mkdir()

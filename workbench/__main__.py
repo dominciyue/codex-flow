@@ -468,9 +468,13 @@ def main(argv=None):
             if not a.execute:
                 for item in result:
                     item["prompt"] = briefs[item["id"]]
-            output(result)
-            if a.save:
-                receipts.save(a.save, plan, s, result)
+            # Keep a finished run if a pipe closes. If the destination became
+            # unavailable during execution, still return the answers on stdout.
+            try:
+                if a.save:
+                    receipts.save(a.save, plan, s, result)
+            finally:
+                output(result)
             if any(item["status"] in {"timeout", "error"} for item in result):
                 return 1
         else:
