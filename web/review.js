@@ -12,6 +12,15 @@ window.FlowReview = (() => {
       one: "Drop one result file at a time.",
       preview: "Preview in your terminal",
       hint: "See the proposed tasks and prompts without starting a model.",
+      prior: "You can still open a previous receipt for this plan (up to 512 KiB).",
+      manual: "Assign write tasks manually",
+      manualHint: "Dispatch only runs read-only tasks. Check each write scope before sharing.",
+      briefs: "View batch briefs",
+      noBatch: "No new tasks can start",
+      noBatchHint: "Check tasks in progress, blockers and dependencies on the board.",
+      board: "Open board",
+      complete: "All tasks complete",
+      completeHint: "Review the saved findings and evidence in the handoff.",
       readOnly: "Importing a receipt does not run Codex or change progress.",
       notes: "Your findings",
       help: "Verify the source yourself. Drafts stay in this tab and are cleared on reload.",
@@ -60,6 +69,15 @@ window.FlowReview = (() => {
       one: "请一次只拖入一个结果文件。",
       preview: "在终端预览",
       hint: "查看待派发的任务和提示词，不会启动模型。",
+      prior: "仍可导入本计划此前的回执，文件最大 512 KiB。",
+      manual: "请人工分发写入任务",
+      manualHint: "自动派发只运行只读任务。分享简报前，请核对每项任务的写入范围。",
+      briefs: "查看本批简报",
+      noBatch: "当前没有可开始的新任务",
+      noBatchHint: "请在看板查看进行中的任务、阻塞原因和未完成的依赖。",
+      board: "打开看板",
+      complete: "全部任务已完成",
+      completeHint: "可在交接记录中核对已保存的结论和证据。",
       readOnly: "导入回执不会运行 Codex，也不会改变任务进度。",
       notes: "我的复核记录",
       help: "请自行核对原始文件。草稿仅保留在当前标签页，刷新网页后会清除。",
@@ -149,7 +167,12 @@ window.FlowReview = (() => {
     );
   }
 
-  function emptyState(root, labels, choose, onExample, data) {
+  function emptyState(root, labels, choose, options) {
+    const { data, onExample, onBriefs, onBoard, onReport } = options;
+    const writers = data.plan.tasks.filter(
+      (task) => data.batch.includes(task.id) && task.writes.length,
+    );
+    const canDispatch = data.batch.length > writers.length;
     const drop = element("div", "review-drop");
     const mark = element("span", "review-mark", "{ }");
     mark.setAttribute("aria-hidden", "true");
@@ -162,6 +185,7 @@ window.FlowReview = (() => {
         labels === words.zh
           ? "点击试用示例或导入当前计划的回执。仅在本机复核，无需登录。"
           : "Try an example or choose a receipt for this plan. Local review needs no account.";
+    else if (!canDispatch) source.textContent = labels.prior;
     else if (data.custom_target) {
       source.textContent =
         labels === words.zh
@@ -182,9 +206,21 @@ window.FlowReview = (() => {
     drop.append(mark, element("h2", "", labels.drop), source, actions);
     const preview = element("div", "review-preview");
     const help = element("div", "");
+    root.append(drop, preview);
+    if (!canDispatch) {
+      const done = Object.values(data.statuses).every((status) => status === "done");
+      const [title, hint, action] = writers.length
+        ? [labels.manual, labels.manualHint, button("briefs", labels.briefs, onBriefs)]
+        : done
+          ? [labels.complete, labels.completeHint, button("handoff", labels.handoff, onReport)]
+          : [labels.noBatch, labels.noBatchHint, button("board", labels.board, onBoard)];
+      help.append(element("h3", "", title), element("p", "", hint));
+      preview.append(help, action);
+      return;
+    }
     help.append(
       element("h3", "", labels.preview),
-      element("p", "", labels.hint),
+      element("p", "", writers.length ? labels.manualHint : labels.hint),
     );
     preview.append(
       help,
@@ -195,7 +231,7 @@ window.FlowReview = (() => {
           (data.custom_target && !planArg ? " --help" : planArg),
       ),
     );
-    root.append(drop, preview);
+    if (writers.length) preview.append(button("briefs", labels.briefs, onBriefs));
   }
 
   function statusLabel(labels, status, count) {
@@ -464,7 +500,7 @@ window.FlowReview = (() => {
 
   function mount(container, options) {
     if (!container) return;
-    const { language, receipt, onFile, onExample, onClear } = options;
+    const { language, receipt, onFile, onClear } = options;
     const labels = language === "zh" ? words.zh : words.en;
     const root = element("div", "flow-review");
     const choose = filePicker(root, labels, onFile, !!receipt);
@@ -472,7 +508,7 @@ window.FlowReview = (() => {
       summary(root, labels, receipt, choose, onClear, options.onReport);
       results(root, labels, options);
     } else {
-      emptyState(root, labels, choose, onExample, options.data);
+      emptyState(root, labels, choose, options);
     }
     const note = element("p", "review-note", labels.readOnly);
     if (receipt)

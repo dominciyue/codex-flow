@@ -993,6 +993,8 @@ function mountReview() {
     onTask: openTask,
     onCopy: (text) => copy(text).catch(error),
     onPreview: previewReviews,
+    onBriefs: () => action("briefs").catch(error),
+    onBoard: () => action("page", "board").catch(error),
     onReport: () => action("page", "report").catch(error),
     onClear: () => {
       if (!confirmReviewDiscard()) return;

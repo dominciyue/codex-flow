@@ -154,6 +154,27 @@ async (board) => {
     await page.locator("[data-act=briefs]").waitFor();
     if (await project.inputValue() !== key)
       throw Error("Could not switch plans after confirming discard without further edits");
+    // The review entry point should only suggest commands that work for this batch.
+    await nav("review").click();
+    const target = {...copy, review_example: false, custom_target: false};
+    await refreshWith({...target, batch: ["map", "plan-test"]});
+    await control("briefs").waitFor();
+    const command = page.locator(".review-source code");
+    if (!(await command.innerText()).includes("--plan .workbench/plans/" + key + ".json"))
+      throw Error("Mixed batch lost the saved plan target");
+    await checkWidth();
+    await refreshWith({...target, batch: ["plan-test"]});
+    await command.waitFor({state: "detached"});
+    if (!(await control("briefs").isVisible()) || await page.locator(".review-preview code").count())
+      throw Error("Writer-only batch suggested an unusable dispatch command");
+    await checkWidth();
+    await refreshWith({...target, batch: [], statuses: {map: "running"}});
+    await control("board").click();
+    await page.locator("#detail").waitFor();
+    await nav("review").click();
+    await refreshWith({...target, batch: [], statuses: {map: "done"}});
+    await control("handoff").click();
+    await page.locator("[data-act=copyReport]").waitFor();
     if (errors.length) throw Error(errors.join("\n"));
     return "PASS · ZIP, drafts, preview, timeout, navigation, language, stale results, restart and delayed responses";
   } finally {
