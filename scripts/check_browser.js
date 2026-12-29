@@ -15,7 +15,12 @@ async function verifySave(page) {
   await control("file").setInputFiles(path.resolve(__dirname, "../examples/receipt.en.json"));
   await control("note").fill("Verified dependencies");
   await control("evidence").fill("planner.py:42");
-  await control("next").click();
+  await control("preview-notes").click();
+  const remaining = page.locator("#modal [data-unreviewed]");
+  assert.deepEqual(await remaining.allTextContents(), ["sample"]);
+  await remaining.click();
+  assert.equal(await control("answer").evaluate(node => node === document.activeElement), true);
+  assert.equal(await control("note").inputValue(), "");
   await control("note").fill("Verified totals");
   await control("evidence").fill("sample.txt:1");
   await control("preview-notes").click();

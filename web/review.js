@@ -38,8 +38,8 @@ window.FlowReview = (() => {
       savedNote:
         "Saved your findings. Check any remaining results on the board before using them.",
       handoff: "Open handoff",
-      missing:
-        "Add a summary and evidence to each draft or clear it before continuing.",
+      missingNote: "Add summary",
+      missingEvidence: "Add evidence",
       skipped:
         "No answer was returned. This result cannot be recorded as complete.",
       clear: "Clear",
@@ -93,7 +93,8 @@ window.FlowReview = (() => {
       saved: "已记录",
       savedNote: "已保存复核记录。其余结果请先在看板上核对最新进度。",
       handoff: "查看交接记录",
-      missing: "请补齐每份草稿的总结和证据，或清除暂不提交的草稿。",
+      missingNote: "补充总结",
+      missingEvidence: "补充证据",
       skipped: "这项任务没有返回回答，无法通过这份回执验收。",
       clear: "清空",
       revision: "派发版本",
@@ -352,14 +353,29 @@ window.FlowReview = (() => {
       return item;
     });
 
+    function showAnswer(id) {
+      const index = rows.findIndex((row) => row.id === id && row.status === "ok");
+      if (index < 0) return;
+      select(index);
+      detail.querySelector(".review-text").focus({ preventScroll: true });
+      detail.scrollIntoView({ block: "start" });
+    }
+
     const overview = element("div", "review-overview");
     const preview = button("preview-notes", labels.previewNotes, () => {
       const records = draftRecords(receipt);
-      if (records.length && records.every(complete)) onPreview(records);
+      if (records.length && records.every(complete)) onPreview(records, showAnswer);
     });
-    const missing = element("span", "review-missing");
-    missing.setAttribute("role", "status");
-    overview.append(preview, missing);
+    const missing = button("missing", "", () => {
+      const first = draftRecords(receipt).find((record) => !complete(record));
+      if (!first) return;
+      const index = rows.findIndex((row) => row.id === first.id);
+      if (choices[index].getAttribute("aria-pressed") !== "true") select(index);
+      const field = first.note ? "evidence" : "note";
+      detail.querySelector('[data-review="' + field + '"]').focus();
+    });
+    missing.setAttribute("aria-live", "polite");
+    overview.append(missing, preview);
     function syncDrafts() {
       const records = draftRecords(receipt);
       for (const [i, row] of rows.entries()) {
@@ -373,10 +389,14 @@ window.FlowReview = (() => {
               : labels.draft
             : "";
       }
-      const partial = records.some((record) => !complete(record));
+      const partial = records.find((record) => !complete(record));
       preview.textContent = labels.previewNotes + " · " + records.length;
-      preview.disabled = !records.length || partial;
-      missing.textContent = partial ? labels.missing : "";
+      preview.disabled = !records.length || !!partial;
+      missing.hidden = !partial;
+      const hint = partial
+        ? (partial.note ? labels.missingEvidence : labels.missingNote) + " · " + partial.id
+        : "";
+      if (missing.textContent !== hint) missing.textContent = hint;
     }
     function editor(row) {
       const panel = element("section", "review-editor");
@@ -417,13 +437,7 @@ window.FlowReview = (() => {
         const actions = element("div", "review-actions");
         if (answered.length > 1) {
           const next = answered[(answered.indexOf(row) + 1) % answered.length];
-          actions.append(
-            button("next", labels.next, () => {
-              select(rows.indexOf(next));
-              choices[rows.indexOf(next)].focus({ preventScroll: true });
-              detail.scrollIntoView({ block: "start" });
-            }),
-          );
+          actions.append(button("next", labels.next, () => showAnswer(next.id)));
         }
         actions.append(overview);
         panel.append(

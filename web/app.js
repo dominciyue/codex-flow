@@ -971,7 +971,7 @@ async function importReceipt(file) {
     if (current()) error(err);
   }
 }
-function previewReviews(records) {
+function previewReviews(records, showAnswer) {
   ++reviewRequest;
   const receipt = loadedReceipt,
     snapshot = data;
@@ -993,23 +993,40 @@ function previewReviews(records) {
     <p>${esc(note)}</p><ul>${evidence.map((value) => `<li>${esc(value)}</li>`).join("")}</ul></section>`,
     )
     .join("");
+  const included = new Set(records.map((record) => record.id));
+  const remaining = receipt.results.filter(
+    (row) => row.status === "ok" && !included.has(row.id),
+  );
+  const reviewLinks = remaining.length
+    ? `<div class="review-unreviewed"><span>${t("Answers left out of this review", "未纳入本次验收的回答")}</span>
+      ${remaining.map(({ id }) => `<button type="button" data-unreviewed="${esc(id)}">${esc(id)}</button>`).join("")}</div>`
+    : "";
   const notice = receipt.example
     ? t(
         "Practice preview. These notes will not be saved.",
         "这是演练预览，示例不会写入进度。",
       )
-    : t(
-        "Only the tasks below will be marked complete. This changes the revision, so any remaining results will need a fresh check on the board.",
-        "只将下列任务标为完成。保存后进度版本会更新，其余结果需要在看板上重新核对。",
-      );
+    : remaining.length
+      ? t(
+          "Only the tasks below will be marked complete. Review any other answers now or check them again on the board after saving.",
+          "只将下列任务标为完成。可先复核其他回答，保存后需在看板上重新核对。",
+        )
+      : t("The tasks below will be marked complete.", "将下列任务标为完成。");
   modal(
     t("Check your findings", "核对验收记录") +
       " · " +
       count(records.length, "task", "项"),
-    `<p class="handoff-reminder">${notice}</p>${entries}
+    `<p class="handoff-reminder">${notice}</p>${reviewLinks}${entries}
     <div class="actions review-confirm">${btn("close", t("Back to editing", "返回编辑"))}
     ${receipt.example ? "" : `<button type="button" class="primary" id="confirmReviews">${t("Save and mark complete", "保存并标记完成")}</button>`}</div>`,
   );
+  for (const link of document.querySelectorAll("#modal [data-unreviewed]")) {
+    link.onclick = () => {
+      if (snapshot !== data || loadedReceipt !== receipt) return;
+      $("#modal").close();
+      showAnswer(link.dataset.unreviewed);
+    };
+  }
   const confirm = $("#confirmReviews");
   if (!confirm) return;
   confirm.onclick = async () => {

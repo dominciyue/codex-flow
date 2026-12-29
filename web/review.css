@@ -268,7 +268,7 @@
 }
 .review-reset[hidden],
 .review-draft-state:empty,
-.review-missing:empty {
+.review-missing[hidden] {
   display: none;
 }
 .review-reset {
@@ -329,6 +329,10 @@
 }
 .review-missing {
   color: #88520a;
+  border-color: #e5cdab;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 .review-help {
   margin: 12px 0 0;
@@ -340,6 +344,20 @@
 }
 .review-preview-notes:not(:disabled):hover {
   background: #0e5140;
+}
+.review-unreviewed {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 14px;
+}
+.review-unreviewed button {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+  white-space: normal;
+  min-width: 0;
 }
 .review-entry {
   margin: 16px 0;

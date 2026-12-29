@@ -71,13 +71,25 @@ async (board) => {
         throw Error("An answer was copied into the reviewer’s notes");
       await control("note").fill("Reviewed <strong>map</strong>");
       if (await control("preview-notes").isEnabled()) throw Error("Missing evidence accepted");
-      await control("evidence").fill("planner.py:12\nplanner.py:43");
       await control("next").click();
       await control("answer").filter({hasText:"190"}).waitFor();
       if (await control("note").inputValue()) throw Error("Draft belongs to another task");
-      await control("note").fill("Verified totals");
       await control("evidence").fill("usage-demo.jsonl:4");
+      if (!(await control("missing").innerText()).includes("map"))
+        throw Error("Incomplete draft did not identify the first task");
+      await control("missing").click();
+      if (!(await control("evidence").evaluate(node => node === document.activeElement)))
+        throw Error("Jump did not focus missing evidence");
+      await control("evidence").fill("planner.py:12\nplanner.py:43");
+      await checkWidth();
+      await control("missing").click();
+      if (!(await control("note").evaluate(node => node === document.activeElement)) ||
+          await control("evidence").inputValue() !== "usage-demo.jsonl:4")
+        throw Error("Jump did not preserve the other draft or focus its missing summary");
+      await control("note").fill("Verified totals");
+      if (await control("missing").isVisible()) throw Error("Complete drafts still show a warning");
       await control("preview-notes").click();
+      if (await page.locator("[data-unreviewed]").count()) throw Error("Timeout shown as reviewable");
       if (await page.locator("#confirmReviews").count() || await page.locator(".review-entry").count() !== 2)
         throw Error("Practice must be preview-only");
       if (await page.locator(".review-entry strong").count() || await page.locator(".review-entry li").count() !== 3)
