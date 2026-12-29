@@ -11,6 +11,7 @@ node --check web/app.js
 node --check web/plan-form.js
 node --check web/quick.js
 node --check web/resume.js
+node --check web/review.js
 node tests/browser_drafts.js
 python experiments/benchmark.py
 python -m build
@@ -47,6 +48,8 @@ With the main plan and its saved copy available, run `playwright-cli run-code --
 Use `playwright-cli run-code --filename=scripts/check_recovery.js` on the fresh board to exercise reload, language changes and discarding a draft in an isolated tab. Test a running task, update its state in a terminal, then return to the board and refresh when prompted. The updated shortcut should open the next task and the editor should retain any new input.
 
 Export HTML from the dashboard and from `codex-flow report --format html --lang en --out handoff.html` at the same revision and language. Compare the two files. Open the downloaded page offline to check progress, internal navigation, expanded history and print layout. The file can contain private notes and historical evidence.
+
+On the default demo at revision zero, run `playwright-cli run-code --filename=scripts/check_review.js`. It checks the ZIP download, synthetic replies, timeout details, task navigation and clearing the review at three viewport widths. Confirm that no task starts or completes. Compare a browser download with `codex-flow bundle --lang en --out tasks.zip` using the same language, current plan and revision.
 
 ## Scope of the local release check
 

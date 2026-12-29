@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "plan_fingerprint": "430f64158c9cabf7e096545a23237c5c322782acdf46b3e4421e0c2808f0961e",
+  "revision": 0,
+  "results": [
+    {
+      "id": "map",
+      "status": "ok",
+      "answer": "合成示例。workbench/planner.py:155-177 校验计划，优先调度剩余依赖链较长的任务。第 119-147 行做拓扑排序并报告环，第 32-43 行判定同路径或父子路径上涉及写入的冲突。第 238-252 行算出的最长链为 map → plan-test → recheck → release。tests/test_planner.py:49-65 未覆盖写 src 与读 src-old 可并行的情况。",
+      "error": "",
+      "seconds": 8
+    },
+    {
+      "id": "sample",
+      "status": "ok",
+      "answer": "合成示例。examples/usage-demo.jsonl:3-4 的两次累计快照分别为输入 120 + 输出 30 = 150、输入 150 + 输出 40 = 190。最终共 190 个 token，其中缓存输入 25、推理输出 12 已计入。workbench/usage.py:93-106 先暂加增量，下一次累计快照覆盖暂加值。累计总量下降时先结算上一段。",
+      "error": "",
+      "seconds": 6
+    },
+    {
+      "id": "sources",
+      "status": "timeout",
+      "answer": "",
+      "error": "合成示例。来源核对模拟超时，未返回结论。仍需逐条对照 library/notes.json 和 library/SOURCES.md。",
+      "seconds": 30
+    }
+  ]
+}

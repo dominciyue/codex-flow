@@ -50,6 +50,8 @@ exclude = ["**/__pycache__", "*.pyc", "*.state.json", "*.lock"]
 "examples/plan.json" = "workbench/assets/examples/plan.json"
 "examples/plan.en.json" = "workbench/assets/examples/plan.en.json"
 "examples/review.en.json" = "workbench/assets/examples/review.en.json"
+"examples/receipt.json" = "workbench/assets/examples/receipt.json"
+"examples/receipt.en.json" = "workbench/assets/examples/receipt.en.json"
 "examples/usage-demo.jsonl" = "workbench/assets/examples/usage-demo.jsonl"
 "experiments/example.json" = "workbench/assets/experiments/example.json"
 "experiments/labs/coding.py" = "workbench/assets/experiments/labs/coding.py"
@@ -62,6 +64,7 @@ exclude = ["**/__pycache__", "*.pyc", "*.state.json", "*.lock"]
 include = [
     "/workbench/*.py", "/flow_mcp.py", "/web", "/library", "/recipes",
     "/examples/plan.json", "/examples/plan.en.json", "/examples/review.en.json",
+    "/examples/receipt.json", "/examples/receipt.en.json",
     "/examples/usage-demo.jsonl", "/schema", "/experiments", "/tests/*.py",
     "/playbooks", "/scripts/*.py", "/scripts/check_*.js", "/tests/browser_drafts.js", "/docs", "/README*.md", "/CONTRIBUTING.md",
     "/SECURITY.md", "/Start.cmd", "/CHANGELOG.md", "/VERIFICATION.md", "/action.yml",

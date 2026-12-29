@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "plan_fingerprint": "430f64158c9cabf7e096545a23237c5c322782acdf46b3e4421e0c2808f0961e",
+  "revision": 0,
+  "results": [
+    {
+      "id": "map",
+      "status": "ok",
+      "answer": "Synthetic example. workbench/planner.py:155-177 validates the plan and prioritizes longer remaining chains. Lines 119-147 sort dependencies and report cycles. Lines 32-43 flag writes that overlap another read or write on equal or nested paths. Lines 238-252 yield the longest chain map → plan-test → recheck → release. tests/test_planner.py:49-65 leaves one case open. A write to src and a read of src-old can run together.",
+      "error": "",
+      "seconds": 8
+    },
+    {
+      "id": "sample",
+      "status": "ok",
+      "answer": "Synthetic example. The cumulative snapshots in examples/usage-demo.jsonl:3-4 show 120 input + 30 output = 150, then 150 input + 40 output = 190. The final 190 tokens include 25 cached input and 12 reasoning tokens. workbench/usage.py:93-106 adds deltas provisionally. The next snapshot replaces those deltas. A drop in the cumulative total closes the previous segment first.",
+      "error": "",
+      "seconds": 6
+    },
+    {
+      "id": "sources",
+      "status": "timeout",
+      "answer": "",
+      "error": "Synthetic example. The simulated source check timed out without a finding. The notes in library/notes.json still need checking against library/SOURCES.md.",
+      "seconds": 30
+    }
+  ]
+}

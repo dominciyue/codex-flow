@@ -64,6 +64,22 @@ def smoke(wheel: Path, folder: Path):
     )
     assert json.loads(cli("check"))["waves"]
     assert json.loads(cli("next", "--lang", "en", "--json"))["demo"]
+    cli("bundle", "--lang", "en", "--out", "briefs.zip")
+    with ZipFile(project / "briefs.zip") as archive:
+        assert archive.namelist() == [
+            "README.md",
+            "01-map.txt",
+            "02-sample.txt",
+            "03-sources.txt",
+        ]
+        assert b"Acceptance criteria" in archive.read("02-sample.txt")
+    receipt_path = run(
+        "python",
+        "-c",
+        "from workbench import core; print(core.BASE / 'examples/receipt.en.json')",
+    ).strip()
+    result = json.loads(cli("review", receipt_path, "--summary", "--json", "--task", "sample"))
+    assert result["results"][0]["id"] == "sample" and "answer" not in result["results"][0]
     for topic in ("coding", "planning", "memory", "retrieval"):
         assert cli("lab", topic).strip()
     for language, term in (("en", "RAG"), ("zh", "上下文")):
@@ -144,6 +160,8 @@ def check_http(first):
             "/start.css",
             "/resume.css",
             "/resume.js",
+            "/review.js",
+            "/review.css",
             "/drafts.js",
             "/api/data",
         ):

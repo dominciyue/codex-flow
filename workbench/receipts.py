@@ -16,16 +16,20 @@ _VERSION = 1
 _MAX_BYTES = 512 * 1024
 _TRUNCATION = "\n[回答过长，已截断]"
 _FIELDS = ("id", "status", "answer", "error", "seconds")
+_SUMMARY_FIELDS = ("id", "status", "seconds")
 _HEADER = {"version", "plan_fingerprint", "revision", "results"}
 
 
-def _results(items: list[dict], *, from_dispatch: bool = False) -> list[dict]:
+def _results(
+    items: list[dict], *, from_dispatch: bool = False, summary: bool = False
+) -> list[dict]:
     if not isinstance(items, list) or not 1 <= len(items) <= 6:
         raise ValueError("A receipt must contain 1 to 6 results.")
+    fields = _SUMMARY_FIELDS if summary else _FIELDS
     seen = set()
     rows = []
     for item in items:
-        if not isinstance(item, dict) or (not from_dispatch and item.keys() != set(_FIELDS)):
+        if not isinstance(item, dict) or (not from_dispatch and item.keys() != set(fields)):
             raise ValueError("Invalid receipt result fields.")
         tid, status, answer, error, seconds = (item.get(k) for k in _FIELDS)
         if not isinstance(tid, str) or not planner._ID.fullmatch(tid) or tid in seen:
@@ -33,6 +37,11 @@ def _results(items: list[dict], *, from_dispatch: bool = False) -> list[dict]:
         seen.add(tid)
         if not isinstance(status, str) or status not in ("ok", "error", "timeout"):
             raise ValueError("Only executed dispatch results can be saved or reviewed.")
+        if type(seconds) not in (int, float) or not 0 <= seconds <= 86_400:
+            raise ValueError("Invalid receipt answer, error or duration.")
+        if summary:
+            rows.append({key: item[key] for key in fields})
+            continue
         if (
             not isinstance(answer, str)
             or len(answer) > dispatch._MAX_ANSWER + len(_TRUNCATION)
@@ -41,8 +50,6 @@ def _results(items: list[dict], *, from_dispatch: bool = False) -> list[dict]:
             or len(error) > 1024
             or (status == "ok" and (not answer.strip() or error))
             or (status != "ok" and (answer or not error.strip()))
-            or type(seconds) not in (int, float)
-            or not 0 <= seconds <= 86_400
         ):
             raise ValueError("Invalid receipt answer, error or duration.")
         # JSON escape sequences can decode to unpaired surrogates.
@@ -51,15 +58,19 @@ def _results(items: list[dict], *, from_dispatch: bool = False) -> list[dict]:
     return rows
 
 
-def _check_header(data: dict) -> None:
+def _check_header(data: dict, *, summary: bool = False) -> None:
+    expected = _HEADER - {"plan_fingerprint"} if summary else _HEADER
     if (
         not isinstance(data, dict)
-        or data.keys() != _HEADER
+        or data.keys() != expected
         or type(data["version"]) is not int
         or data["version"] != _VERSION
         or type(data["revision"]) is not int
         or not 0 <= data["revision"] < 2**63
-        or not isinstance(data["plan_fingerprint"], str)
+    ):
+        raise ValueError("Invalid or unsupported dispatch receipt.")
+    if not summary and (
+        not isinstance(data["plan_fingerprint"], str)
         or not re.fullmatch("[0-9a-f]{64}", data["plan_fingerprint"])
     ):
         raise ValueError("Invalid or unsupported dispatch receipt.")
@@ -147,7 +158,7 @@ def _unique_object(pairs: list[tuple]) -> dict:
     return obj
 
 
-def _read(path: Path) -> dict:
+def _read(path: Path) -> bytes:
     with ExitStack() as stack:
         name, parent = _destination(stack, path)
         info = os.stat(name, dir_fd=parent, follow_symlinks=False)
@@ -165,18 +176,19 @@ def _read(path: Path) -> dict:
         if not os.path.samestat(info, opened) or opened.st_nlink != 1:
             raise ValueError("Receipt file changed while opening.")
         with os.fdopen(fd, "rb", closefd=False) as stream:
-            raw = stream.read(_MAX_BYTES + 1)
+            return stream.read(_MAX_BYTES + 1)
+
+
+def load_bytes(raw: bytes, plan: dict, snapshot: dict) -> dict:
+    """Validate an in-memory receipt without resolving any paths from its contents."""
+    if not isinstance(raw, bytes):
+        raise ValueError("Invalid UTF-8 JSON dispatch receipt.")
     if len(raw) > _MAX_BYTES:
         raise ValueError("Dispatch receipt is too large.")
     try:
-        return json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
+        data = json.loads(raw.decode("utf-8"), object_pairs_hook=_unique_object)
     except (ValueError, RecursionError) as exc:
         raise ValueError("Invalid UTF-8 JSON dispatch receipt.") from exc
-
-
-def load(path: Path, plan: dict, snapshot: dict) -> dict:
-    """Verify plan membership and report changes since dispatch without updating state."""
-    data = _read(path)
     _check_header(data)
     rows = _results(data["results"])
     if not isinstance(snapshot, dict) or data["plan_fingerprint"] != snapshot.get(
@@ -188,37 +200,89 @@ def load(path: Path, plan: dict, snapshot: dict) -> dict:
     return {**data, "stale": stale}
 
 
-def render(receipt: dict) -> str:
-    """Format a loaded receipt as Markdown with untrusted text in literal blocks."""
+def load(path: Path, plan: dict, snapshot: dict) -> dict:
+    """Verify plan membership and report changes since dispatch without updating state."""
+    return load_bytes(_read(path), plan, snapshot)
+
+
+def select(
+    receipt: dict, tasks: list[str] | tuple[str, ...] | None = None, *, summary: bool = False
+) -> dict:
+    """Filter a validated review in dispatch order, optionally omitting private fields."""
+    if type(summary) is not bool:
+        raise ValueError("Expected a boolean summary flag.")
     if not isinstance(receipt, dict) or type(receipt.get("stale")) is not bool:
         raise ValueError("Expected a loaded dispatch receipt.")
-    _check_header({k: v for k, v in receipt.items() if k != "stale"})
-    rows = _results(receipt["results"])
+    abbreviated = "plan_fingerprint" not in receipt
+    _check_header({k: v for k, v in receipt.items() if k != "stale"}, summary=abbreviated)
+    rows = _results(receipt["results"], summary=abbreviated)
+    if tasks is not None:
+        if not isinstance(tasks, (list, tuple)) or not all(isinstance(t, str) for t in tasks):
+            raise ValueError("Expected a list of receipt task IDs.")
+        wanted = set(tasks)
+        if len(wanted) != len(tasks):
+            raise ValueError("Duplicate task ID in receipt selection.")
+        if not wanted.issubset(row["id"] for row in rows):
+            raise ValueError("Unknown task ID in receipt selection.")
+        if wanted:
+            rows = [row for row in rows if row["id"] in wanted]
+    if summary or abbreviated:
+        return {
+            "version": receipt["version"],
+            "revision": receipt["revision"],
+            "stale": receipt["stale"],
+            "results": [{key: row[key] for key in _SUMMARY_FIELDS} for row in rows],
+        }
+    return {**receipt, "results": rows}
+
+
+def render(receipt: dict, *, language: str = "en", summary: bool = False) -> str:
+    """Format a full or abbreviated review, fencing all untrusted result text."""
+    if language not in ("en", "zh"):
+        raise ValueError("Expected language en or zh.")
+    receipt = select(receipt, summary=summary)
+    summary = "plan_fingerprint" not in receipt
+    rows = receipt["results"]
+    zh = language == "zh"
+    title = "派发结果复核" if zh else "Dispatch review"
+    if summary:
+        title += "摘要" if zh else " summary"
     count = f"{len(rows)} tasks" if len(rows) > 1 else "1 task"
     lines = [
-        "# Dispatch review",
+        f"# {title}",
         "",
-        f"Dispatch revision {receipt['revision']} · {count}",
-        "",
-        f"Plan `{receipt['plan_fingerprint']}`",
+        f"派发时的状态版本 {receipt['revision']} · {len(rows)} 项任务"
+        if zh
+        else f"Dispatch revision {receipt['revision']} · {count}",
         "",
     ]
+    if not summary:
+        label = "计划指纹" if zh else "Plan"
+        lines.extend([f"{label} `{receipt['plan_fingerprint']}`", ""])
     if receipt["stale"]:
-        lines.extend(["**Stale** — workflow progress has changed since dispatch.", ""])
-    lines.extend(["Verify the findings and evidence before marking any task complete.", ""])
+        warning = (
+            "**已过期** — 派发后工作流进度已发生变化。"
+            if zh
+            else "**Stale** — workflow progress has changed since dispatch."
+        )
+        lines.extend([warning, ""])
+    reminder = (
+        "将任务标为完成前，请核实结论和证据。"
+        if zh
+        else "Verify the findings and evidence before marking any task complete."
+    )
+    lines.extend([reminder, ""])
     for row in rows:
+        status = row["status"]
+        if zh:
+            status = {"ok": "已回答", "error": "错误", "timeout": "超时"}[status]
+        unit = "秒" if zh else "s"
+        lines.extend([f"## {row['id']} · {status} · {row['seconds']:.3f} {unit}", ""])
+        if summary:
+            continue
         text = row["answer"] or row["error"]
         text = re.sub(r"[\x00-\x08\x0b-\x1f\x7f-\x9f]", lambda m: ascii(m[0])[1:-1], text)
         longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
         fence = "`" * max(3, longest + 1)
-        lines.extend(
-            [
-                f"## {row['id']} · {row['status']} · {row['seconds']:.3f} s",
-                "",
-                f"{fence}text",
-                text,
-                fence,
-                "",
-            ]
-        )
+        lines.extend([f"{fence}text", text, fence, ""])
     return "\n".join(lines)

@@ -5,6 +5,7 @@ const paths = {
   queue: "M3 5h2 M9 5h12 M3 12h2 M9 12h12 M3 19h2 M9 19h12",
   graph: "M2 9h6v6H2z M16 2h6v6h-6z M16 16h6v6h-6z M8 12h4V5h4 M12 12v7h4",
   edit: "M4 20l5-1 12-12-4-4L5 15z M14 6l4 4 M13 20h8",
+  review: "M4 4h16v12H9l-5 4z M8 10l3 3 5-6",
   report: "M6 3h9l4 4v14H5V3h1 M14 3v5h5 M9 12h6 M9 16h5",
   usage: "M4 20V9 M11 20V4 M18 20v-7 M2 20h20",
   library: "M12 6Q7 2 2 5v15q5-3 10 0 5-3 10 0V5q-5-3-10 1v14",
@@ -55,6 +56,7 @@ function localize() {
   pages = {
     board: t("Board", "任务看板"),
     edit: t("Plan editor", "计划编排"),
+    review: t("Review", "结果复核"),
     report: t("Handoff", "交接记录"),
     usage: t("Usage", "用量与评测"),
     library: t("Guides", "技术手册"),
@@ -86,7 +88,7 @@ function localize() {
   $(".sub").textContent = $(".crumb span").textContent = workspace;
   $("#nav").setAttribute("aria-label", workspace);
   $("#local").textContent = local;
-  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.4";
+  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.5";
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform)
     ? "⌘ K"
     : "Ctrl K";
@@ -130,6 +132,9 @@ let data,
   formTask = "",
   validationTimer,
   viewRequest = 0,
+  reviewRequest = 0,
+  loadedReceipt = null,
+  reviewTask = "",
   setupDraft,
   notes = [],
   preview = "";
@@ -169,6 +174,12 @@ async function api(op, extra = {}) {
     throw Error(t("Could not reach the local server.", "无法连接本地服务器。"));
   }
   try {
+    if (
+      op === "bundle" &&
+      r.ok &&
+      r.headers.get("content-type") === "application/zip"
+    )
+      return await r.blob();
     result = await r.json();
   } catch {
     throw Error(
@@ -238,6 +249,14 @@ async function checkRevision() {
 }
 function accept(result, reset = false) {
   ++viewRequest;
+  if (
+    reset ||
+    data?.draft_session !== result.draft_session ||
+    data?.state.plan_fingerprint !== result.state.plan_fingerprint
+  )
+    clearReceipt();
+  if (loadedReceipt)
+    loadedReceipt.stale = loadedReceipt.revision !== result.state.revision;
   const first = !data;
   if (reset && data && hasEdits()) window.FlowDrafts.clear(draftScope());
   if (
@@ -582,6 +601,27 @@ function jumpToWave(index) {
   node.focus({ preventScroll: true });
   node.scrollIntoView({ block: "nearest", inline: "center" });
 }
+function reviewedResult(id) {
+  return loadedReceipt?.results.find((row) => row.id === id);
+}
+function resultReference(id) {
+  const row = reviewedResult(id);
+  if (!row) return "";
+  const title =
+    row.status === "ok"
+      ? t("Read the returned answer", "对照返回的回答")
+      : t("Read the dispatch error", "查看派发错误");
+  const tip = loadedReceipt.stale
+    ? t(
+        "Progress changed since dispatch. Recheck this result against the current task.",
+        "派发后进度已变化，请按当前任务重新核对。",
+      )
+    : t(
+        "Verify this text independently. Only your own summary and evidence will be saved.",
+        "请独立核实。只会记录你填写的总结和证据。",
+      );
+  return `<details class="result-reference"><summary>${title}</summary><p>${tip}</p><pre>${esc(row.answer || row.error)}</pre></details>`;
+}
 function detail() {
   const item = task(selected),
     s = data.statuses[item.id],
@@ -603,6 +643,7 @@ function detail() {
  <div class="divider"></div><h3>${t("Acceptance criteria", "验收条件")}</h3><ul class="checklist">${item.acceptance.map((v) => `<li>${icon("check")}<span>${esc(v)}</span></li>`).join("")}</ul>
  ${r.note ? `<div class="hint"><b>${t("Latest update", "最近记录")}</b><p>${esc(r.note)}</p>${r.evidence.map((v) => "<p>· " + esc(v) + "</p>").join("")}</div>` : ""}
  ${data.wait[item.id] ? '<div class="hint">' + esc(data.wait[item.id]) + "</div>" : ""}
+ ${reviewedResult(item.id) ? btn("reviewTask", loadedReceipt.stale ? t("Review earlier result", "复核此前结果") : t("Review result", "复核结果"), "review", "link", item.id) : ""}
  <div class="actions">${btn("brief", t("View brief", "查看简报"), "report")}${s === "running" ? btn("act", t("Block", "阻塞"), "", "danger", "block") : ""}${primary ? btn("act", verbs[primary], primary === "start" ? "play" : "", primary === "reopen" ? "danger" : "primary", primary) : ""}</div>
  <div class="fine">${t("Starting a task only updates its status. Copy the brief to the agent to assign it.", "开始仅记录任务状态。派发时请复制简报给代理。")}</div>
  <div class="divider"></div><h3>${t("Related guides", "相关手册")}</h3><div class="related">${links}</div>`;
@@ -704,6 +745,81 @@ function scheduleHtml(plan, a) {
       .map((c) => '<p class="warn hint">' + c.map(title).join(" ↔ ") + "</p>")
       .join("")
   );
+}
+function clearReceipt() {
+  ++reviewRequest;
+  loadedReceipt = null;
+  reviewTask = "";
+}
+function review() {
+  return (
+    heading(
+      pages.review,
+      t(
+        "Compare each reply with the task’s acceptance criteria. Files are checked locally and kept only in this page.",
+        "逐项对照验收条件核查回答。文件在本机校验，内容只保留在当前网页中。",
+      ),
+    ) + '<div id="reviewPanel"></div>'
+  );
+}
+function receiptBytes(file) {
+  if (file.size > 512 * 1024)
+    throw Error(
+      t("Choose a receipt of 512 KiB or less.", "回执大小不能超过 512 KiB。"),
+    );
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result).split(",").pop());
+    reader.onerror = reader.onabort = () =>
+      reject(Error(t("Could not read the receipt.", "无法读取回执。")));
+    reader.readAsDataURL(file);
+  });
+}
+function snapshotFields() {
+  return {
+    revision: data.state.revision,
+    fingerprint: data.state.plan_fingerprint,
+  };
+}
+async function importReceipt(file) {
+  const request = ++reviewRequest,
+    snapshot = data;
+  const current = () =>
+    request === reviewRequest && snapshot === data && page === "review";
+  $("#pageError").textContent = "";
+  try {
+    const content = file ? await receiptBytes(file) : undefined;
+    if (!current()) return;
+    const receipt = await api(file ? "review" : "review-example", {
+      ...snapshotFields(),
+      content,
+    });
+    if (!current()) return;
+    loadedReceipt = { ...receipt, example: !file };
+    reviewTask = "";
+    mountReview();
+  } catch (err) {
+    if (current()) error(err);
+  }
+}
+function mountReview() {
+  window.FlowReview.mount($("#reviewPanel"), {
+    data,
+    language,
+    receipt: loadedReceipt,
+    selectedId: reviewTask,
+    onSelect: (id) => {
+      reviewTask = id;
+    },
+    onFile: importReceipt,
+    onExample: data.review_example ? () => importReceipt() : null,
+    onTask: openTask,
+    onCopy: (text) => copy(text).catch(error),
+    onClear: () => {
+      clearReceipt();
+      render();
+    },
+  });
 }
 function report() {
   return (
@@ -836,6 +952,7 @@ function showNotes() {
     : `<div class="empty">${t("No matches. Try another search or filter.", "没有匹配项，请调整关键词或筛选。")}</div>`;
 }
 function render() {
+  if (page !== "review") ++reviewRequest;
   graphObserver?.disconnect();
   graphObserver = null;
   notes = localizedNotes();
@@ -855,7 +972,8 @@ function render() {
     '<div id="pageError" class="error" role="alert"></div>' +
     `<div class="flow-notice" id="changedNotice" ${outdated ? "" : "hidden"}><strong>${t("Progress changed in another window or terminal.", "其他窗口或终端更新了进度。")}</strong>${btn("sync", t("Refresh status", "刷新状态"), "refresh")}</div>` +
     recoveryBanner() +
-    { board, edit: editor, report, usage, library }[page]();
+    { board, edit: editor, review, report, usage, library }[page]();
+  if (page === "review") mountReview();
   if (page === "board") {
     window.FlowResume.mount($("#resume"), {
       data,
@@ -938,6 +1056,10 @@ async function action(act, val) {
     render();
     $('.editor-switch [aria-pressed="true"]').focus({ preventScroll: true });
   }
+  if (act === "reviewTask") {
+    reviewTask = val;
+    return action("page", "review");
+  }
   if (act === "page") {
     page = val;
     render();
@@ -984,6 +1106,7 @@ async function action(act, val) {
       $("#article").scrollIntoView({ block: "start" });
   }
   if (act === "brief" || act === "briefs") {
+    const snapshot = data;
     const ids = act === "brief" ? [selected] : data.batch;
     if (!ids.length)
       return alertUser(t("No tasks are ready to assign.", "没有可派发的任务"));
@@ -991,14 +1114,20 @@ async function action(act, val) {
     const briefs = await Promise.all(
       ids.map((task) => api("brief", { task, language })),
     );
-    if (language !== requestedLanguage) return;
+    if (language !== requestedLanguage || snapshot !== data) return;
     preview = briefs.map((b) => b.text).join("\n\n---\n\n");
     modal(
       t("Task briefs · ", "任务简报 · ") + count(ids.length, "task", "项"),
-      `<pre>${esc(preview)}</pre><div class="actions">${btn("saveBrief", t("Export brief", "导出简报"), "down")}${btn("copyBrief", t("Copy brief", "复制简报"), "copy", "primary")}</div>`,
+      `<pre>${esc(preview)}</pre>${act === "briefs" ? `<p class="handoff-reminder">${t("One text file per task. Check paths and prior evidence before sharing.", "ZIP 内每项任务一份文本简报，分享前请检查路径和上游证据。")}</p>` : ""}<div class="actions">${act === "briefs" ? btn("bundle", t("Download ZIP", "下载 ZIP"), "down") : ""}${btn("saveBrief", t("Export brief", "导出简报"), "down")}${btn("copyBrief", t("Copy brief", "复制简报"), "copy", "primary")}</div>`,
     );
   }
   if (act === "saveBrief") download(preview, "brief.md");
+  if (act === "bundle") {
+    const snapshot = data;
+    const blob = await api("bundle", snapshotFields());
+    if (snapshot === data && $("#modal").open && blob instanceof Blob)
+      download(blob, "briefs.zip", "application/zip");
+  }
   if (act === "copyBrief") {
     await copy(preview);
     if ($("#modal").open && !$("#modal textarea")) $("#modal").close();
@@ -1008,6 +1137,7 @@ async function action(act, val) {
     modal(
       verbs[val] + " · " + task(selected).title,
       `<form id="event" data-action="${val}">${val === "reopen" ? `<div class="warn hint">${t("Reopening resets the status and current evidence of all downstream tasks. Event history is kept. You cannot reopen while any downstream task is running.", "此操作会重置所有下游任务的状态与当前证据，历史事件仍会保留。有下游任务进行中时无法重开。")}</div>` : ""}
+   ${val === "finish" || val === "block" ? resultReference(selected) : ""}
    <label class="field">${val === "finish" ? t("Review summary", "验收总结") : t("Reason", "原因")}<textarea required rows="3" name="note"></textarea></label>
    ${val === "finish" ? `<label class="field">${t("Verifiable evidence (one item per line)", "可复核证据（每行一条）")}<textarea required rows="4" name="evidence" placeholder="${t("Files and line numbers, commands and exit codes, sources…", "文件与行号、命令及退出码、引用来源…")}"></textarea></label>` : ""}
    <button type="submit" class="primary">${t(verbs[val], "确认" + verbs[val])}</button></form>`,
@@ -1372,5 +1502,8 @@ $("#quickOpen").onclick = () => finder.open();
 $("#refresh").innerHTML = icon("refresh");
 $("#refresh").onclick = () => loadPlan(true);
 window.addEventListener("focus", checkRevision);
+$("#modal").addEventListener("close", () => {
+  if (!$("#modal").open) $("#dialogContent").replaceChildren();
+});
 document.addEventListener("visibilitychange", checkRevision);
 loadPlan();

@@ -1,6 +1,6 @@
 nav {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(6, minmax(0, 1fr));
   gap: 2px;
 }
 nav button {
@@ -72,6 +72,15 @@ nav button {
 }
 #graphHelp {
   padding: 12px 14px;
+}
+@media (max-width: 465px) {
+  nav {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  nav button {
+    flex-direction: row;
+    gap: 5px;
+  }
 }
 @media (max-width: 420px) {
   header {

@@ -6,6 +6,7 @@ from workbench.planner import validate, waves
 
 
 ROOT = Path(__file__).resolve().parents[1]
+RECEIPT_EXAMPLES = {ROOT / "examples" / name for name in ("receipt.json", "receipt.en.json")}
 
 
 class PlanFormatTests(unittest.TestCase):
@@ -54,12 +55,26 @@ class PlanFormatTests(unittest.TestCase):
         validator = jsonschema.Draft202012Validator(schema)
         for folder in ("examples", "recipes"):
             for path in (ROOT / folder).rglob("*.json"):
-                if path.name.endswith(".state.json"):
+                if path.name.endswith(".state.json") or path in RECEIPT_EXAMPLES:
                     continue
                 with self.subTest(path=path):
                     plan = json.loads(path.read_text(encoding="utf-8"))
                     validator.validate(plan)
                     validate(plan)
+
+    def test_receipt_examples_match_the_default_plan_and_have_the_same_outcomes(self):
+        from workbench import core, receipts, state
+
+        plan = core.read_plan(core.DEFAULT)
+        snapshot = state.initial(plan)
+        for path in RECEIPT_EXAMPLES:
+            with self.subTest(path=path):
+                receipt = receipts.load(path, plan, snapshot)
+                self.assertFalse(receipt["stale"])
+                self.assertEqual(
+                    [(r["id"], r["status"]) for r in receipt["results"]],
+                    [("map", "ok"), ("sample", "ok"), ("sources", "timeout")],
+                )
 
 
 if __name__ == "__main__":

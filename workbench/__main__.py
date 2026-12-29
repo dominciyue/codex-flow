@@ -23,6 +23,7 @@ from . import (
     htmlreport,
     graph,
     receipts,
+    bundle,
     __version__,
 )
 
@@ -124,9 +125,20 @@ def parser():
     diagram = project("graph", "Export a dependency diagram with current task statuses")
     diagram.add_argument("--format", choices=("mermaid", "markdown", "dot"), default="mermaid")
     diagram.add_argument("--out", type=Path, help="New file for the diagram (default: stdout)")
+    packet = project("bundle", "Export current task briefs as a ZIP for manual handoff")
+    packet.add_argument("--out", required=True, type=Path, help="New ZIP file")
+    packet.add_argument(
+        "--task", action="append", help="Include this scheduled task (repeatable)"
+    )
+    packet.add_argument("--language", "--lang", choices=("en", "zh"))
     review = project("review", "Read a local dispatch receipt without running Codex")
     review.add_argument("file", type=Path, help="Receipt created by dispatch --execute --save")
     review.add_argument("--json", action="store_true")
+    review.add_argument("--task", action="append", help="Only show this result (repeatable)")
+    review.add_argument(
+        "--summary", action="store_true", help="Omit answers, errors and plan fingerprint"
+    )
+    review.add_argument("--language", "--lang", choices=("en", "zh"), default="en")
     run = project("dispatch", "Preview a read-only batch, or launch Codex with --execute")
     git = project("changes", "Check Git changes against declared write paths")
     for c in (run, git):
@@ -288,13 +300,15 @@ def main(argv=None):
             return 0
         path = a.state or core.default_state(a.plan)
         s = state.load(path, plan)
+        display = plan
+        if (
+            a.cmd in ("next", "bundle", "report")
+            and a.language == "en"
+            and a.plan.resolve() == core.DEFAULT
+        ):
+            display = core.read_plan(core.DEMO_EN)
         if a.cmd == "next":
-            demo = a.plan in (core.DEFAULT, core.DEMO_EN)
-            display = (
-                core.read_plan(core.DEMO_EN)
-                if a.plan == core.DEFAULT and a.language == "en"
-                else plan
-            )
+            demo = a.plan.resolve() in (core.DEFAULT, core.DEMO_EN)
             result = nextstep.suggest(plan, s, language=a.language, display=display)
             if a.json:
                 output(dict(result, demo=demo))
@@ -321,18 +335,21 @@ def main(argv=None):
                 text += "\n\n" + data["markdown"]
                 print("\n".join(data["warnings"]), file=sys.stderr)
             output(text)
+        elif a.cmd == "bundle":
+            if a.out.resolve() == path.resolve():
+                raise ValueError("Choose an output separate from the state file.")
+            archive = bundle.build(plan, s, language=a.language, display=display, tasks=a.task)
+            with a.out.open("xb") as output_file:
+                output_file.write(archive)
+            output(str(a.out))
         elif a.cmd == "review":
             receipt = receipts.load(a.file, plan, s)
-            output(receipt if a.json else receipts.render(receipt))
+            view = receipts.select(receipt, a.task, summary=a.summary)
+            output(view if a.json else receipts.render(view, language=a.language))
         elif a.cmd in ("graph", "report"):
             if a.cmd == "graph":
                 text = graph.render(plan, s, format=a.format)
             else:
-                display = (
-                    core.read_plan(core.DEMO_EN)
-                    if a.plan == core.DEFAULT and a.language == "en"
-                    else plan
-                )
                 if a.format == "html":
                     text = htmlreport.render(plan, s, a.language, display=display)
                 else:

@@ -1,6 +1,7 @@
 """Loopback-only UI. No shell execution, arbitrary filesystem endpoints or remote assets."""
 
 from __future__ import annotations
+import base64
 import json
 import stat
 from copy import deepcopy
@@ -11,7 +12,7 @@ import time
 import webbrowser
 import secrets
 from urllib.parse import urlsplit
-from . import bootstrap, core, state, planner, usage, experiments, htmlreport
+from . import bootstrap, bundle, core, state, planner, receipts, usage, experiments, htmlreport
 from .messages import diagnostic
 
 STATIC = {
@@ -28,6 +29,8 @@ STATIC = {
     "/drafts.js": "drafts.js",
     "/resume.js": "resume.js",
     "/resume.css": "resume.css",
+    "/review.js": "review.js",
+    "/review.css": "review.css",
 }
 TYPES = {
     ".html": "text/html",
@@ -238,7 +241,7 @@ class Project:
                 return {"text": core.task_prompt(display, s, data.get("task"), lang)}
             if op == "revision":
                 return {"revision": s["revision"], "fingerprint": s["plan_fingerprint"]}
-            if op in ("html-report", "action"):
+            if op in ("html-report", "action", "bundle", "review", "review-example"):
                 if (
                     type(data.get("revision")) is not int
                     or data["revision"] != s["revision"]
@@ -247,6 +250,21 @@ class Project:
                     raise ValueError("该计划已更新，请刷新后检查最新状态")
                 if op == "html-report":
                     return {"html": htmlreport.render(plan, s, lang, display=display)}
+                if op == "bundle":
+                    return bundle.build(plan, s, language=lang, display=display)
+                if op == "review-example":
+                    if not demo or self.plan_file != core.DEFAULT:
+                        raise ValueError(
+                            "Open the bundled demo to try this example."
+                            if lang == "en"
+                            else "请在默认演示计划中试用示例。"
+                        )
+                    name = "receipt.en.json" if lang == "en" else "receipt.json"
+                    return receipts.load_bytes(
+                        (core.BASE / "examples" / name).read_bytes(), plan, s
+                    )
+                if op == "review":
+                    return self._review(data, plan, s, lang)
             if op == "action":
                 if dest is None:
                     raise ValueError("状态文件无效")
@@ -275,6 +293,8 @@ class Project:
             return dict(
                 key=key,
                 draft_session=self.draft_session,
+                review_example=demo and self.plan_file == core.DEFAULT,
+                custom_target=key == "main" and self.setup_root is None,
                 choices=choices,
                 notes=self.notes,
                 notes_en=self.notes_en,
@@ -290,6 +310,36 @@ class Project:
                 **dashboard,
             )
 
+    @staticmethod
+    def _review(data, plan, snapshot, lang):
+        # Take bytes, never a client-supplied path. Parse the original JSON on the
+        # server so duplicate keys and malformed UTF-8 cannot disappear in transit.
+        raw = data.get("content")
+        if data.keys() != {
+            "key",
+            "language",
+            "revision",
+            "fingerprint",
+            "content",
+        } or not isinstance(raw, str):
+            raise ValueError(
+                "Choose a JSON receipt." if lang == "en" else "请选择 JSON 格式的派发回执。"
+            )
+        try:
+            return receipts.load_bytes(base64.b64decode(raw, validate=True), plan, snapshot)
+        except ValueError as exc:
+            if str(exc) == "Receipt plan fingerprint mismatch.":
+                raise ValueError(
+                    "This receipt belongs to a different plan. Open the original plan and try again."
+                    if lang == "en"
+                    else "回执与当前计划不匹配。请打开派发时使用的计划。"
+                ) from exc
+            raise ValueError(
+                "Invalid receipt. Choose the original JSON saved by dispatch --save (up to 512 KiB)."
+                if lang == "en"
+                else "回执无效。请选择派发时通过 --save 保存的原始 JSON 文件，最大 512 KiB。"
+            ) from exc
+
 
 class Handler(BaseHTTPRequestHandler):
     timeout = 10
@@ -301,7 +351,9 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(content, bytes):
             content = json.dumps(content, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
-        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header(
+            "Content-Type", kind if kind == "application/zip" else kind + "; charset=utf-8"
+        )
         self.send_header("Content-Length", str(len(content)))
         self.send_header(
             "Content-Security-Policy",
@@ -365,6 +417,8 @@ class Handler(BaseHTTPRequestHandler):
                     else "无法读写本地计划或状态文件，请检查权限和磁盘空间"
                 },
             )
+        if isinstance(result, bytes):
+            return self.respond(200, result, "application/zip")
         self.respond(200, result)
 
 

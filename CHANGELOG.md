@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+- Export the scheduled batch as a [ZIP of individual briefs](docs/bundle.md) from the board or with `codex-flow bundle --out tasks.zip`. Repeat `--task ID` to select a subset for manual assignment.
+- Open **Review** to compare a local dispatch receipt with the plan, inspect errors and timeouts, then return to the matching board task. The completion form can show the answer for reference while leaving the evidence decision to you.
+- Try [three synthetic replies](docs/share/review.md) without signing in or running a model. Both languages use the same demo plan.
+- Filter `review` by task, select Chinese headings with `--lang zh`, or use `--summary` to omit the fingerprint, answers and error text. Existing receipts, plans and state files remain compatible.
+
 ## 1.4.0
 
 - Reopen a project to see the last recorded action and jump to active work, a blocker, the next task or the final handoff. Returning to a tab checks for progress made elsewhere and offers a refresh.
