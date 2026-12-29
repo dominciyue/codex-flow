@@ -1,5 +1,5 @@
-// Run against a disposable main plan with at least one saved copy.
-// Only loads plans and edits the in-memory draft. Never saves a plan or progress.
+// Run against a disposable main plan with a ready task and at least one saved copy.
+// The action request is intercepted and replaced with a read of the original plan.
 // prettier-ignore
 async (page) => {
   const project = page.locator("#project");
@@ -11,22 +11,25 @@ async (page) => {
   if (!other) throw Error("Save a second plan before running this check.");
   const errors = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  const loadSlowly = async (whileLoading) => {
+  const delay = async (op, start, whileLoading) => {
+    const path = "**/api/" + op;
     let started, release;
     const pending = new Promise((resolve) => { started = resolve; });
     const gate = new Promise((resolve) => { release = resolve; });
     const handler = async (route) => {
-      const response = await route.fetch();
+      const response = op === "action"
+        ? await route.fetch({url: new URL("/api/data", page.url()).href})
+        : await route.fetch();
       started();
       await gate;
       await route.fulfill({ response });
     };
-    await page.route("**/api/data", handler, { times: 1 });
+    await page.route(path, handler, { times: 1 });
     try {
-      await project.selectOption(other);
+      await start();
       await pending;
       await whileLoading();
-      const finished = page.waitForResponse("**/api/data");
+      const finished = page.waitForResponse(path);
       release();
       await (await finished).finished();
       await page.evaluate(() => new Promise((resolve) =>
@@ -34,8 +37,11 @@ async (page) => {
       ));
     } finally {
       release();
-      await page.unroute("**/api/data", handler);
+      await page.unroute(path, handler);
     }
+  };
+  const loadSlowly = async (whileLoading) => {
+    await delay("data", () => project.selectOption(other), whileLoading);
     if (await project.inputValue() !== current)
       throw Error("A stale response replaced the current plan");
   };
@@ -48,6 +54,21 @@ async (page) => {
     throw Error("A late response discarded a newer draft");
   await title.fill(original);
   await page.locator('#nav [data-val="board"]').click();
+  const switchTo = async id => {
+    await project.selectOption(id);
+    await page.waitForURL(url => url.hash === (id === "main" ? "" : "#plan=" + id));
+  };
+  await page.locator(".task:has(.badge.ready)").first().click();
+  await delay("action", () => page.locator('#detail [data-val="start"]').click(),
+    () => switchTo(other));
+  if (await project.inputValue() !== other)
+    throw Error("A delayed task response reopened the previous plan");
+  await switchTo(current);
+  await delay("brief", () => page.locator('#detail [data-act="brief"]').click(),
+    () => page.locator('#nav [data-val="edit"]').click());
+  if (await page.locator("#modal").isVisible())
+    throw Error("A delayed brief covered the editor after leaving the board");
+  await page.locator('#nav [data-val="board"]').click();
   if (errors.length) throw Error(errors.join("\n"));
-  return "PASS · delayed responses preserve the latest selection and new edits";
+  return "PASS · delayed plans, task updates and briefs preserve the latest selection and edits";
 }

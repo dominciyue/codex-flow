@@ -1181,15 +1181,31 @@ function chooseTask(id) {
   }
 }
 async function transition(action, note = "", evidence = []) {
-  const res = await api("action", {
-    task: selected,
-    action,
-    note,
-    evidence,
-    revision: data.state.revision,
-    fingerprint: data.state.plan_fingerprint,
-  });
-  $("#modal").close();
+  const snapshot = data,
+    request = viewRequest,
+    form = $("#event");
+  const current = () =>
+    snapshot === data &&
+    request === viewRequest &&
+    (form ? form === $("#event") : !$("#modal").open);
+  let res;
+  try {
+    res = await api("action", {
+      task: selected,
+      action,
+      note,
+      evidence,
+      ...snapshotFields(),
+    });
+  } catch (err) {
+    if (current()) throw err;
+    return;
+  }
+  if (!current()) {
+    if (key === snapshot.key) checkRevision();
+    return;
+  }
+  if (form) $("#modal").close();
   filter = "";
   accept(res);
   alertUser(
@@ -1276,15 +1292,21 @@ async function action(act, val) {
       $("#article").scrollIntoView({ block: "start" });
   }
   if (act === "brief" || act === "briefs") {
-    const snapshot = data;
+    const origin = page,
+      request = viewRequest;
     const ids = act === "brief" ? [selected] : data.batch;
     if (!ids.length)
       return alertUser(t("No tasks are ready to assign.", "没有可派发的任务"));
-    const requestedLanguage = language;
     const fields = snapshotFields();
     if (act === "brief") fields.task = selected;
     const brief = await api(act, fields);
-    if (language !== requestedLanguage || snapshot !== data) return;
+    if (
+      request !== viewRequest ||
+      page !== origin ||
+      (act === "brief" && fields.task !== selected) ||
+      $("#modal").open
+    )
+      return;
     preview = brief.text;
     modal(
       t("Task briefs · ", "任务简报 · ") + count(ids.length, "task", "项"),
