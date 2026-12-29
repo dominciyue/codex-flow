@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.10.0
+
+- Select a task in **Wave briefs** and copy just its instructions. Preview and ZIP export use the same scheduling rules. Returning to a changed board pauses sharing until you refresh. Overlapping write scopes now include equivalent Unicode spellings.
+- Jump straight to a missing summary or piece of evidence. [Preview findings](docs/receipts.md#record-verified-findings) lists the answers you left out, so you can check them before committing a batch. Review saves validate the whole set together and avoid copying long histories once per task.
+- See which previous completions were superseded when a task reopened. The board, Markdown and HTML handoffs distinguish historical decisions from current evidence. Retrying a blocked task keeps the original objective visible.
+- Recover from an expired setup preview in place. When a different workspace reuses a local address, back up unsaved plan text before refreshing. A late response can no longer silently switch the target of an open review.
+- Use the same [`--root`](docs/next.md) across project commands and `--lang en|zh` with `brief` and `dispatch`. Saved dashboard copies follow the selected root even with a custom plan. On Windows, drop a project folder onto `Start.cmd` in the extracted ZIP.
+- [Dispatch](playbooks/dispatch.md) explains which tasks need manual assignment, checks the same Git marker as `doctor` and saves receipts before printing results. The local workflow still works without an account or runtime dependencies.
+
 ## 1.9.0
 
 - Review several agents’ replies together in the [local dashboard](docs/receipts.md#record-verified-findings). Write your own summary and evidence per task, preview the set and confirm once to update the handoff.
