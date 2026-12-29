@@ -3,9 +3,11 @@ import tempfile
 import threading
 import unittest
 from http.client import HTTPConnection
+from io import BytesIO
 from pathlib import Path
+from unittest.mock import Mock
 
-from workbench.server import Project, make_server
+from workbench.server import Handler, Project, make_server
 
 
 PLAN = {
@@ -25,6 +27,38 @@ PLAN = {
         }
     ],
 }
+
+
+class DisconnectedClientTests(unittest.TestCase):
+    def test_closed_tab_during_headers_or_body(self):
+        for failure in (ConnectionAbortedError, ConnectionResetError, BrokenPipeError):
+            with self.subTest(failure=failure):
+                handler = Mock(close_connection=False)
+                handler.wfile.write.side_effect = failure
+                Handler.respond(handler, 200, {"key": "main"})
+                self.assertIs(handler.close_connection, True)
+        handler = Mock(close_connection=False)
+        handler.end_headers.side_effect = BrokenPipeError
+        Handler.respond(handler, 200, b"payload")
+        self.assertIs(handler.close_connection, True)
+        handler.wfile.write.assert_not_called()
+
+    def test_short_body_cannot_apply_an_action_even_if_it_is_valid_json(self):
+        handler = Mock(path="/api/action", rfile=BytesIO(b"{}"))
+        handler.headers.get.side_effect = {"Content-Length": "10", "X-Flow": "local"}.get
+        handler.headers.get_content_type.return_value = "application/json"
+        Handler.do_POST(handler)
+        handler.server.project.handle.assert_not_called()
+        self.assertEqual(handler.respond.call_args.args[0], 400)
+
+    def test_reset_during_upload_stops_before_dispatch(self):
+        handler = Mock(close_connection=False)
+        handler.headers.get.return_value = "30"
+        handler.rfile.read.side_effect = ConnectionResetError
+        Handler.do_POST(handler)
+        self.assertIs(handler.close_connection, True)
+        handler.server.project.handle.assert_not_called()
+        handler.respond.assert_not_called()
 
 
 class ServerTests(unittest.TestCase):

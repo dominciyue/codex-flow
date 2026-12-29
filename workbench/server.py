@@ -428,8 +428,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(content)
+        try:
+            self.end_headers()
+            self.wfile.write(content)
+        except ConnectionError:
+            # Closing a tab can cancel a response after the action already ran.
+            self.close_connection = True
 
     def local(self):
         port = self.server.server_address[1]
@@ -456,6 +460,11 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 <= size <= MAX_BODY:
                 raise ValueError
             body = self.rfile.read(size)
+            if len(body) != size:
+                return self.respond(400, {"error": "Incomplete request. 请求内容不完整。"})
+        except ConnectionError:
+            self.close_connection = True
+            return
         except (ValueError, TimeoutError):
             return self.respond(400, {"error": "请求超时或大小超出 1 MB"})
         if (
