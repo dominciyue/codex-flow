@@ -85,7 +85,7 @@ def parser():
         "--root",
         type=Path,
         default=Path.cwd(),
-        help="Project folder to open or preview (default: current directory)",
+        help="Project folder for the default plan and saved copies (default: current directory)",
     )
     server.add_argument("--port", type=int, default=8765, help="Use 0 for a free port")
     server.add_argument("--open", action="store_true", help="Open the dashboard in a browser")

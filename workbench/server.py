@@ -65,9 +65,13 @@ class Project:
         pairs=None,
         *,
         setup_root=None,
+        workspace_root=None,
     ):
         self.setup_root = Path(setup_root).absolute() if setup_root is not None else None
-        workspace = (self.setup_root or Path.cwd()) / ".workbench"
+        # Explicit plan/state options disable setup, but copies still belong to --root.
+        self.workspace = (
+            Path(self.setup_root or workspace_root or Path.cwd()).absolute() / ".workbench"
+        )
         self.plan_file = Path(plan_file).resolve()
         self._allow_setup = (
             self.setup_root is not None
@@ -78,11 +82,11 @@ class Project:
         # Public namespace for this server's per-tab drafts. It grants no permissions.
         self.draft_session = secrets.token_hex(16)
         self.state_file = state_file or (
-            workspace / "demo.state.json"
+            self.workspace / "demo.state.json"
             if self.plan_file == core.DEFAULT
             else core.default_state(self.plan_file)
         )
-        self.directory = directory or workspace / "plans"
+        self.directory = directory or self.workspace / "plans"
         self.notes = core.handbook()
         self.notes_en = core.handbook("en")
         self.templates = {
@@ -114,7 +118,7 @@ class Project:
 
     def _local_storage(self, path):
         """Keep implicit project storage out of linked directories and files."""
-        if self.setup_root is None or not path.is_relative_to(self.setup_root / ".workbench"):
+        if not path.is_relative_to(self.workspace):
             return True
         if ".." in path.parts:
             return False
@@ -500,6 +504,7 @@ def serve(args):
         logs=args.log,
         pairs=args.pairs,
         setup_root=getattr(args, "setup_root", None),
+        workspace_root=getattr(args, "root", None),
     )
     with make_server(project, args.port) as server:
         url = f"http://127.0.0.1:{server.server_address[1]}/"

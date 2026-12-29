@@ -22,6 +22,12 @@ Run the printed commands from the selected project directory. If you used
 `--lang zh` for Simplified Chinese labels. Plan titles keep their original
 language.
 
+The dashboard uses the same directory for **Save as new plan**, even when
+`serve --root` also specifies a custom `--plan` or `--state`. Those explicit
+paths still refer to the original plan and state. Relative arguments are
+resolved from the directory where you started the server. Copies saved by
+older versions may be in that directory's `.workbench/plans/` instead.
+
 ## What gets listed
 
 The selected directory defaults to the current directory. The main

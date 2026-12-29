@@ -340,14 +340,15 @@ function download(text, filename, mime = "text/plain") {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
-async function copy(text) {
+async function copy(text, hint = "") {
   try {
     await navigator.clipboard.writeText(text);
-    alertUser(t("Copied to clipboard", "已复制到剪贴板"));
+    alertUser([t("Copied to clipboard", "已复制到剪贴板"), hint].filter(Boolean).join(" · "));
   } catch {
     modal(
       t("Copy content", "复制内容"),
-      '<textarea aria-labelledby="dialogTitle" rows="12" readonly>' +
+      (hint ? `<p class="hint">${esc(hint)}</p>` : "") +
+        '<textarea aria-labelledby="dialogTitle" rows="12" readonly>' +
         esc(text) +
         "</textarea>",
     );
@@ -1494,7 +1495,10 @@ async function action(act, val) {
   }
   if (act === "copyReport") await copy(handoff());
   if (act === "nextCommand" && /^[0-9a-f]{16}$/.test(key)) {
-    await copy("codex-flow next --plan .workbench/plans/" + key + ".json");
+    await copy(
+      "codex-flow next --plan .workbench/plans/" + key + ".json",
+      t("Run from the project folder", "请在项目根目录运行"),
+    );
   }
   if (act === "saveReport") download(handoff(), "handoff.md");
   if (act === "saveHtml") {

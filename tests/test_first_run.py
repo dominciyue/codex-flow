@@ -63,6 +63,32 @@ class FirstRunTests(unittest.TestCase):
         self.assertNotEqual(en["tasks"][0]["title"], zh["tasks"][0]["title"])
         self.assertIn("Demo plan", output("next", "--lang", "en"))
 
+    def test_board_copies_follow_root_with_explicit_plan_and_state(self):
+        folder = self.root / "另一份 project"
+        folder.mkdir()
+        args = ["serve", "--root", str(folder), "--plan", str(core.DEMO_EN)]
+        with patch("workbench.server.make_server") as host:
+            output(*args, "--state", "custom.json")
+        project = host.call_args.args[0]
+        main_data = project.handle("data", {})
+        self.assertTrue(main_data["custom_target"])
+        self.assertFalse(main_data["setup"]["available"])
+        self.assertEqual(project.current("main")[2], Path("custom.json"))
+        saved = project.handle("create", {"plan": main_data["plan"]})
+        self.assertFalse(saved["custom_target"])
+        self.assertFalse(Path(".workbench").exists())
+        key = saved["key"]
+        relative = f".workbench/plans/{key}.json"
+        self.assertTrue((folder / relative).is_file())
+        catalog = json.loads(output("plans", "--root", str(folder), "--json"))
+        self.assertEqual([p["key"] for p in catalog["plans"]], [key])
+        with chdir(folder):
+            result = json.loads(output("next", "--plan", relative, "--json"))
+            self.assertEqual(result["batch"], saved["batch"])
+        with patch("workbench.server.make_server") as host:
+            output(*args)
+        self.assertIn(key, host.call_args.args[0].choices())
+
     def test_next_and_brief_never_create_state(self):
         Path("main.py").touch()
         Path("README.md").touch()
