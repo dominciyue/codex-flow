@@ -6,7 +6,7 @@
     {
       "id": "map",
       "status": "ok",
-      "answer": "Synthetic example. workbench/planner.py:155-177 validates the plan and prioritizes longer remaining chains. Lines 119-147 sort dependencies and report cycles. Lines 32-43 flag writes that overlap another read or write on equal or nested paths. Lines 238-252 yield the longest chain map → plan-test → recheck → release. tests/test_planner.py:49-65 leaves one case open. A write to src and a read of src-old can run together.",
+      "answer": "Synthetic example. The longest chain is map → plan-test → recheck → release (workbench/planner.py:240-254).\n\nThe scheduler checks dependencies and reports cycles at workbench/planner.py:121-149. It prioritizes longer chains and defers conflicting tasks at workbench/planner.py:157-179. A write conflicts with reads or writes on the same path or a nested path (workbench/planner.py:33-45).\n\nOne case missing from tests/test_planner.py:49-65 is a write to src alongside a read of src-old. Those are separate directories, so the tasks can run together.",
       "error": "",
       "seconds": 8
     },

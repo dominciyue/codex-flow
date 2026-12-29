@@ -76,6 +76,26 @@ class PlanFormatTests(unittest.TestCase):
                     [("map", "ok"), ("sample", "ok"), ("sources", "timeout")],
                 )
 
+    def test_sample_evidence_still_points_to_the_scheduler(self):
+        import re
+
+        from workbench import core, planner
+
+        source = (ROOT / "workbench/planner.py").read_text(encoding="utf-8").splitlines()
+        chain = planner.analyze(core.read_plan(core.DEFAULT))["critical_path"]
+        for path in RECEIPT_EXAMPLES:
+            with self.subTest(path=path):
+                answer = core.read_json(path)["results"][0]["answer"]
+                self.assertIn(" → ".join(chain), answer)
+                ranges = re.findall(r"workbench/planner\.py:(\d+)-(\d+)", answer)
+                cited = "\n".join(
+                    line for start, end in ranges for line in source[int(start) - 1 : int(end)]
+                )
+                for name in ("_overlap", "conflict", "_topology", "_waves_data", "analyze"):
+                    self.assertIn(f"def {name}(", cited)
+        self.assertFalse(planner.conflict({"writes": ["src"]}, {"reads": ["src-old"]}))
+        self.assertTrue(planner.conflict({"writes": ["src"]}, {"reads": ["src/old"]}))
+
 
 if __name__ == "__main__":
     unittest.main()

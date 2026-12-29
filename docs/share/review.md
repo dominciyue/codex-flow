@@ -13,7 +13,7 @@ You sent out three checks. Two answers came back and one timed out. Can you veri
 1. With Codex Flow v1.9 or later installed, run `codex-flow` in an empty temporary directory without a project plan. Stay on the default demo plan.
 2. Open **Wave briefs** and choose **Download ZIP**. Open the archive and match each brief to a reviewer by task ID. To create the English bundle from the terminal, run `codex-flow bundle --lang en --out tasks.zip` in the empty directory.
 3. Open **Review** and load the built-in example. It is available only on the default demo plan. The receipt simulates the replies and durations. Exporting the ZIP sends nothing.
-4. Check each result. For `map`, compare the overlap rule with [planner.py, lines 32–43](../../workbench/planner.py#L32-L43). For `sample`, read [log lines 3–4](../../examples/usage-demo.jsonl#L3-L4). The second snapshot already includes the first, so the final count is 150 input + 40 output = **190**. Leave `sources` open because the timeout supplied no evidence.
+4. Check each result. For `map`, compare the overlap rule with [planner.py, lines 33–45](../../workbench/planner.py#L33-L45). For `sample`, read [log lines 3–4](../../examples/usage-demo.jsonl#L3-L4). The second snapshot already includes the first, so the final count is 150 input + 40 output = **190**. Leave `sources` open because the timeout supplied no evidence.
 
 5. Write a summary and evidence under **Your findings** for each verified answer. Choose **Preview findings**. Check both drafts together. This example has no save button. [See the review screen](../images/review.png).
 
@@ -57,7 +57,7 @@ Start with the demo board open and the sample log ready in an editor.
 1. 安装 Codex Flow v1.9 或更新版本后，在没有项目计划的空临时目录里运行 `codex-flow`，保留默认演示计划。
 2. 打开**本批简报**，选择**下载 ZIP**。解压后按任务编号把三份简报分给对应的复核人。也可以在空目录里运行 `codex-flow bundle --out tasks.zip` 打包。导出只生成文件，不会自动发送。
 3. 打开**结果复核**，加载内置示例，模拟收回结果。内置示例只在默认演示计划下可用，回答和耗时均为合成数据。
-4. 逐条核实。`map` 的路径冲突规则见 [planner.py 第 32–43 行](../../workbench/planner.py#L32-L43)。核对 `sample` 时，打开[样例日志第 3–4 行](../../examples/usage-demo.jsonl#L3-L4)。第二次累计快照已包含第一次的用量，最终是输入 150 加输出 40，共 **190**。`sources` 超时，没有证据，留待补查。
+4. 逐条核实。`map` 的路径冲突规则见 [planner.py 第 33–45 行](../../workbench/planner.py#L33-L45)。核对 `sample` 时，打开[样例日志第 3–4 行](../../examples/usage-demo.jsonl#L3-L4)。第二次累计快照已包含第一次的用量，最终是输入 150 加输出 40，共 **190**。`sources` 超时，没有证据，留待补查。
 
 5. 为两项核实过的任务分别写下总结和证据，点「预览验收记录」核对这两份草稿。内置示例不提供保存按钮。[查看复核界面](../images/review.zh-CN.png)。
 
