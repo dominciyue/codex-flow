@@ -869,6 +869,8 @@ function editor() {
 }
 function showSchedule(target, plan, analysis) {
   const { best_limit, min_waves, scenarios } = analysis;
+  const titles = new Map(plan.tasks.map(({ id, title }) => [id, esc(title)]));
+  const title = (id) => titles.get(id);
   const label = t("Parallel limit", "并行上限");
   const note = t(
     `Limit ${best_limit} is the first to reach the fewest waves (${min_waves}). Select a limit to update this draft. Wave counts do not predict runtime.`,
@@ -881,7 +883,11 @@ function showSchedule(target, plan, analysis) {
   ).join("");
   target.innerHTML = `<div class="capacity"><h3>${label}</h3>
     <div role="group" aria-label="${label}">${choices}</div><p class="fine">${note}</p></div>
-    <div class="schedule-detail" aria-live="polite">${scheduleHtml(plan, analysis)}</div>`;
+    <div class="schedule-detail" aria-live="polite">${scheduleHtml(title, analysis)}</div>
+    <div class="divider"></div><h3>${t("Longest dependency chain", "最长依赖链")}</h3>
+    <p class="hint">${analysis.critical_path.map(title).join(" → ")}</p>
+    <div class="schedule-conflicts"></div>`;
+  showConflicts(target.querySelector(".schedule-conflicts"), analysis.conflicts, titles);
   const buttons = target.querySelectorAll("[data-limit]");
   for (const button of buttons) {
     button.addEventListener("click", () => {
@@ -894,15 +900,14 @@ function showSchedule(target, plan, analysis) {
       mountEditor(false);
       for (const item of buttons)
         item.setAttribute("aria-pressed", String(item === button));
-      target.querySelector(".schedule-detail").innerHTML = scheduleHtml(plan, {
+      target.querySelector(".schedule-detail").innerHTML = scheduleHtml(title, {
         ...analysis,
         waves: scenarios[limit - 1].waves,
       });
     });
   }
 }
-function scheduleHtml(plan, a) {
-  const title = (k) => esc(plan.tasks.find((t) => t.id === k).title);
+function scheduleHtml(title, a) {
   return (
     `<p class="hint">${count(a.task_count, "task", "项任务")} · ${count(a.waves.length, "wave", "个批次")} · ${count(a.conflicts.length, "conflict", "处需错开")}</p>` +
     a.waves
@@ -910,14 +915,36 @@ function scheduleHtml(plan, a) {
         (w, i) =>
           `<div class="fields"><span class="muted">${waveName(i + 1)}</span><span>${w.map(title).join(t(", ", "、"))}</span></div>`,
       )
-      .join("") +
-    `<div class="divider"></div><h3>${t("Longest dependency chain", "最长依赖链")}</h3><p class="hint">` +
-    a.critical_path.map(title).join(" → ") +
-    "</p>" +
-    a.conflicts
-      .map((c) => '<p class="warn hint">' + c.map(title).join(" ↔ ") + "</p>")
       .join("")
   );
+}
+function showConflicts(target, pairs, titles) {
+  if (!pairs.length) return;
+  const title = (id) => titles.get(id);
+  if (pairs.length <= 6) {
+    target.innerHTML = pairs
+      .map((pair) => `<p class="hint">${pair.map(title).join(" ↔ ")}</p>`)
+      .join("");
+    return;
+  }
+  // A 200-task draft can have 19,900 pairs. Expand only the task being checked.
+  const neighbors = new Map(Array.from(titles.keys(), (id) => [id, []]));
+  for (const [a, b] of pairs) {
+    neighbors.get(a).push(b);
+    neighbors.get(b).push(a);
+  }
+  target.innerHTML = `<h3>${t("Conflicts by task", "按任务查看文件冲突")}</h3>`;
+  for (const [id, others] of neighbors) {
+    if (!others.length) continue;
+    const row = document.createElement("details");
+    row.innerHTML = `<summary>${title(id)} · ${count(others.length, "conflict", "处需错开")}</summary><ul></ul>`;
+    row.addEventListener("toggle", () => {
+      row.querySelector("ul").innerHTML = row.open
+        ? others.map((other) => `<li>${title(other)}</li>`).join("")
+        : "";
+    });
+    target.append(row);
+  }
 }
 function clearReceipt() {
   ++reviewRequest;

@@ -224,6 +224,20 @@
   border-color: var(--green);
   color: white;
 }
+.schedule-conflicts details {
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.schedule-conflicts summary {
+  padding-block: 10px;
+  color: var(--green);
+  cursor: pointer;
+}
+.schedule-conflicts ul {
+  padding-inline-start: 20px;
+  margin-block: 0 12px;
+}
 @container (max-width: 424px) {
   .capacity [role="group"] {
     grid-template-columns: repeat(3, minmax(0, 1fr));
