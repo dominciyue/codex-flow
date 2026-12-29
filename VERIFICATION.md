@@ -37,7 +37,18 @@ The build command creates a source distribution and builds the wheel from that d
 | Usage | The synthetic sample totals 190 tokens. Cached and reasoning subtotals are already included. |
 | Documentation | JSON examples, sample plans, template pairs and local README links are checked. |
 
-## Manual browser check
+## Browser checks
+
+Run the dashboard checks together in a temporary workspace with Node.js, Playwright and Chrome. From a checkout, use the following commands if Playwright is not already installed. The browser tooling is only needed for development.
+
+```sh
+npm install --no-save --no-package-lock --ignore-scripts playwright@1.66.1
+python scripts/check_browser.py --channel chrome
+```
+
+Omit `--channel chrome` to use a Playwright-managed Chromium installation. The runner starts a loopback server on an available port, tests the board, saves two synthetic review records and checks the resulting state on disk. It leaves the project and system clipboard untouched. No Codex login or model call is needed.
+
+### Individual checks
 
 Start `python -m workbench serve --port 0 --open` in a disposable checkout. Switch between English and Chinese, inspect a wave brief, validate a template, and try a narrow viewport. Record one task with evidence, refresh and check that the handoff contains it. Confirm that the console is free of runtime errors. Use only example data in screenshots.
 
