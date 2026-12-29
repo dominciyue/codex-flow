@@ -22,6 +22,12 @@ python scripts/smoke_install.py
 
 The build command creates a source distribution and builds the wheel from that distribution. If `dist/` contains multiple wheels, pass the intended wheel path to `scripts/smoke_install.py`. The script installs it in an empty temporary virtual environment with package indexes disabled. It runs in a different project directory and checks the console scripts, packaged templates, four labs, HTTP assets, state persistence and MCP results.
 
+## Prepare the GitHub downloads
+
+From a trusted checkout of the release commit, run `python scripts/build_release.py --out build/release`. Choose a new directory each time. The script prints the commit it archives and builds from tracked files at `HEAD`. Commit any changes you want to include first. The default build may download build tools. With `build` and the required version of `hatchling` already installed, add `--no-isolation` to use them offline.
+
+The output contains the portable source ZIP, source distribution, tested wheel, four examples in each language and `SHA256SUMS.txt`. The handoffs use the checked-in synthetic receipts and the commit timestamp. Check that `map` and `sample` have evidence and `sources` still needs review. The script never publishes files, creates tags or runs Codex.
+
 ## What to look for
 
 | Area | Reproducible check |
