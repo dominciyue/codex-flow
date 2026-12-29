@@ -4,19 +4,11 @@
 
 [**Website**](https://dominciyue.github.io/codex-flow/) · [Live demo](https://dominciyue.github.io/codex-flow/demo/) · [简体中文](README.zh-CN.md) · [Download](https://github.com/dominciyue/codex-flow/releases/latest) · [Templates](recipes/README.md) · [Contributing](CONTRIBUTING.md)
 
-**Turn a repository into a parallel code review with a verifiable handoff.** Codex Flow groups independent tasks, flags overlapping file changes and keeps each finding tied to its evidence. Use the local dashboard, the CLI or a read-only MCP connection.
+**Run a parallel code review with Codex.** Codex Flow splits a repository into tasks, keeps conflicting edits apart and gives each reviewer a brief. Check the answers against the code, then hand off a report with evidence for each finding.
 
 Python 3.11+ · No runtime dependencies · English and Chinese · MIT
 
-[![Codex Flow — Parallel code review with Codex](site/cover-en.png)](https://dominciyue.github.io/codex-flow/)
-
-**[Plan a review in your browser](https://dominciyue.github.io/codex-flow/#workflow).** Each column shows tasks that can run together. Select a row to see the files and acceptance criteria. Make the two tests [write to the same file](https://dominciyue.github.io/codex-flow/demo/?limit=6&shared=1&task=plan-test) and the schedule grows from four waves to five.
-
-**Take the example with you.** Choose **Download plan** and, after installation, run `codex-flow brief --batch --plan flow-demo.json` in the download folder. A fresh plan prints the same briefs as **Copy first wave briefs** on the website. No account, repository access or model call is needed to try the example.
-
-**Share your own schedule.** Choose **Export schedule** in the editor or run `codex-flow capacity --out schedule.html`. Open the [example](https://dominciyue.github.io/codex-flow/schedule.en.html) to switch limits and print the selected schedule. Check task IDs and short titles before sharing. [How the website is deployed](docs/deployment.md).
-
-On your own plan, run [`codex-flow capacity`](docs/capacity.md) or open **Plan editor → Schedule preview**. Select a parallel limit to update the draft. Wave counts describe the full plan and do not predict runtime. [See the local dependency graph](docs/images/graph.png) or [add a plan check to GitHub Actions](docs/github-action.md).
+[Try the planner in your browser](https://dominciyue.github.io/codex-flow/#workflow) or [watch a review in 18 seconds](docs/share/review.gif). Both use sample data and require no account or repository access.
 
 ## Open a board in your project
 
@@ -28,18 +20,23 @@ codex-flow
 ```
 
 1. Select **Preview project**. Check the filenames and parallel limit, then choose **Create plan**. This creates `.workbench/plan.json` once. If you already have a plan, the board opens it directly.
-2. Press **Ctrl+K** or **⌘K** to find a task or view. Open **Wave briefs** to get instructions for the next batch. Starting a task on the board only records progress.
-3. Open **Plan editor** to adjust tasks and dependencies in a form. The schedule updates as you type. Switch to JSON at any time. **Save as new plan** keeps the original history. On the saved copy, **Copy CLI command** gives you the corresponding `next --plan` command.
+2. Open **Wave briefs**. When several tasks are ready, select a task and choose **Copy this brief**. Give each reviewer just their own instructions. Starting a task on the board only records progress.
+3. Check each answer against the acceptance criteria. Record your summary and a file reference or test result, then open **Handoff** to see what passed and what still needs work.
 
-[Watch the 18-second demo](docs/share/demo.gif) · [Try the three-file example](docs/share/README.md#demo-files) · [Share card and walkthrough](docs/share/README.md)
+[![Two answers ready to review, one timeout and the evidence behind a finding](docs/images/review.png)](docs/share/review.md)
 
-To explore the bundled example, run this from the extracted source directory. Windows users can also double-click [Start.cmd](Start.cmd).
+<details>
+<summary>Run from the portable ZIP or point the board at another folder</summary>
+
+Extract the [source ZIP](https://github.com/dominciyue/codex-flow/releases/latest/download/Codex-Flow.zip). With Python 3.11+ installed, run the following in the extracted directory. On Windows, double-click [Start.cmd](Start.cmd) for the demo or drop your project folder onto it.
 
 ```sh
 python -m workbench
 ```
 
-To choose a different folder, run `codex-flow serve --root "/path/to/project" --port 0 --open`. Press Ctrl+C in the terminal to stop the server.
+To open a project from the ZIP, run `python -m workbench serve --root "/path/to/project" --port 0 --open`. With the installed CLI, use `codex-flow serve --root "/path/to/project" --port 0 --open`. Press Ctrl+C to stop the server.
+
+</details>
 
 ## Share tasks and check replies
 
@@ -47,9 +44,15 @@ Open **Wave briefs → Download ZIP** for one text file per scheduled task, plus
 
 In **Review**, drop the original JSON saved by `dispatch --execute --save` or choose **Try an example** on the demo board. Importing a receipt never calls a model or changes progress.
 
-For each answer you verified, enter a summary and one piece of evidence per line. Choose **Next answer** to keep going, then **Preview findings**. On an imported, current receipt, **Save and mark complete** [records the selected tasks together](docs/receipts.md#record-verified-findings). Failed or timed-out checks stay open. The built-in example stops at preview.
+Enter a summary and one piece of evidence per line. **Next answer** keeps your draft in this tab. **Add evidence** takes you to a missing field. Choose **Preview findings** to see which answers you included and jump back to any you missed. On a current imported receipt, **Save and mark complete** [records your selections together](docs/receipts.md#record-verified-findings). Failed or timed-out checks stay open. The built-in example stops at preview.
 
-[Watch an 18-second walkthrough](docs/share/review.gif) · [Try the offline example](docs/share/review.md) · [See the review screen](docs/images/review.png)
+[Try the offline review](docs/share/review.md) · [Follow a three-file example](docs/share/README.md#demo-files) · [Watch the board walkthrough](docs/share/demo.gif)
+
+## Decide what can run together
+
+In the [online example](https://dominciyue.github.io/codex-flow/demo/?limit=6&shared=1&task=plan-test), two tests write the same file. Separate their paths and the schedule shrinks from five waves to four. Choose **Download plan** and run `codex-flow brief --batch --plan flow-demo.json` in the download folder to reproduce the first wave.
+
+On the local board, open **Plan editor → Schedule preview** to change dependencies and compare parallel limits. **Save as new plan** keeps the original history. **Export schedule** creates a [printable offline schedule](https://dominciyue.github.io/codex-flow/schedule.en.html). Check task IDs and titles before sharing. [Compare limits in the CLI](docs/capacity.md) · [View the dependency graph](docs/images/graph.png)
 
 ## Pick up where you left off
 
@@ -57,7 +60,7 @@ Open a project with recorded progress to see [the last activity and a shortcut b
 
 - **Changed progress in a terminal?** Return to the tab and choose **Refresh status** when prompted. Your editor draft stays in place.
 - **Reloaded while editing?** Choose **Resume draft** in the same tab. Recovery uses browser session storage tied to the running server and plan. Save a copy or export JSON before closing the tab or stopping the server.
-- **Several copies?** Run [`codex-flow plans`](docs/plans.md) to see progress and copy the command for the right plan.
+- **Several copies?** Use **Copy CLI command** on a saved copy or [`codex-flow plans`](docs/plans.md) to find it. Run the command from the project folder. Press **Ctrl+K** or **⌘K** on the board to jump to a task.
 - **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.9.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
 
 ## Work from the terminal
@@ -129,11 +132,13 @@ The action validates the plan without a Codex account. It reports task, wave and
 
 - A plan describes dependencies and acceptance criteria in [UTF-8 JSON](docs/plan-format.md). Two readers can share a file. A writer waits for overlapping readers or writers. The scheduler prioritizes longer dependency chains. It does not predict elapsed time.
 - Commands look for `.workbench/plan.json` in the selected project. Without one, the demo is available for practice. A real dispatch cannot implicitly execute the demo. Use `--plan` to select a file and `--state` for a separate run.
-- Progress is saved next to the plan in `*.state.json`. Demo state and new dashboard plans live under `.workbench/` in the working directory. Add that directory to your project's ignore rules if progress is private. Save a new copy before editing a plan with existing evidence.
+- Progress is saved next to the plan in `*.state.json`. Demo state and dashboard copies live under `.workbench/` in the selected project. From another directory, repeat `--root DIR` on each command. Explicit input and output paths remain relative to your working directory. Add `.workbench/` to your project's ignore rules if progress is private.
 - The dashboard listens on `127.0.0.1`. Use it on a trusted machine. Usage and experiment panels start with synthetic samples. Only logs passed with `serve --log FILE` are summarized. Counts are estimates. The workbench does not query account balances.
 - Check filenames, excerpts and notes before sharing. Redaction filters can miss secrets. A nonempty evidence field never proves a claim by itself.
 
 ## Explore and contribute
+
+[Website deployment](docs/deployment.md) · [Share cards and walkthroughs](docs/share/README.md)
 
 See the [four-task review](examples/review.en.json), [JSON Schema](schema/plan.schema.json), [field guide sources](library/SOURCES.md) and [verification checklist](VERIFICATION.md). Run `python -m unittest discover -v` from a checkout with Git installed. See [contributing](CONTRIBUTING.md) for packaging and development checks and [security](SECURITY.md) for private reporting.
 
