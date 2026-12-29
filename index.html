@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Codex Flow · Parallel code review planner</title>
+  <meta name="description" content="Try eight tasks with one to six parallel agents. Trace dependencies, trigger a file conflict and download the plan. No sign-in or installation.">
+  <meta property="og:title" content="Codex Flow · Do you need six agents?">
+  <meta property="og:description" content="Try eight tasks with one to six parallel agents. Trace dependencies, trigger a file conflict and download the plan. No sign-in or installation.">
+  <meta property="og:url" content="https://dominciyue.github.io/codex-flow/">
+  <meta property="og:image" content="https://dominciyue.github.io/codex-flow/cover-en.png">
+  <meta property="og:image:alt" content="Try eight tasks with one to six parallel agents. Trace dependencies, trigger a file conflict and download the plan. No sign-in or installation.">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="theme-color" content="#f8f9f5">
+  <link rel="canonical" href="https://dominciyue.github.io/codex-flow/">
+  <link rel="alternate" hreflang="en" href="https://dominciyue.github.io/codex-flow/">
+  <link rel="alternate" hreflang="zh-CN" href="https://dominciyue.github.io/codex-flow/zh/">
+  <link rel="icon" href="data:,">
+  <style>* { box-sizing:border-box }
+:root {
+  --ink:#142f2b; --green:#11614e; --line:#dce3dc; --muted:#536c65; --lime:#c0f5ac;
+  --mono:"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+  color:var(--ink); background:#f7f8f3;
+  font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+}
+body,h1,h2,p { margin:0 }
+header, main, footer { width:min(1160px,92%); margin:auto }
+header, nav, .brand, .hero, .controls, .control, #limits, .toggle, .diagram-title, .key, .detail, .links, footer, .commands div, .primary {
+  display:flex; align-items:center; gap:16px;
+}
+header,.hero,.diagram-title,.detail,footer { justify-content:space-between }
+a { color:inherit; text-decoration:none }
+a:hover { text-decoration:underline; text-underline-offset:4px }
+button, input { font:inherit; cursor:pointer; color:inherit }
+button, .github { border:1px solid #cbd6ce; border-radius:8px; background:white; padding:9px 15px; font-size:14px; font-weight:600; white-space:nowrap }
+button:hover, .github:hover { background:#eef6eb; text-decoration:none; border-color:#8ca59d }
+:focus-visible { outline:3px solid #4084d7; outline-offset:3px }
+header { height:78px; border-bottom:1px solid var(--line) }
+.brand { font-size:22px; font-weight:740; gap:10px; letter-spacing:-.7px }
+.brand svg { width:34px; height:34px }
+nav { gap:28px; font-size:14px; font-weight:540 }
+.hero { padding:42px 0 32px; align-items:flex-end }
+.eyebrow, .wave-label, .tag { font:600 12px/1.4 var(--mono); text-transform:uppercase; letter-spacing:1px }
+.eyebrow { display:flex; align-items:center; gap:10px; color:var(--green) }
+.eyebrow i { height:9px; width:9px; background:#39a578; border-radius:50%; box-shadow:0 0 0 4px #e0f1df; margin-inline:3px }
+.eyebrow span { color:#829d8f }
+h1 { font-size:clamp(36px,4.45vw,62px); line-height:1.12; letter-spacing:-.054em; margin:12px 0 }
+h1, .hero p { text-wrap:balance }
+:lang(zh) h1 { letter-spacing:-.035em }
+.hero p { max-width:735px; color:var(--muted); font-size:18px }
+.primary { flex-shrink:0; color:white; background:var(--ink); padding:13px 20px; border-radius:10px; font-weight:620; font-size:15px }
+.primary:hover { color:var(--lime); text-decoration:none }
+.primary span { color:var(--lime); font-size:19px }
+.workbench { border-radius:18px; background:white; border:1px solid #cdd9d0; box-shadow:0 14px 38px -25px #2a4c4355; overflow:hidden }
+.controls { padding:19px 30px; gap:28px; flex-wrap:wrap; font-size:15px }
+#limits { gap:6px }
+#limits button { font:600 17px var(--mono); padding:0; height:42px; width:44px }
+#limits [aria-pressed=true] { background:var(--ink); color:var(--lime); border-color:var(--ink) }
+.toggle { gap:10px; cursor:pointer; position:relative; font-weight:550 }
+.toggle input { position:absolute; opacity:0; width:40px; margin:0; height:100% }
+.toggle span { width:40px; border-radius:100px; background:#b3c2bc; padding:3px; flex-shrink:0; pointer-events:none }
+.toggle span::before { content:""; display:block; height:17px; width:17px; background:white; border-radius:50%; box-shadow:0 1px 3px #0002 }
+.toggle input:focus-visible + span { outline:3px solid #4084d7; outline-offset:3px }
+.toggle input:checked + span { background:#aa510c }
+.toggle input:checked + span::before { transform:translateX(17px) }
+.total { margin-left:auto; color:var(--green); font-weight:550 }
+.total b { font:700 31px var(--mono); vertical-align:-2px }
+.notice { padding:11px 30px; font-size:15px; color:#135643; background:#e6f7e7; border-block:1px solid #d4e9d5 }
+.shared .notice { background:#fff1de; color:#7d410e; border-color:#eddabf }
+.diagram { padding:22px 30px 15px; background:radial-gradient(#dce3dd 0.8px,transparent 1px) 0 0 / 17px 17px,#fbfcf9 }
+h2 { font-size:20px; line-height:1.3; letter-spacing:-.025em }
+h2 small { font-size:14px; margin-left:7px; font-weight:480; letter-spacing:0; color:var(--muted) }
+.key { font-size:13px; color:var(--muted) }
+.key span::before { content:""; display:inline-block; width:22px; border-top:3px solid #328165; vertical-align:middle; margin-right:6px }
+.key #conflict::before { border-color:#c25f16; border-top-style:dashed }
+#canvas { position:relative; margin:20px auto 0 }
+#edges { position:absolute; width:100%; height:100%; pointer-events:none; overflow:visible }
+#waves { position:relative; display:grid; grid-template-columns:repeat(var(--n),minmax(0,1fr)); gap:clamp(28px,4.8vw,78px) }
+.wave { min-width:0; display:flex; flex-direction:column; gap:12px }
+.wave-label { color:#5a726a; text-align:center; letter-spacing:1.5px }
+.stack { flex:1; display:grid; align-content:center; gap:10px }
+.task { position:relative; white-space:normal; text-align:left; border-radius:10px; box-shadow:0 2px 3px #062a2110; min-height:61px; padding:10px 12px; overflow-wrap:anywhere; line-height:1.35 }
+.task .tag { display:block; color:#536c65; font-size:11px; letter-spacing:.5px; margin-bottom:3px }
+.task.chain { border-color:#63a587; background:#ecf8ee }
+.task.collision { border-color:#d68c51; background:#fff5e9 }
+.task:hover { border-color:#16493b; box-shadow:0 2px 6px #08281f23 }
+.task[aria-pressed=true] { background:var(--ink); color:white; border-color:var(--ink) }
+.task[aria-pressed=true] .tag { color:var(--lime) }
+.tip,.fine,small { color:var(--muted); font-size:13px }
+.tip { margin-top:14px; text-align:right }
+.detail { padding:20px 30px; border-top:1px solid var(--line); flex-wrap:wrap; gap:20px }
+#task { flex:1 1 430px; overflow-wrap:anywhere }
+#task p { font-size:14px; margin-top:4px; color:var(--muted) }
+#task code, .commands code { font:13px/1.6 var(--mono) }
+#task code { color:var(--green) }
+.links { gap:8px; flex-wrap:wrap }
+#download { background:var(--lime); border-color:#9bd497 }
+#download:hover { background:#d5fbc7 }
+.fine { margin:16px 0 32px }
+#install { padding:32px 0; border-top:1px solid var(--line); display:grid; grid-template-columns:2fr 3fr; gap:36px }
+#install h2 { font-size:26px }
+#install p,footer p { margin-top:8px; font-size:15px; color:var(--muted) }
+.download { margin-top:14px; display:block; font-weight:600; color:var(--green) }
+.commands { min-width:0 }
+.commands div { border-radius:12px; color:white; background:var(--ink); padding:18px; justify-content:space-between }
+.commands button { background:#25473f; border-color:#4b675f }
+.commands code { white-space:pre-wrap; overflow-wrap:anywhere }
+footer { padding:25px 0 40px; border-top:1px solid var(--line); font-size:14px; flex-wrap:wrap }
+footer p { font-size:13px }
+@media (min-width:901px) {
+  #waves.serial { gap:18px }
+  .serial .task { padding:9px 6px; font-size:13px; height:100% }
+  .serial .stack { grid-template-rows:1fr; padding-block:25px 34px }
+  .wave-label { margin-bottom:9px }
+  .serial .wave-label { font-size:10px; letter-spacing:0 }
+}
+@media (max-width:1060px) {
+  .controls { gap:18px }
+  .control { gap:10px }
+  .diagram, .controls, .notice, .detail { padding-inline:20px }
+  .hero p { max-width:610px }
+}
+@media (max-width:900px) {
+  .hero { display:block; padding:30px 0 22px }
+  .primary { display:inline-flex; margin-top:14px; padding:7px 14px }
+  .control { width:100%; justify-content:space-between }
+  #edges { display:none }
+  #waves { display:grid; grid-template-columns:1fr; gap:14px }
+  .wave { display:grid; grid-template-columns:64px minmax(0,1fr); gap:8px; align-items:center }
+  .wave-label { text-align:left; font-size:11px; letter-spacing:0 }
+  .stack { grid-template-columns:repeat(auto-fit,minmax(min(130px,100%),1fr)); gap:6px }
+  .task { font-size:13px; padding:8px 10px; min-height:54px }
+  .diagram-title,.key { flex-wrap:wrap; gap:6px 14px }
+  #install { grid-template-columns:1fr; gap:20px }
+}
+@media (max-width:560px) {
+  header { height:64px }
+  nav { gap:12px; font-size:13px }
+  .guide { display:none }
+  .brand { font-size:18px; gap:6px }
+  .brand svg { width:28px; height:28px }
+  .github { padding:6px 9px; font-size:13px }
+  .hero p { font-size:16px }
+  .hero { padding:24px 0 18px }
+  .control { display:grid; grid-template-columns:1fr; gap:8px }
+  #limits { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:5px }
+  #limits button { width:100%; height:39px }
+  .controls, .detail, .diagram, .notice { padding:14px; gap:10px; font-size:14px }
+  .total b { font-size:23px }
+  .toggle { gap:6px }
+  .stack { grid-template-columns:1fr }
+  .task { min-height:44px }
+  .task .tag { display:inline; font-size:10px; margin-right:8px }
+  .wave { grid-template-columns:46px minmax(0,1fr) }
+  .tip { text-align:left }
+  .links button, .commands button { padding:8px 10px; font-size:13px }
+  .commands div { align-items:start; gap:8px; padding:14px }
+  .hero h1 { font-size:clamp(31px,8vw,40px) }
+  .key span::before { border-width:6px; border-radius:1px; width:9px }
+}
+</style>
+</head>
+<body>
+<header>
+  <a class="brand" href="https://dominciyue.github.io/codex-flow/"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none"><rect width="40" height="40" rx="12" fill="#AFF2B4"/><g stroke="#143c34" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round"><path d="M10 12h7l6 8h7M10 28h7l6-8M23 12h7M23 28h7"/></g></svg> Codex Flow</a>
+  <nav><a id="language" href="./zh/">简体中文</a>
+    <a class="guide" href="https://github.com/dominciyue/codex-flow/blob/main/README.md">Guide</a>
+    <a class="github" href="https://github.com/dominciyue/codex-flow">GitHub ↗</a>
+  </nav>
+</header>
+<main>
+  <section class="hero">
+    <div>
+      <div class="eyebrow"><i></i>Interactive demo <span> / </span> v1.6.0</div>
+      <h1>Do you need six agents?</h1>
+      <p>Plan a parallel code review. Try three agents, then six. What changes when two tasks write to the same file?</p>
+    </div>
+    <a class="primary" href="#install">Get Codex Flow <span>↓</span></a>
+  </section>
+  <noscript>Enable JavaScript to interact with the sample plan. The guide and downloads work without it.</noscript>
+  <section class="workbench" aria-label="Release review">
+    <div class="controls">
+      <div class="control"><strong>Parallel limit</strong><div id="limits" role="group" aria-label="Parallel limit"></div></div>
+      <label class="toggle" title="The two test tasks share one file."><input id="shared" type="checkbox" role="switch"><span></span>Write to the same file</label>
+      <div class="total" aria-live="polite"><b id="total"></b> waves</div>
+    </div>
+    <div class="notice"><span id="insight" role="status"></span></div>
+    <div class="diagram">
+      <div class="diagram-title">
+        <h2>Release review <small>8 tasks</small></h2>
+        <div class="key"><span>Longest chain</span><span id="conflict" hidden>File conflict</span></div>
+      </div>
+      <div id="canvas">
+        <svg id="edges" aria-hidden="true"></svg>
+        <div id="waves"></div>
+      </div>
+      <p class="tip">Select a task to inspect its dependencies.</p>
+    </div>
+    <div class="detail">
+      <div id="task" aria-live="polite"></div>
+      <div class="links"><button id="download">↓ &nbsp;Download plan</button><button id="share">Copy link</button></div>
+    </div>
+  </section>
+  <p class="fine">The demo uses precomputed schedules from the Python planner. No repository access, uploads or model calls. Wave counts do not predict elapsed time.</p>
+  <section id="install">
+    <div>
+      <h2>Try it on your project</h2>
+      <p>In a Python 3.11+ virtual environment, run these commands from your project folder. Preview the plan before saving.</p>
+      <a class="download" href="https://github.com/dominciyue/codex-flow/releases/latest/download/Codex-Flow.zip">Download the portable ZIP ↗</a>
+      <small>Extract and run python -m workbench.</small>
+    </div>
+    <div class="commands">
+      <div><code id="pip">python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.6.0/codex_flow_workbench-1.6.0-py3-none-any.whl
+codex-flow</code><button id="copy">Copy</button></div>
+      <p>To check the downloaded plan, run <code>codex-flow capacity --plan flow-demo.json --lang en</code></p>
+    </div>
+  </section>
+</main>
+<footer>
+  <div><strong>Local dashboard · CLI · Read-only MCP · MIT</strong><p>Independent community project. Unaffiliated with OpenAI.</p></div>
+  <a href="https://github.com/dominciyue/codex-flow/issues/new/choose">Suggest an improvement ↗</a>
+</footer>
+<script type="application/json" id="fixtures">[{"plan":{"title":"Workflow readiness review","goal":"Check scheduling, usage accounting and documentation before handing off the release.","max_parallel":6,"tasks":[{"id":"map","title":"Map task dependencies","role":"explore","objective":"Trace the scheduler from validation to execution. Check cycles, concurrent access and how the longest chain is chosen.","depends_on":[],"reads":["workbench/planner.py","tests/test_planner.py"],"writes":[],"acceptance":["Cite the scheduler, conflict check and topological sort by file and line.","Identify one boundary case the existing tests miss."]},{"id":"sample","title":"Verify usage totals","role":"explore","objective":"Add up the example log by hand. Check whether cached input and reasoning are counted twice.","depends_on":[],"reads":["workbench/usage.py","examples/usage-demo.jsonl"],"writes":[],"acceptance":["List input, output and total for both snapshots.","Explain how cumulative snapshots interact with incremental events."]},{"id":"sources","title":"Check handbook sources","role":"research","objective":"Trace the recommendations to primary sources. Separate project conventions from documented product behavior.","depends_on":[],"reads":["library/notes.json","library/SOURCES.md"],"writes":[],"acceptance":["Link two notes to their supporting sources.","List any claims that exceed the evidence."]},{"id":"plan-test","title":"Test the scheduler","role":"build","objective":"Add small regression cases for out-of-order dependencies and overlapping paths.","depends_on":["map"],"reads":["workbench/planner.py"],"writes":["tests/test_local_schedule.py"],"acceptance":["Cover two permissible combinations and one conflict.","Record the command and its result."]},{"id":"meter-test","title":"Test usage accounting","role":"build","objective":"Use synthetic events to cover repeated snapshots, resets and broken lines.","depends_on":["sample"],"reads":["workbench/usage.py"],"writes":["tests/test_local_meter.py"],"acceptance":["Keep personal logs and credentials out of the test.","Specify the expected totals before and after each reset."]},{"id":"recheck","title":"Review regression coverage","role":"verify","objective":"Run the scheduling and accounting tests independently and check whether the assertions expose incorrect behavior.","depends_on":["plan-test","meter-test"],"reads":["workbench","tests"],"writes":[],"acceptance":["Record command, exit code and passed count.","Describe one fault and the assertion expected to detect it."]},{"id":"docs","title":"Verify the quickstart","role":"verify","objective":"Follow the documentation as a first-time user. Locate stale commands or missing paths.","depends_on":["sources"],"reads":["README.md","playbooks"],"writes":[],"acceptance":["List commands and prerequisites.","Check referenced examples and required files."]},{"id":"release","title":"Prepare release handoff","role":"verify","objective":"Sort the findings into verified, outstanding and untested. Give the next reviewer a short action list.","depends_on":["recheck","docs"],"reads":["tests","README.md"],"writes":[],"acceptance":["Cite the upstream evidence.","Mention untested environments and remaining risks."]}],"language":"en"},"report":{"current_limit":6,"best_limit":3,"min_waves":4,"task_count":8,"critical_path":["map","plan-test","recheck","release"],"conflicts":[],"scenarios":[{"limit":1,"wave_count":8,"peak":1,"waves":[["map"],["sample"],["sources"],["plan-test"],["meter-test"],["recheck"],["docs"],["release"]]},{"limit":2,"wave_count":5,"peak":2,"waves":[["map","sample"],["sources","plan-test"],["meter-test","docs"],["recheck"],["release"]]},{"limit":3,"wave_count":4,"peak":3,"waves":[["map","sample","sources"],["plan-test","meter-test","docs"],["recheck"],["release"]]},{"limit":4,"wave_count":4,"peak":3,"waves":[["map","sample","sources"],["plan-test","meter-test","docs"],["recheck"],["release"]]},{"limit":5,"wave_count":4,"peak":3,"waves":[["map","sample","sources"],["plan-test","meter-test","docs"],["recheck"],["release"]]},{"limit":6,"wave_count":4,"peak":3,"waves":[["map","sample","sources"],["plan-test","meter-test","docs"],["recheck"],["release"]]}]}},{"plan":{"title":"Workflow readiness review","goal":"Check scheduling, usage accounting and documentation before handing off the release.","max_parallel":6,"tasks":[{"id":"map","title":"Map task dependencies","role":"explore","objective":"Trace the scheduler from validation to execution. Check cycles, concurrent access and how the longest chain is chosen.","depends_on":[],"reads":["workbench/planner.py","tests/test_planner.py"],"writes":[],"acceptance":["Cite the scheduler, conflict check and topological sort by file and line.","Identify one boundary case the existing tests miss."]},{"id":"sample","title":"Verify usage totals","role":"explore","objective":"Add up the example log by hand. Check whether cached input and reasoning are counted twice.","depends_on":[],"reads":["workbench/usage.py","examples/usage-demo.jsonl"],"writes":[],"acceptance":["List input, output and total for both snapshots.","Explain how cumulative snapshots interact with incremental events."]},{"id":"sources","title":"Check handbook sources","role":"research","objective":"Trace the recommendations to primary sources. Separate project conventions from documented product behavior.","depends_on":[],"reads":["library/notes.json","library/SOURCES.md"],"writes":[],"acceptance":["Link two notes to their supporting sources.","List any claims that exceed the evidence."]},{"id":"plan-test","title":"Test the scheduler","role":"build","objective":"Add small regression cases for out-of-order dependencies and overlapping paths.","depends_on":["map"],"reads":["workbench/planner.py"],"writes":["tests/test_local_meter.py"],"acceptance":["Cover two permissible combinations and one conflict.","Record the command and its result."]},{"id":"meter-test","title":"Test usage accounting","role":"build","objective":"Use synthetic events to cover repeated snapshots, resets and broken lines.","depends_on":["sample"],"reads":["workbench/usage.py"],"writes":["tests/test_local_meter.py"],"acceptance":["Keep personal logs and credentials out of the test.","Specify the expected totals before and after each reset."]},{"id":"recheck","title":"Review regression coverage","role":"verify","objective":"Run the scheduling and accounting tests independently and check whether the assertions expose incorrect behavior.","depends_on":["plan-test","meter-test"],"reads":["workbench","tests"],"writes":[],"acceptance":["Record command, exit code and passed count.","Describe one fault and the assertion expected to detect it."]},{"id":"docs","title":"Verify the quickstart","role":"verify","objective":"Follow the documentation as a first-time user. Locate stale commands or missing paths.","depends_on":["sources"],"reads":["README.md","playbooks"],"writes":[],"acceptance":["List commands and prerequisites.","Check referenced examples and required files."]},{"id":"release","title":"Prepare release handoff","role":"verify","objective":"Sort the findings into verified, outstanding and untested. Give the next reviewer a short action list.","depends_on":["recheck","docs"],"reads":["tests","README.md"],"writes":[],"acceptance":["Cite the upstream evidence.","Mention untested environments and remaining risks."]}],"language":"en"},"report":{"current_limit":6,"best_limit":2,"min_waves":5,"task_count":8,"critical_path":["map","plan-test","recheck","release"],"conflicts":[["plan-test","meter-test"]],"scenarios":[{"limit":1,"wave_count":8,"peak":1,"waves":[["map"],["sample"],["sources"],["plan-test"],["meter-test"],["recheck"],["docs"],["release"]]},{"limit":2,"wave_count":5,"peak":2,"waves":[["map","sample"],["sources","plan-test"],["meter-test","docs"],["recheck"],["release"]]},{"limit":3,"wave_count":5,"peak":3,"waves":[["map","sample","sources"],["plan-test","docs"],["meter-test"],["recheck"],["release"]]},{"limit":4,"wave_count":5,"peak":3,"waves":[["map","sample","sources"],["plan-test","docs"],["meter-test"],["recheck"],["release"]]},{"limit":5,"wave_count":5,"peak":3,"waves":[["map","sample","sources"],["plan-test","docs"],["meter-test"],["recheck"],["release"]]},{"limit":6,"wave_count":5,"peak":3,"waves":[["map","sample","sources"],["plan-test","docs"],["meter-test"],["recheck"],["release"]]}]}}]</script>
+<script>(() => {
+  "use strict";
+  const el = (id) => document.getElementById(id);
+  const zh = document.documentElement.lang === "zh-CN";
+  const t = (en, cn) => zh ? cn : en;
+  const [separate, shared] = JSON.parse(el("fixtures").textContent);
+  const params = new URLSearchParams(location.search);
+  let limit = /^[1-6]$/.test(params.get("limit")) ? Number(params.get("limit")) : 3;
+  let selected = params.get("task") || "plan-test";
+  el("shared").checked = params.get("shared") === "1";
+  const current = () => el("shared").checked ? shared : separate;
+  const create = (tag, text, cls) => {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    if (cls) node.className = cls;
+    return node;
+  };
+  const nodes = new Map();
+  const hosted = /^https?:$/.test(location.protocol);
+  const canonical = document.querySelector('link[rel="canonical"]').href;
+  const alternate = el("language").getAttribute("href");
+  function urlFor(base) {
+    const link = new URL(base);
+    link.search = new URLSearchParams({
+      limit, shared: el("shared").checked ? 1 : 0, task: selected,
+    });
+    return link.href;
+  }
+  function inspect(id) {
+    const tasks = current().plan.tasks;
+    const task = tasks.find((item) => item.id === id) || tasks[0];
+    selected = task.id;
+    for (const [key, node] of nodes)
+      node.setAttribute("aria-pressed", String(key === selected));
+    const deps = task.depends_on.join(" + ") || t("None", "无");
+    const writes = task.writes.join(", ") || t("Read only", "只读");
+    el("task").replaceChildren(
+      create("strong", task.title),
+      create("p", task.objective),
+      create("code", t("Needs ", "前置任务 ") + deps + t("  ·  Writes ", "  ·  写入 ") + writes),
+    );
+    el("language").href = urlFor(new URL(alternate, hosted ? location.href : canonical));
+    if (hosted) history.replaceState(null, "", urlFor(location.href));
+  }
+
+  function drawEdges() {
+    const svg = el("edges");
+    svg.replaceChildren();
+    if (!svg.clientWidth) return;
+    const box = svg.getBoundingClientRect();
+    const { plan, report } = current();
+    const positions = new Map();
+    for (const [idx, wave] of report.scenarios[limit - 1].waves.entries())
+      for (const id of wave) positions.set(id, idx);
+    const rects = Array.from(nodes.values(), (n) => n.getBoundingClientRect());
+    const top = Math.min(...rects.map(r => r.top)) - box.top;
+    const bottom = Math.max(...rects.map(r => r.bottom)) - box.top;
+    const gap = parseFloat(getComputedStyle(el("waves")).columnGap);
+    let upper = 0, lower = 0;
+    function line(from, to, color, dash) {
+      const a = nodes.get(from).getBoundingClientRect();
+      const b = nodes.get(to).getBoundingClientRect();
+      const x = a.right - box.left, y = a.top + a.height / 2 - box.top;
+      const end = b.left - box.left, target = b.top + b.height / 2 - box.top;
+      const mid = (x + end) / 2;
+      const path = document.createElementNS(svg.namespaceURI, "path");
+      let route = `M${x},${y} C${mid},${y} ${mid},${target} ${end},${target}`;
+      // Skip intervening columns via an empty lane outside the task cards.
+      if (positions.get(to) - positions.get(from) > 1) {
+        const above = color === "#328165" || from === "sample";
+        const lane = above ? top - 8 - 6 * upper++ : bottom + 7 + 6 * lower++;
+        const offset = gap * (above ? 0.35 : 0.65);
+        const left = x + offset, right = end - offset;
+        const bend = (above ? -1 : 1) * Math.min(6, gap / 4);
+        const r = Math.abs(bend);
+        route = `M${x},${y} H${left-r} q${r} 0 ${r} ${bend} V${lane-bend}
+          q0 ${bend} ${r} ${bend} H${right-r} q${r} 0 ${r} ${-bend} V${target+bend}
+          q0 ${-bend} ${r} ${-bend} H${end}`;
+      }
+      path.setAttribute("d", route);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", color);
+      path.setAttribute("stroke-width", color === "#328165" ? "2.6" : "1.8");
+      if (dash) path.setAttribute("stroke-dasharray", "5 4");
+      svg.append(path);
+    }
+    for (const task of plan.tasks) {
+      for (const dep of task.depends_on) {
+        const index = report.critical_path.indexOf(task.id);
+        const critical = index > 0 && report.critical_path[index - 1] === dep;
+        line(dep, task.id, critical ? "#328165" : "#9fb4aa");
+      }
+    }
+    for (const [a, b] of report.conflicts) {
+      if (positions.get(a) < positions.get(b)) line(a, b, "#c25f16", true);
+      else line(b, a, "#c25f16", true);
+    }
+  }
+
+  function render() {
+    const { plan, report } = current();
+    const row = report.scenarios[limit - 1];
+    const collision = report.conflicts.length > 0;
+    const conflictIds = new Set(report.conflicts.flat());
+    const { best_limit: best, min_waves: fewest } = report;
+    const other = (collision ? separate : shared).report.scenarios[limit - 1];
+    const diff = Math.abs(row.wave_count - other.wave_count);
+    document.body.classList.toggle("shared", collision);
+    el("conflict").hidden = !collision;
+    el("total").textContent = row.wave_count;
+    const first = t(
+      `${best} slots are enough for the minimum of ${fewest} waves.`,
+      `最少 ${fewest} 批，${best} 路并行就够了。`,
+    );
+    const effect = collision
+      ? t("The two test tasks must take turns writing test_local_meter.py.", "两项测试都写入 test_local_meter.py，必须错开。")
+      : t("The longest dependency chain takes four waves.", "最长依赖链上的四项任务必须依次完成。");
+    const delta = diff
+      ? collision ? t("Separate files save one wave here.", "分开写可少排一批。")
+        : t("Sharing a file adds one wave here.", "改成同文件写入会多排一批。")
+      : t("The file switch leaves this wave count unchanged.", "当前上限下，切换文件不会改变批次数。");
+    el("insight").textContent = [first, effect, delta].join(" ");
+    for (const button of el("limits").children)
+      button.setAttribute("aria-pressed", String(Number(button.textContent) === limit));
+    const grid = el("waves");
+    grid.replaceChildren();
+    nodes.clear();
+    grid.style.setProperty("--n", row.wave_count);
+    grid.classList.toggle("serial", row.wave_count > 5);
+    for (const [index, ids] of row.waves.entries()) {
+      const wave = create("section", "", "wave");
+      const stack = create("div", "", "stack");
+      wave.append(create("div", t(`Wave ${index + 1}`, `第 ${index + 1} 批`), "wave-label"), stack);
+      for (const id of ids) {
+        const task = plan.tasks.find((item) => item.id === id);
+        const button = create("button", task.title, "task");
+        button.prepend(create("span", id, "tag"));
+        if (report.critical_path.includes(id)) button.classList.add("chain");
+        if (conflictIds.has(id)) button.classList.add("collision");
+        button.addEventListener("click", () => inspect(id));
+        stack.append(button);
+        nodes.set(id, button);
+      }
+      grid.append(wave);
+    }
+    inspect(selected);
+    drawEdges();
+  }
+  for (let n = 1; n <= 6; n++) {
+    const button = create("button", n);
+    button.addEventListener("click", () => { limit = n; render(); });
+    el("limits").append(button);
+  }
+  el("shared").addEventListener("change", render);
+  el("download").addEventListener("click", () => {
+    const plan = { ...current().plan, max_parallel: limit };
+    const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2) + "\n"], { type: "application/json" }));
+    const link = document.createElement("a");
+    link.download = "flow-demo.json";
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  });
+  function copy(button, content) {
+    const label = button.textContent;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(content());
+        button.textContent = t("Copied", "已复制");
+        setTimeout(() => { button.textContent = label; }, 1600);
+      } catch {
+        window.prompt(t("Copy this text", "请复制以下内容"), content());
+      }
+    });
+  }
+  copy(el("share"), () => urlFor(canonical));
+  copy(el("copy"), () => el("pip").textContent);
+  render();
+  new ResizeObserver(drawEdges).observe(el("canvas"));
+})();
+</script>
+</body>
+</html>
