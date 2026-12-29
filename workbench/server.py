@@ -19,6 +19,7 @@ from . import (
     core,
     state,
     planner,
+    schedule_report,
     receipts,
     usage,
     experiments,
@@ -221,11 +222,13 @@ class Project:
                 return self._setup(op, data)
             if not isinstance(key, str):
                 raise ValueError("计划编号无效")
-            if op in ("validate", "create"):
+            if op in ("validate", "create", "schedule-report"):
                 plan = data.get("plan")
                 planner.validate(plan)
                 if len(plan["tasks"]) > 200:
                     raise ValueError("工作台每个计划最多容纳 200 项任务")
+                if op == "schedule-report":
+                    return {"html": schedule_report.render(plan, lang or core.locale_for(plan))}
                 if op == "validate":
                     if data.get("capacity") is True:
                         report = capacity.analyze(plan)

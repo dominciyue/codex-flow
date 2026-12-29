@@ -25,6 +25,7 @@ from . import (
     receipts,
     bundle,
     capacity,
+    schedule_report,
     __version__,
 )
 
@@ -96,7 +97,10 @@ def parser():
     limits = sub.add_parser("capacity", help="Compare static schedules for 1–6 parallel tasks")
     limits.add_argument("--plan", type=Path, help="Plan JSON (default: project or demo)")
     limits.add_argument("--language", "--lang", choices=("en", "zh"), default="en")
-    limits.add_argument("--json", action="store_true", help="Include all six wave schedules")
+    fmt = limits.add_mutually_exclusive_group()
+    fmt.add_argument("--json", action="store_true", help="Include all six wave schedules")
+    fmt.add_argument("--format", choices=("text", "json", "html"), help="Output format")
+    limits.add_argument("--out", type=Path, help="New file (defaults to HTML with --out)")
     project("status", "Show ready tasks, waits and state revision")
     recommendation = project("next", "Show what to do next without changing any tasks")
     recommendation.add_argument("--language", "--lang", choices=["en", "zh"])
@@ -296,14 +300,26 @@ def main(argv=None):
             output(planner.analyze(plan))
             return 0
         if a.cmd == "capacity":
-            report = capacity.analyze(plan)
+            fmt = "json" if a.json else a.format or ("html" if a.out else "text")
             demo = a.plan.resolve() in (core.DEFAULT, core.DEMO_EN)
-            if a.json:
-                output(dict(report, demo=demo))
+            if fmt == "html":
+                if a.plan.resolve() == core.DEFAULT and a.language == "en":
+                    plan = core.read_plan(core.DEMO_EN)
+                text = schedule_report.render(plan, a.language)
             else:
-                if demo:
-                    output("示例计划" if a.language == "zh" else "Demo plan")
-                output(capacity.render(report, a.language))
+                report = capacity.analyze(plan)
+                if fmt == "json":
+                    text = json.dumps(dict(report, demo=demo), ensure_ascii=False, indent=2)
+                else:
+                    header = "示例计划\n" if a.language == "zh" else "Demo plan\n"
+                    text = (header if demo else "") + capacity.render(report, a.language)
+            if a.out:
+                if a.out.resolve() == core.default_state(a.plan).resolve():
+                    raise ValueError("Choose an output separate from the state file.")
+                with a.out.open("x", encoding="utf-8", newline="\n") as stream:
+                    stream.write(text.rstrip("\n") + "\n")
+            else:
+                output(text.rstrip("\n"))
             return 0
         if a.cmd == "changes":
             result = changes.inspect_changes(

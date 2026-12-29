@@ -66,6 +66,9 @@ def smoke(wheel: Path, folder: Path):
     capacity = json.loads(cli("capacity", "--json"))
     assert capacity["demo"] and capacity["best_limit"] == 3
     assert [row["wave_count"] for row in capacity["scenarios"]] == [8, 5, 4, 4, 4, 4]
+    cli("capacity", "--format", "html", "--out", "schedule.html")
+    schedule = (project / "schedule.html").read_text(encoding="utf-8")
+    assert 'id="limit-6"' in schedule and "Map task dependencies" in schedule
     assert json.loads(cli("next", "--lang", "en", "--json"))["demo"]
     cli("bundle", "--lang", "en", "--out", "briefs.zip")
     with ZipFile(project / "briefs.zip") as archive:

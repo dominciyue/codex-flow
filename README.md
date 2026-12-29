@@ -2,24 +2,26 @@
 
 [![CI](https://github.com/dominciyue/codex-flow/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/dominciyue/codex-flow/actions/workflows/ci.yml)
 
-[**Try the live demo**](https://dominciyue.github.io/codex-flow/) · [简体中文](README.zh-CN.md) · [Download](https://github.com/dominciyue/codex-flow/releases/latest) · [Templates](recipes/README.md) · [Contributing](CONTRIBUTING.md)
+[**Website**](https://dominciyue.github.io/codex-flow/) · [Live demo](https://dominciyue.github.io/codex-flow/demo/) · [简体中文](README.zh-CN.md) · [Download](https://github.com/dominciyue/codex-flow/releases/latest) · [Templates](recipes/README.md) · [Contributing](CONTRIBUTING.md)
 
 **Turn a repository into a parallel code review with a verifiable handoff.** Codex Flow groups independent tasks, flags overlapping file changes and keeps each finding tied to its evidence. Use the local dashboard, the CLI or a read-only MCP connection.
 
 Python 3.11+ · No runtime dependencies · English and Chinese · MIT
 
-[![Try the interactive review plan with eight tasks, three parallel slots and four waves](site/cover-en.png)](https://dominciyue.github.io/codex-flow/)
+[![Three reviews of the documentation, source and tests lead to one handoff](site/cover-en.png)](https://dominciyue.github.io/codex-flow/)
 
-**Would six agents help?** [Try three, then six](https://dominciyue.github.io/codex-flow/). Both schedules need four waves. Make the two test tasks [write to the same file](https://dominciyue.github.io/codex-flow/?limit=6&shared=1&task=plan-test) and a fifth wave appears. Download the example or copy a link to your selection. The demo runs without an account or repository access.
+**Would six agents help?** [Try three, then six](https://dominciyue.github.io/codex-flow/demo/). Both schedules need four waves. Make the two test tasks [write to the same file](https://dominciyue.github.io/codex-flow/demo/?limit=6&shared=1&task=plan-test) and a fifth wave appears. Download the example or copy a link to your selection. The demo runs without an account or repository access.
+
+**Share your own schedule.** Choose **Export schedule** in the editor or run `codex-flow capacity --out schedule.html`. Open the [example](https://dominciyue.github.io/codex-flow/schedule.en.html) to switch limits and print the selected schedule. Check task IDs and short titles before sharing. [How the website is deployed](docs/deployment.md).
 
 On your own plan, run [`codex-flow capacity`](docs/capacity.md) or open **Plan editor → Schedule preview**. Select a parallel limit to update the draft. Wave counts describe the full plan and do not predict runtime. [See the local dependency graph](docs/images/graph.png) or [add a plan check to GitHub Actions](docs/github-action.md).
 
 ## Open a board in your project
 
-In your project's directory, install [1.6.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.6.0) in a Python virtual environment. No account is needed.
+In your project's directory, install [1.7.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.7.0) in a Python virtual environment. No account is needed.
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.6.0/codex_flow_workbench-1.6.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.7.0/codex_flow_workbench-1.7.0-py3-none-any.whl
 codex-flow
 ```
 
@@ -52,7 +54,7 @@ Open a project with recorded progress to see [the last activity and a shortcut b
 - **Changed progress in a terminal?** Return to the tab and choose **Refresh status** when prompted. Your editor draft stays in place.
 - **Reloaded while editing?** Choose **Resume draft** in the same tab. Recovery uses browser session storage tied to the running server and plan. Save a copy or export JSON before closing the tab or stopping the server.
 - **Several copies?** Run [`codex-flow plans`](docs/plans.md) to see progress and copy the command for the right plan.
-- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.6.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
+- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.7.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
 
 ## Work from the terminal
 
@@ -112,7 +114,7 @@ To keep a result for later review, add `--save .workbench/review-01.json` to an 
 After checkout and Python setup, add this step to a read-only GitHub Actions job. Replace the path with a plan committed to your repository.
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.6.0
+- uses: dominciyue/codex-flow@v1.7.0
   with:
     plan: plans/review.json
 ```

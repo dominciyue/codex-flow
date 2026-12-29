@@ -3,6 +3,23 @@
   const el = (id) => document.getElementById(id);
   const zh = document.documentElement.lang === "zh-CN";
   const t = (en, cn) => zh ? cn : en;
+  const themeKey = "codex-flow-theme";
+  function applyTheme(value) {
+    const light = value === "light";
+    document.documentElement.dataset.theme = light ? "light" : "dark";
+    document.querySelector('meta[name="theme-color"]').content = light ? "#f4f7fa" : "#090b0e";
+    const label = light ? t("Use dark theme", "切换到深色模式") : t("Use light theme", "切换到浅色模式");
+    el("theme").title = label;
+    el("theme").setAttribute("aria-label", label);
+  }
+  let savedTheme;
+  try { savedTheme = localStorage.getItem(themeKey); } catch { /* Storage may be disabled. */ }
+  applyTheme(savedTheme);
+  el("theme").addEventListener("click", () => {
+    const value = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+    applyTheme(value);
+    try { localStorage.setItem(themeKey, value); } catch { /* Keep the in-page choice. */ }
+  });
   const [separate, shared] = JSON.parse(el("fixtures").textContent);
   const params = new URLSearchParams(location.search);
   let limit = /^[1-6]$/.test(params.get("limit")) ? Number(params.get("limit")) : 3;
@@ -19,6 +36,7 @@
   const hosted = /^https?:$/.test(location.protocol);
   const canonical = document.querySelector('link[rel="canonical"]').href;
   const alternate = el("language").getAttribute("href");
+  if (!hosted) el("home").href = new URL(el("home").getAttribute("href"), canonical).href;
   function urlFor(base) {
     const link = new URL(base);
     link.search = new URLSearchParams({
@@ -57,7 +75,7 @@
     const bottom = Math.max(...rects.map(r => r.bottom)) - box.top;
     const gap = parseFloat(getComputedStyle(el("waves")).columnGap);
     let upper = 0, lower = 0;
-    function line(from, to, color, dash) {
+    function line(from, to, kind) {
       const a = nodes.get(from).getBoundingClientRect();
       const b = nodes.get(to).getBoundingClientRect();
       const x = a.right - box.left, y = a.top + a.height / 2 - box.top;
@@ -67,7 +85,7 @@
       let route = `M${x},${y} C${mid},${y} ${mid},${target} ${end},${target}`;
       // Skip intervening columns via an empty lane outside the task cards.
       if (positions.get(to) - positions.get(from) > 1) {
-        const above = color === "#328165" || from === "sample";
+        const above = kind === "critical" || from === "sample";
         const lane = above ? top - 8 - 6 * upper++ : bottom + 7 + 6 * lower++;
         const offset = gap * (above ? 0.35 : 0.65);
         const left = x + offset, right = end - offset;
@@ -79,21 +97,20 @@
       }
       path.setAttribute("d", route);
       path.setAttribute("fill", "none");
-      path.setAttribute("stroke", color);
-      path.setAttribute("stroke-width", color === "#328165" ? "2.6" : "1.8");
-      if (dash) path.setAttribute("stroke-dasharray", "5 4");
-      svg.append(path);
+      path.setAttribute("class", kind);
+      if (kind === "dependency") svg.prepend(path);
+      else svg.append(path);
     }
     for (const task of plan.tasks) {
       for (const dep of task.depends_on) {
         const index = report.critical_path.indexOf(task.id);
         const critical = index > 0 && report.critical_path[index - 1] === dep;
-        line(dep, task.id, critical ? "#328165" : "#9fb4aa");
+        line(dep, task.id, critical ? "critical" : "dependency");
       }
     }
     for (const [a, b] of report.conflicts) {
-      if (positions.get(a) < positions.get(b)) line(a, b, "#c25f16", true);
-      else line(b, a, "#c25f16", true);
+      if (positions.get(a) < positions.get(b)) line(a, b, "conflict");
+      else line(b, a, "conflict");
     }
   }
 
@@ -108,18 +125,16 @@
     document.body.classList.toggle("shared", collision);
     el("conflict").hidden = !collision;
     el("total").textContent = row.wave_count;
-    const first = t(
-      `${best} slots are enough for the minimum of ${fewest} waves.`,
-      `最少 ${fewest} 批，${best} 路并行就够了。`,
-    );
-    const effect = collision
-      ? t("The two test tasks must take turns writing test_local_meter.py.", "两项测试都写入 test_local_meter.py，必须错开。")
-      : t("The longest dependency chain takes four waves.", "最长依赖链上的四项任务必须依次完成。");
-    const delta = diff
-      ? collision ? t("Separate files save one wave here.", "分开写可少排一批。")
-        : t("Sharing a file adds one wave here.", "改成同文件写入会多排一批。")
-      : t("The file switch leaves this wave count unchanged.", "当前上限下，切换文件不会改变批次数。");
-    el("insight").textContent = [first, effect, delta].join(" ");
+    const insight = collision
+      ? t("Both tests write to test_local_meter.py. ", "两项测试都写入 test_local_meter.py，必须错开。") +
+        (diff ? t("Separate files save one wave.", "分开写可少排一批。")
+          : t("At this limit they already run in separate waves.", "当前上限下，它们原本就分属不同批次。"))
+      : limit < best
+        ? t(`Raise the limit to ${best} to finish in ${fewest} waves instead of ${row.wave_count}.`,
+          `把并行上限调到 ${best}，可从 ${row.wave_count} 批缩短到 ${fewest} 批。`)
+        : t(`The longest chain takes ${fewest} waves. More than ${best} agents won’t shorten it.`,
+          `最长依赖链需要 ${fewest} 批。并行上限超过 ${best} 也无法再减少批次。`);
+    el("insight").textContent = insight;
     for (const button of el("limits").children)
       button.setAttribute("aria-pressed", String(Number(button.textContent) === limit));
     const grid = el("waves");

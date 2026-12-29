@@ -1,6 +1,8 @@
 # Codex Flow demos
 
-**1.6** · [Interactive planner](https://dominciyue.github.io/codex-flow/) · [在线排程演示](https://dominciyue.github.io/codex-flow/zh/) · [Share cards and script / 双语分享图与演示脚本](launch.md)
+**1.7** · [Website](https://dominciyue.github.io/codex-flow/) · [中文官网](https://dominciyue.github.io/codex-flow/zh/) · [Offline schedule / 离线排程](../capacity.md)
+
+**1.6** · [Interactive planner](https://dominciyue.github.io/codex-flow/demo/) · [在线排程演示](https://dominciyue.github.io/codex-flow/zh/demo/) · [Share cards and script / 双语分享图与演示脚本](launch.md)
 
 **1.5** · [Review saved results / 复核派发回执](review.md)
 

@@ -88,7 +88,7 @@ function localize() {
   $(".sub").textContent = $(".crumb span").textContent = workspace;
   $("#nav").setAttribute("aria-label", workspace);
   $("#local").textContent = local;
-  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.6";
+  $("#access").textContent = t("Local access only", "仅本机访问") + " · v1.7";
   const shortcut = /Mac|iPhone|iPad/.test(navigator.platform)
     ? "⌘ K"
     : "Ctrl K";
@@ -721,7 +721,9 @@ function editor() {
  <button data-act="editMode" data-val="json" aria-pressed="${editMode === "json"}">JSON</button></div>
  <div id="planForm"></div>
  <textarea class="editor code" id="json" ${editMode === "form" ? "hidden" : ""} aria-label="${t("Plan JSON", "计划 JSON")}" spellcheck="false">${esc(editText)}</textarea><div id="invalid" role="alert" class="error"></div></div>
- <div class="card pad"><h2>${t("Schedule preview", "排程预览")}</h2><div id="schedule"></div><div class="divider"></div>
+ <div class="card pad"><div class="between"><h2>${t("Schedule preview", "排程预览")}</h2>${btn("exportSchedule", t("Export schedule", "导出排程"), "down")}</div>
+ <p class="fine">${t("Offline HTML includes task IDs and short titles. Check them before sharing.", "离线 HTML 含任务编号和短标题，分享前请核对。")}</p>
+ <div id="schedule"></div><div class="divider"></div>
  <h3>${t("Scheduling rules", "编排规则")}</h3><div class="prose">
  <p>${t("Use depends_on to set dependencies. Set the parallel task limit between 1 and 6. Only build tasks can write files.", "用 depends_on 指定依赖，并行上限为 1 到 6。只有 build 任务可写入文件。")}</p>
  <p>${t("Use project-relative paths without trailing slashes or wildcards. Tasks run in separate waves when one writes to a path the other reads or writes.", "路径使用项目内相对路径，不带尾部斜杠或通配符。读写、写写范围重叠时，任务会分批执行。")}</p>
@@ -1190,13 +1192,19 @@ async function action(act, val) {
     });
     if (snapshot === data) download(result.html, "handoff.html", "text/html");
   }
-  if (["create", "check", "export"].includes(act)) {
+  if (["create", "check", "export", "exportSchedule"].includes(act)) {
     const invalid = $("#invalid"),
       draft = editText,
       request = viewRequest;
     invalid.textContent = "";
     try {
       const plan = JSON.parse(draft);
+      if (act === "exportSchedule") {
+        const result = await api("schedule-report", { plan });
+        if (invalid.isConnected && request === viewRequest && draft === editText)
+          download(result.html, "schedule.html", "text/html");
+        return;
+      }
       if (act === "create") {
         const saved = await api("create", { plan });
         if (request !== viewRequest || draft !== editText) {

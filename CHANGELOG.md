@@ -1,10 +1,16 @@
 # Changelog
 
+## 1.7.0
+
+- Explore the [new website](https://dominciyue.github.io/codex-flow/) in English and Chinese, try example review briefs and toggle conflicting writes. The [full planner](https://dominciyue.github.io/codex-flow/demo/) has its own page. Previous links with a selected task, limit or file conflict still work.
+- Export any valid editor draft as an [offline schedule](docs/capacity.md#share-an-offline-schedule). Use `capacity --out schedule.html` in a terminal. Compare limits with the keyboard and print the selected schedule. The file omits state, evidence and path lists.
+- Build and [publish the static site](docs/deployment.md) with a dry run and an explicit push to the existing Pages branch. The Python package retains its zero-dependency runtime.
+
 ## 1.6.0
 
 - Compare static schedules for one to six parallel tasks with [`codex-flow capacity`](docs/capacity.md). See peak batch sizes, the longest dependency chain and file conflicts. Add `--json` for the tasks in every wave.
 - Choose a limit in the editor's schedule preview to update a draft. The saved plan and recorded evidence remain untouched until you explicitly save a new copy.
-- [Explore an eight-task release review](https://dominciyue.github.io/codex-flow/) in English or Chinese. Turn a file conflict on and off, inspect a task, then download the example plan or share a link. The demo uses the same Python scheduler as the CLI.
+- [Explore an eight-task release review](https://dominciyue.github.io/codex-flow/demo/) in English or Chinese. Turn a file conflict on and off, inspect a task, then download the example plan or share a link. The demo uses the same Python scheduler as the CLI.
 - Existing commands, including `compare FILE` for paired experiments, remain compatible. No plan or state migration is required.
 
 ## 1.5.0

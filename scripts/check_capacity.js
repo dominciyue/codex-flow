@@ -30,6 +30,12 @@ async (board) => {
       await choice(3).click();
       if (await page.locator(".schedule-detail .fields").count() !== 5)
         throw Error("Overlap did not add a wave");
+      const [download] = await Promise.all([
+        page.waitForEvent("download"),
+        page.locator('[data-act="exportSchedule"]').click(),
+      ]);
+      if (await download.failure() || download.suggestedFilename() !== "schedule.html")
+        throw Error("Schedule export failed");
       if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth))
         throw Error("Unexpected page overflow");
       await json.fill("{");

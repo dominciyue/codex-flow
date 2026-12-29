@@ -1,6 +1,6 @@
 # Codex Flow 1.6 launch kit
 
-[English demo](https://dominciyue.github.io/codex-flow/) · [中文演示](https://dominciyue.github.io/codex-flow/zh/) · [Release](https://github.com/dominciyue/codex-flow/releases/tag/v1.6.0)
+[English demo](https://dominciyue.github.io/codex-flow/demo/) · [中文演示](https://dominciyue.github.io/codex-flow/zh/demo/) · [Release](https://github.com/dominciyue/codex-flow/releases/tag/v1.6.0)
 
 ## English
 
@@ -8,7 +8,7 @@
 
 > Would six agents finish this review in fewer waves than three? Both need four. Make two tasks edit the same file and a fifth wave appears. Try Codex Flow’s eight-task plan in your browser, then download the JSON and check it locally.
 >
-> https://dominciyue.github.io/codex-flow/
+> https://dominciyue.github.io/codex-flow/demo/
 
 **Demo in 30 seconds**
 
@@ -22,7 +22,7 @@
 
 > 8 项代码审查任务，用 3 个代理需要 4 批，开到 6 个还是 4 批。只改一条文件路径，两项测试就得错开，变成 5 批。打开 Codex Flow，试试你会怎么排。免安装，还能下载计划在本地复核。
 >
-> https://dominciyue.github.io/codex-flow/zh/
+> https://dominciyue.github.io/codex-flow/zh/demo/
 
 **30 秒演示**
 

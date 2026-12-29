@@ -57,7 +57,7 @@ On the default demo, run `playwright-cli run-code --filename=scripts/check_capac
 
 ### Public demo
 
-Run `python scripts/build_site.py` in the repository root, then serve the generated directory with `python -m http.server 8000 --bind 127.0.0.1 --directory build/site`. Open the English root in Playwright CLI and run `playwright-cli run-code --filename=scripts/check_site.js`. The check visits both languages and compares the wave counts for all limits and both file layouts. Download a plan and check it with `codex-flow capacity --plan flow-demo.json`.
+Run `python scripts/build_site.py` in the repository root, then serve the generated directory with `python -m http.server 8000 --bind 127.0.0.1 --directory build/site`. Open the English root in Playwright CLI and run `playwright-cli run-code --filename=scripts/check_home.js`. It checks mobile layouts, copying, language and theme switches, legacy URLs and offline schedules. Open `/demo/` and run `playwright-cli run-code --filename=scripts/check_site.js`. Download a plan and check it with `codex-flow capacity --plan flow-demo.json`.
 
 To refresh the two link previews, run `playwright-cli run-code --filename=scripts/capture_cards.js` on the English root, inspect the images in `site/`, then rebuild. Only the generated files in a clean output directory belong on the Pages branch. The site uses tracked examples and needs no server-side application.
 

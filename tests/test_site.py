@@ -36,14 +36,37 @@ class DemoSiteTests(unittest.TestCase):
         ):
             root = Path(temp)
             build_site.build(root)
-            for filename in ("index.html", "zh/index.html"):
+            for filename in (
+                "index.html",
+                "zh/index.html",
+                "demo/index.html",
+                "zh/demo/index.html",
+            ):
                 html = (root / filename).read_text(encoding="utf-8")
                 self.assertNotIn("<script src=", html)
                 self.assertNotIn("fetch(", html)
-                self.assertNotIn("localStorage", html)
+                self.assertNotIn("sessionStorage", html)
+                self.assertEqual(html.count("localStorage.setItem("), 1)
+                self.assertIn("codex-flow-theme", html)
                 self.assertIn('name="description"', html)
                 self.assertIn('property="og:image"', html)
-                self.assertIn("flow-demo.json", html)
+                if "demo/" in filename:
+                    self.assertIn("flow-demo.json", html)
+                    self.assertIn('id="home" href="../"', html)
+                else:
+                    self.assertIn('href="./demo/"', html)
+                    self.assertIn('id="workflow"', html)
+                    self.assertNotIn('id="fixtures"', html)
+                    self.assertIn("location.replace", html)
+                    self.assertIn("Manrope Project Authors", html)
+                canonical = build_site.URL + filename.removesuffix("index.html")
+                self.assertIn(f'rel="canonical" href="{canonical}"', html)
+                self.assertIn(f"<loc>{canonical}</loc>", (root / "sitemap.xml").read_text())
+            for lang in ("en", "zh-CN"):
+                html = (root / f"schedule.{lang}.html").read_text(encoding="utf-8")
+                self.assertIn(f'<html lang="{lang}">', html)
+                self.assertNotIn("<script", html)
+                self.assertIn('id="limit-6"', html)
 
     def test_literal_script_end_cannot_break_the_json_block(self):
         with patch.object(build_site, "demo", return_value=["</script><script>oops()"]):

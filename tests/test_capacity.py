@@ -78,6 +78,28 @@ class CapacityTests(unittest.TestCase):
                     self.assertIn("批" if args[-1] == "zh" else "current", text)
             self.assertEqual(before, {p: p.read_bytes() for p in path.parent.iterdir()})
 
+    def test_schedule_export_matches_unsaved_editor_plan_and_never_replaces_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            plan = {**self.plan, "max_parallel": 2}
+            src, out = root / "draft.json", root / "schedule.html"
+            src.write_text(json.dumps(plan), encoding="utf-8")
+            args = ["capacity", "--plan", str(src), "--lang", "zh", "--out", str(out)]
+            self.assertEqual(main([*args, "--format", "html"]), 0)
+            html = out.read_text(encoding="utf-8")
+            self.assertIn('id="limit-2" value="2" checked', html)
+            self.assertNotIn(plan["goal"], html)
+            with self.assertRaises(FileExistsError):
+                main(args)
+            with self.assertRaisesRegex(ValueError, "state file"):
+                main([*args[:-1], str(src.with_suffix(".state.json"))])
+            project = Project(core.DEFAULT, root / "state.json", root / "plans")
+            payload = {"plan": plan, "language": "zh"}
+            self.assertEqual(project.handle("schedule-report", payload)["html"], html)
+            with self.assertRaises(ValueError):
+                project.handle("schedule-report", {"plan": {**plan, "tasks": []}})
+            self.assertEqual(set(root.iterdir()), {src, out})
+
     def test_editor_opt_in_preserves_original_api(self):
         with tempfile.TemporaryDirectory() as temp:
             project = Project(core.DEFAULT, Path(temp) / "state.json", Path(temp) / "plans")
