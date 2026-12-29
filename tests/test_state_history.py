@@ -91,6 +91,61 @@ class HistoryTests(unittest.TestCase):
                 snapshot["history"][-1]["reset"] = reset
                 self.assert_invalid(snapshot)
 
+    def test_current_review_must_match_the_recorded_outcome(self):
+        started = state.transition(PLAN, state.initial(PLAN), "root", "start")
+        done = state.transition(PLAN, started, "root", "finish", "verified", ["file:42"])
+        for base, changes in (
+            (started, {"status": "done", "note": "unrecorded", "evidence": ["file:9"]}),
+            (done, {"status": "running"}),
+            (done, {"note": "different summary"}),
+            (done, {"evidence": ["other:1"]}),
+        ):
+            with self.subTest(changes=changes):
+                snapshot = deepcopy(base)
+                snapshot["tasks"]["root"].update(changes)
+                self.assert_invalid(snapshot)
+
+    def test_history_cannot_complete_a_task_twice_without_reopening(self):
+        snapshot = state.transition(PLAN, state.initial(PLAN), "root", "start")
+        snapshot = state.transition(PLAN, snapshot, "root", "finish", "checked", ["file:1"])
+        snapshot["history"].append(deepcopy(snapshot["history"][-1]))
+        snapshot["revision"] += 1
+        self.assert_invalid(snapshot)
+
+    def test_reopen_clears_descendant_reviews_even_after_upstream_finishes_again(self):
+        snapshot = state.initial(PLAN)
+        for tid in ("root", "child", "leaf"):
+            snapshot = state.transition(PLAN, snapshot, tid, "start")
+            snapshot = state.transition(PLAN, snapshot, tid, "finish", "checked", ["old"])
+        old_child = snapshot["tasks"]["child"]
+        snapshot = state.transition(PLAN, snapshot, "root", "reopen", "new inputs")
+        snapshot = state.transition(PLAN, snapshot, "root", "start")
+        snapshot = state.transition(PLAN, snapshot, "root", "finish", "checked", ["new"])
+        self.assertEqual(state.statuses(PLAN, snapshot)["child"], "ready")
+        snapshot["tasks"]["child"] = old_child
+        self.assert_invalid(snapshot)
+
+    def test_legacy_finish_keeps_evidence_and_retry_keeps_the_block_reason(self):
+        snapshot = state.transition(PLAN, state.initial(PLAN), "root", "start")
+        snapshot = state.transition(PLAN, snapshot, "root", "block", "missing source")
+        snapshot = state.transition(PLAN, snapshot, "root", "retry", "try again")
+        snapshot = state.transition(PLAN, snapshot, "root", "start", "new run")
+        self.assertEqual(snapshot["tasks"]["root"]["note"], "missing source")
+        snapshot = state.transition(PLAN, snapshot, "root", "finish", "ok", ["test:1"])
+        del snapshot["history"][-1]["evidence"]
+        self.path.write_text(json.dumps(snapshot), encoding="utf-8")
+        self.assertEqual(state.load(self.path, PLAN), snapshot)
+
+    def test_inconsistent_review_never_replaces_the_saved_state(self):
+        running = state.transition(PLAN, state.initial(PLAN), "root", "start")
+        state.save(self.path, PLAN, running, 0)
+        original = self.path.read_bytes()
+        done = state.transition(PLAN, running, "root", "finish", "ok", ["file:1"])
+        done["history"][-1]["evidence"] = ["different:5"]
+        with self.assertRaisesRegex(ValueError, "事件记录无效"):
+            state.save(self.path, PLAN, done, 1)
+        self.assertEqual(self.path.read_bytes(), original)
+
     def test_legacy_history_survives_load_transition_and_save(self):
         snapshot = self.snapshot
         for event in snapshot["history"]:

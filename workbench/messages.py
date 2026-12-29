@@ -14,6 +14,7 @@ _EN = {
     "任务状态无效": "Invalid task state.",
     "状态版本或事件记录无效": "Invalid revision or event history.",
     "事件记录无效": "Invalid history entry.",
+    "事件记录无效：当前任务与历史记录不一致": "Task progress differs from its history. Check the saved state before continuing.",
     "计划指纹不匹配": "This state belongs to a different plan. Restore the original plan or select a new --state file.",
     "状态任务与计划不匹配": "The task IDs in the state and plan differ.",
     "状态版本冲突": "The state has changed. Refresh and retry.",

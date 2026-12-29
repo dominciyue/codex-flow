@@ -17,7 +17,13 @@ from pathlib import Path
 from .planner import conflict
 
 _STATUSES = {"pending", "running", "blocked", "done"}
-_ACTIONS = {"start", "finish", "block", "retry", "reopen"}
+_ACTIONS = {
+    "start": ("pending", "running"),
+    "finish": ("running", "done"),
+    "block": ("running", "blocked"),
+    "retry": ("blocked", "pending"),
+    "reopen": ("done", "pending"),
+}
 _SURROGATE = re.compile(r"[\ud800-\udfff]")
 
 
@@ -105,11 +111,12 @@ def _strings(values):
     return isinstance(values, list) and all(_text(x) and x.strip() for x in values)
 
 
-def _check_history(history, by_id):
-    # Older snapshots omit evidence and reset. Validate supplied fields in place
-    # without rebuilding past states or requiring a pristine initial snapshot.
+def _check_history(history, by_id, tasks):
+    # Track only what the log establishes. Some snapshots have an existing baseline,
+    # and older events may omit evidence and reset.
     children = None
     downstream = {}
+    recorded = {}
     for event in history:
         if not isinstance(event, dict) or not all(
             _text(event.get(k)) for k in ("task", "action", "at", "note")
@@ -127,18 +134,36 @@ def _check_history(history, by_id):
             evidence = event["evidence"]
             if not _strings(evidence) or bool(evidence) != (action == "finish"):
                 raise ValueError("事件记录无效")
-        if "reset" in event:
-            reset = event["reset"]
-            if not _strings(reset) or (reset and action != "reopen"):
+        reset = event.get("reset", [])
+        if not _strings(reset) or (reset and action != "reopen"):
+            raise ValueError("事件记录无效")
+        if action == "reopen":
+            if children is None:
+                children = _children(by_id)
+            if tid not in downstream:
+                downstream[tid] = _descendants(children, tid)
+            expected = downstream[tid]
+            if "reset" in event and (len(reset) != len(expected) or set(reset) != expected):
                 raise ValueError("事件记录无效")
-            if action == "reopen":
-                if children is None:
-                    children = _children(by_id)
-                if tid not in downstream:
-                    downstream[tid] = _descendants(children, tid)
-                expected = downstream[tid]
-                if len(reset) != len(expected) or set(reset) != expected:
-                    raise ValueError("事件记录无效")
+            for child in expected:
+                recorded[child] = ("pending", "", [])
+        old, new = _ACTIONS[action]
+        previous = recorded.get(tid)
+        if previous and previous[0] != old:
+            raise ValueError("事件记录无效")
+        note = event["note"]
+        if action in ("start", "retry"):
+            note = previous[1] if previous else None
+        recorded[tid] = (new, note, event.get("evidence") if action == "finish" else [])
+
+    for tid, (status, note, evidence) in recorded.items():
+        current = tasks[tid]
+        if (
+            current["status"] != status
+            or (note is not None and current["note"] != note)
+            or (evidence is not None and current["evidence"] != evidence)
+        ):
+            raise ValueError("事件记录无效：当前任务与历史记录不一致")
 
 
 def _check(plan, state):
@@ -167,7 +192,7 @@ def _check(plan, state):
         raise ValueError("计划指纹不匹配")
     if state["tasks"].keys() != by_id.keys():
         raise ValueError("状态任务与计划不匹配")
-    _check_history(state["history"], by_id)
+    _check_history(state["history"], by_id, state["tasks"])
     running = []
     for tid, item in by_id.items():
         status = state["tasks"][tid]["status"]
@@ -212,7 +237,6 @@ def transition(plan, state, task_id, action, note="", evidence=None):
             raise ValueError("已达到最大并行数")
         if any(conflict(task, r) for r in running):
             raise ValueError("任务读写范围冲突")
-        newstatus = "running"
     elif action == "finish":
         if old != "running":
             raise ValueError("只有运行中任务才能完成")
@@ -220,17 +244,14 @@ def transition(plan, state, task_id, action, note="", evidence=None):
             raise ValueError("完成必须提供总结")
         if not evidence or not _strings(evidence):
             raise ValueError("完成必须提供非空证据字符串列表")
-        newstatus = "done"
     elif action == "block":
         if old != "running":
             raise ValueError("只有运行中任务才能阻塞")
         if not isinstance(note, str) or not note.strip():
             raise ValueError("阻塞必须提供原因")
-        newstatus = "blocked"
     elif action == "retry":
         if old != "blocked":
             raise ValueError("只有阻塞任务才能重试")
-        newstatus = "pending"
     else:
         if old != "done":
             raise ValueError("只有已完成任务才能重开")
@@ -239,10 +260,9 @@ def transition(plan, state, task_id, action, note="", evidence=None):
         descendants = _descendants(_children(by_id), task_id)
         if any(state["tasks"][x]["status"] == "running" for x in descendants):
             raise ValueError("存在运行中的下游任务，不能重开")
-        newstatus = "pending"
     out = json.loads(json.dumps(state, ensure_ascii=False))
     out["revision"] = state["revision"] + 1
-    out["tasks"][task_id]["status"] = newstatus
+    out["tasks"][task_id]["status"] = _ACTIONS[action][1]
     if action in {"finish", "block", "reopen"}:
         out["tasks"][task_id]["note"] = note
     if action == "finish":
