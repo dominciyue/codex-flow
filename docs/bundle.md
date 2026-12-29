@@ -2,6 +2,8 @@
 
 Open **Wave briefs** on the dashboard. Choose a task and select **Copy this brief** to share just that task. The dialog stays open so you can move to the next recipient. If the browser blocks clipboard access, copy the selected text manually.
 
+![Selecting one task from the current batch](images/briefs.png)
+
 **Download ZIP** saves one file per task. **Export all** and **Copy all** include the whole batch. You can also export from the terminal.
 
 ```sh
@@ -10,7 +12,7 @@ codex-flow bundle --plan examples/review.en.json --task inspect-planner --task i
 ```
 
 ```text
-codex-flow bundle --out FILE [--plan PATH] [--state PATH] [--task ID ...] [--lang en|zh]
+codex-flow bundle --out FILE [--root DIR] [--plan PATH] [--state PATH] [--task ID ...] [--lang en|zh]
 ```
 
 Use [`codex-flow next`](next.md) with the same plan and state to check eligibility. Without `--task`, the ZIP includes the whole current batch. Repeat `--task` to limit the export. The selected briefs keep scheduler order. A duplicate, unknown or ineligible ID fails the entire export. An empty batch has nothing to export.
@@ -42,7 +44,9 @@ The archive uses fixed metadata and stores entries without compression for repro
 
 ## 中文速览
 
-打开看板的批次简报，选中一项任务，点击「复制本项」。窗口会保持打开，方便继续分发下一项。浏览器拒绝剪贴板权限时，可手动复制已选中的文本。「复制全部」和「导出全部」包含整批内容。
+打开看板的「本批简报」，选中一项任务，点击「复制本项」。窗口会保持打开，方便继续分发下一项。浏览器拒绝剪贴板权限时，可手动复制已选中的文本。「复制全部」和「导出全部」包含整批内容。
+
+![从当前批次选中一项简报](images/briefs.zh-CN.png)
 
 要让每项简报单独成文件，可在看板下载 ZIP，或运行 `codex-flow bundle --lang zh --out briefs.zip`。默认导出当前可同时开始的全部任务。可重复使用 `--task ID` 限选，简报按调度顺序排列。空批次、重复编号、未知编号和当前无法调度的任务都会导致导出失败。
 

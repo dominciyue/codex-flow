@@ -1019,6 +1019,9 @@ dialog h2 {
 dialog .between {
   margin-bottom: 16px;
 }
+dialog:has(#briefControls) {
+  width: min(780px, 92vw);
+}
 #briefControls {
   margin: 0;
   border: 0;
@@ -1036,11 +1039,11 @@ dialog .between {
   text-overflow: ellipsis;
 }
 #briefText {
-  max-height: 43vh;
+  max-height: clamp(36vh, 100vh - 310px, 54vh);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 13px;
-  line-height: 1.55;
+  font-size: 14px;
+  line-height: 1.6;
 }
 #briefStatus {
   font-size: 13px;
@@ -1051,6 +1054,9 @@ dialog .between {
   margin: 0;
 }
 @media (max-width: 500px) {
+  #briefText {
+    max-height: 43vh;
+  }
   .brief-picker {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
