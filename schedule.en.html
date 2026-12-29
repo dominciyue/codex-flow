@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; form-action 'none'; script-src 'none'; style-src 'sha256-e1Zs3/AZfcDHK7d739qbyNYJ3xOoJ4PonL9W0fhD9OA='">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Parallel schedule · Codex Flow</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0a1012;--panel:#111b1e;--line:#2a3b40;--text:#ecf5f4;
+  --muted:#acc0c3;--mint:#9af2d0;--cyan:#a3e2f5}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,sans-serif;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+main{max-width:1120px;margin:auto;padding:40px clamp(16px,4vw,52px)}
+h1,h2,p,ol{margin:0}
+h1{font-size:clamp(2rem,5vw,3.4rem);letter-spacing:-.035em;line-height:1.18;margin:20px 0 10px}
+h2,legend{font-size:1.18rem;font-weight:650;line-height:1.4;padding:0}
+p,small{color:var(--muted)}
+.brand,.summary,.top{display:flex;justify-content:space-between;align-items:center;
+  flex-wrap:wrap;gap:8px 20px}
+.brand{color:var(--muted);font-size:.78rem;letter-spacing:.12em;text-transform:uppercase}
+.brand b{color:var(--mint)}
+.brand b:before{content:"";display:inline-block;width:5px;height:13px;background:currentColor;
+  transform:skew(-20deg);box-shadow:8px 0,16px 0;margin-right:26px;vertical-align:-1px}
+.summary{justify-content:flex-start;margin:26px 0 32px;padding:16px 20px;
+  border-left:3px solid var(--mint);background:var(--panel);border-radius:0 10px 10px 0}
+.summary strong{color:var(--mint);font-size:1.15rem}
+fieldset{border:0;padding:0;margin:0;min-width:0}
+.switch{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-top:14px}
+input{position:absolute;width:1px;height:1px;clip-path:inset(50%);margin:0}
+label{cursor:pointer;display:grid;gap:4px;align-content:start;padding:12px 14px;
+  border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+label:hover{border-color:var(--cyan)}
+label b{font-size:1.65rem;line-height:1.3}
+label small{font-size:.84rem}
+label span{font-size:.87rem;color:var(--cyan)}
+input:checked+label{border-color:var(--mint);background:#16332c;box-shadow:inset 0 0 0 1px var(--mint)}
+input:checked+label b{color:var(--mint)}
+input:checked+label b:after{content:"✓";float:right;font-size:1.1rem}
+input:focus-visible+label{outline:3px solid var(--cyan);outline-offset:3px}
+.schedule{display:none;grid-column:1/-1}
+.top{margin:26px 0 12px}
+.top p{font-size:.92rem}
+ol{list-style:none;padding:0;border-top:1px solid var(--line)}
+li{display:grid;grid-template-columns:7rem 1fr;gap:12px;border-bottom:1px solid var(--line);
+  padding:14px 0;break-inside:avoid}
+li>span{font-size:.9rem;color:var(--muted);padding-top:8px}
+.tasks,.index{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
+.tasks div,.index div{background:var(--panel);border-radius:7px;padding:9px 14px;min-width:0}
+code{font:600 .9rem/1.6 ui-monospace,Consolas,monospace;color:var(--cyan)}
+.tasks code,.index code{display:block;color:var(--mint)}
+.compact code{align-self:center}
+section{margin-top:30px}
+section h2{margin-bottom:10px}
+.chain,.pairs{line-height:2;color:var(--muted)}
+.pairs div{border-top:1px solid var(--line);padding:6px 0}
+footer{color:var(--muted);font-size:.9rem;margin-top:34px;border-top:1px solid var(--line);
+  padding-top:18px}
+@media(max-width:760px){
+  .switch{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  main{padding-block:24px}
+  label{padding:10px}
+  li{grid-template-columns:5rem 1fr;gap:6px}
+}
+@media(max-width:420px){
+  li{grid-template-columns:1fr}
+  li>span{padding:0}
+  label{padding:8px}
+  label small,label span{font-size:.77rem}
+}
+@media print{
+  :root{color-scheme:light;--bg:white;--panel:white;--text:#101519;--muted:#354448;
+    --line:#b6c3c5;--mint:#075747;--cyan:#114c64}
+  main{padding:0;max-width:none}
+  body{font-size:10pt}
+  h1{font-size:22pt;margin-block:8px}
+  .summary{margin:12px 0;padding:5px 12px}
+  .switch{display:block;margin:0}
+  input,label,legend,.hint{display:none}
+  fieldset{display:block}
+  .top,h2{break-after:avoid}
+  .top,section,footer{margin-top:12px}
+  li{padding:4px 0;grid-template-columns:6rem 1fr}
+  .tasks div,.index div{padding:3px 0;break-inside:avoid}
+}
+#limit-1:checked~.s1{display:block}
+#limit-2:checked~.s2{display:block}
+#limit-3:checked~.s3{display:block}
+#limit-4:checked~.s4{display:block}
+#limit-5:checked~.s5{display:block}
+#limit-6:checked~.s6{display:block}
+</style>
+</head>
+<body><main>
+<header>
+<div class="brand"><b>Codex Flow</b><span>8 tasks</span></div>
+<h1>Parallel schedule</h1><p>This full-plan comparison ignores current progress and makes no runtime estimate.</p>
+<div class="summary"><strong>Suggested limit 3</strong>
+<p>The lowest limit that completes the plan in 4 waves.</p></div>
+</header>
+<fieldset>
+<legend>Choose a parallel limit</legend>
+<p class="hint">Select a number or use the arrow keys. Only the selected schedule prints.</p>
+<div class="switch">
+<input type="radio" name="limit" id="limit-1" value="1"><label for="limit-1"><b>1</b><small>8 waves</small><span></span></label><input type="radio" name="limit" id="limit-2" value="2"><label for="limit-2"><b>2</b><small>5 waves</small><span></span></label><input type="radio" name="limit" id="limit-3" value="3"><label for="limit-3"><b>3</b><small>4 waves</small><span>Suggested</span></label><input type="radio" name="limit" id="limit-4" value="4"><label for="limit-4"><b>4</b><small>4 waves</small><span></span></label><input type="radio" name="limit" id="limit-5" value="5"><label for="limit-5"><b>5</b><small>4 waves</small><span></span></label><input type="radio" name="limit" id="limit-6" value="6" checked><label for="limit-6"><b>6</b><small>4 waves</small><span>Current</span></label>
+<div class="schedule s1"><div class="top"><h2>Parallel limit 1</h2><p>8 waves · Peak size 1</p></div></div><div class="schedule s2"><div class="top"><h2>Parallel limit 2</h2><p>5 waves · Peak size 2</p></div></div><div class="schedule s3"><div class="top"><h2>Parallel limit 3</h2><p>4 waves · Peak size 3</p></div></div><div class="schedule s4"><div class="top"><h2>Parallel limit 4</h2><p>4 waves · Peak size 3</p></div></div><div class="schedule s5"><div class="top"><h2>Parallel limit 5</h2><p>4 waves · Peak size 3</p></div></div><div class="schedule s6"><div class="top"><h2>Parallel limit 6</h2><p>4 waves · Peak size 3</p></div></div><ol class="schedule s1"><li><span>Wave 01</span><div class="tasks"><div><code>map</code><bdi>Map task dependencies</bdi></div></div></li><li><span>Wave 02</span><div class="tasks"><div><code>sample</code><bdi>Verify usage totals</bdi></div></div></li><li><span>Wave 03</span><div class="tasks"><div><code>sources</code><bdi>Check handbook sources</bdi></div></div></li><li><span>Wave 04</span><div class="tasks"><div><code>plan-test</code><bdi>Test the scheduler</bdi></div></div></li><li><span>Wave 05</span><div class="tasks"><div><code>meter-test</code><bdi>Test usage accounting</bdi></div></div></li><li><span>Wave 06</span><div class="tasks"><div><code>recheck</code><bdi>Review regression coverage</bdi></div></div></li><li><span>Wave 07</span><div class="tasks"><div><code>docs</code><bdi>Verify the quickstart</bdi></div></div></li><li><span>Wave 08</span><div class="tasks"><div><code>release</code><bdi>Prepare release handoff</bdi></div></div></li></ol><ol class="schedule s2"><li><span>Wave 01</span><div class="tasks"><div><code>map</code><bdi>Map task dependencies</bdi></div><div><code>sample</code><bdi>Verify usage totals</bdi></div></div></li><li><span>Wave 02</span><div class="tasks"><div><code>sources</code><bdi>Check handbook sources</bdi></div><div><code>plan-test</code><bdi>Test the scheduler</bdi></div></div></li><li><span>Wave 03</span><div class="tasks"><div><code>meter-test</code><bdi>Test usage accounting</bdi></div><div><code>docs</code><bdi>Verify the quickstart</bdi></div></div></li><li><span>Wave 04</span><div class="tasks"><div><code>recheck</code><bdi>Review regression coverage</bdi></div></div></li><li><span>Wave 05</span><div class="tasks"><div><code>release</code><bdi>Prepare release handoff</bdi></div></div></li></ol><ol class="schedule s3 s4 s5 s6"><li><span>Wave 01</span><div class="tasks"><div><code>map</code><bdi>Map task dependencies</bdi></div><div><code>sample</code><bdi>Verify usage totals</bdi></div><div><code>sources</code><bdi>Check handbook sources</bdi></div></div></li><li><span>Wave 02</span><div class="tasks"><div><code>plan-test</code><bdi>Test the scheduler</bdi></div><div><code>meter-test</code><bdi>Test usage accounting</bdi></div><div><code>docs</code><bdi>Verify the quickstart</bdi></div></div></li><li><span>Wave 03</span><div class="tasks"><div><code>recheck</code><bdi>Review regression coverage</bdi></div></div></li><li><span>Wave 04</span><div class="tasks"><div><code>release</code><bdi>Prepare release handoff</bdi></div></div></li></ol>
+</div></fieldset>
+
+<section><h2>Longest dependency chain</h2>
+<p class="chain"><code>map → plan-test → recheck → release</code></p></section>
+<section><h2>File conflict pairs · 0</h2>
+<p>No file conflicts</p></section>
+<footer>Check task IDs and short titles for sensitive information before sharing.</footer>
+</main></body>
+</html>
