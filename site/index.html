@@ -113,6 +113,26 @@ $css</style>
 codex-flow brief --batch --plan flow-demo.json</code><button class="secondary" id="copy-local">$copy</button></div>
     </details>
   </section>
+  <section class="split" id="case" aria-labelledby="case-title">
+    <div>
+      <h2 id="case-title">$caseTitle</h2>
+      <p>$caseIntro</p>
+      <a class="text-link" href="$repo/blob/main/docs/review-case.md$caseAnchor">$caseLink <svg class="icon"><use href="#external"/></svg></a>
+    </div>
+    <div>
+      <div class="case-header">
+        <a href="$repo/commit/7e95c03f571b9cf2e2ad7e20a6c741f19259a37e"><code>codex-flow / 7e95c03 ↗</code></a>
+        <button class="secondary" id="reopen" aria-controls="case-results" hidden>$caseAction</button>
+      </div>
+      <div id="case-results" aria-live="polite" aria-atomic="true">
+        <div data-review="source-1"><span>$codeCheck</span><code>__main__.py:33</code><b>$accepted</b></div>
+        <div data-review="tests"><span>$testCheck</span><code>test_first_run.py:183</code><b>$accepted</b></div>
+        <div data-review="config"><span>$docsCheck</span><code>CHANGELOG.md:6</code><b>$accepted</b></div>
+        <div data-review="synthesis"><span>$summaryCheck</span><code>synthesis</code><b>$accepted</b></div>
+        <p id="case-explanation">$caseBefore</p>
+      </div>
+    </div>
+  </section>
   <section id="install" class="split">
     <div>
       <h2>$howTitle</h2>
@@ -149,6 +169,7 @@ codex-flow</code></div>
 </footer>
 <div role="status" id="message" hidden></div>
 <script type="application/json" id="fixtures">$data</script>
+<script type="application/json" id="case-states">$replay</script>
 <script>$js</script>
 </body>
 </html>

@@ -52,6 +52,16 @@ async (home) => {
       await page.locator(".local summary").click();
       await page.locator("#copy-local").click();
       await page.waitForFunction(async () => (await navigator.clipboard.readText()).includes("brief --batch --plan flow-demo.json"));
+      const reopen = page.locator("#reopen");
+      const label = await reopen.textContent();
+      await reopen.click();
+      const statuses = await page.locator("[data-review]").evaluateAll(rows => rows.map(row => row.dataset.status));
+      check(statuses.join() === "ready,done,done,pending", "Wrong approvals after reopening");
+      check((await page.locator("#case-explanation").textContent()).includes("2/4"), "Stale completion count");
+      await fits();
+      await reopen.press("Enter");
+      check(await reopen.textContent() === label && await page.locator('[data-status="done"]').count() === 4, "Case failed to reset");
+      check(await page.locator("#shared").isChecked(), "Case altered the planner");
       await page.locator("#methods button").last().click();
       await page.locator("#zip").waitFor();
       await page.locator(".terminal .copy").click();

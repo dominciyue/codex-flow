@@ -4,22 +4,24 @@
 
 [**Website**](https://dominciyue.github.io/codex-flow/) · [Live demo](https://dominciyue.github.io/codex-flow/demo/) · [简体中文](README.zh-CN.md) · [Download](https://github.com/dominciyue/codex-flow/releases/latest) · [Templates](recipes/README.md) · [Contributing](CONTRIBUTING.md)
 
-**Run a parallel code review with Codex.** Codex Flow splits a repository into tasks, keeps conflicting edits apart and gives each reviewer a brief. Check the answers against the code, then hand off a report with evidence for each finding.
+**Run a parallel code review with Codex.** Split a change across reviewers, keep conflicting edits apart and record the evidence you checked. When you reopen a finding, the summaries that depend on it lose approval. Independent reviews keep theirs.
 
 Python 3.11+ · No runtime dependencies · English and Chinese · MIT
 
-[Try a review with a file conflict](https://dominciyue.github.io/codex-flow/?view=6.1.plan-test#workflow). Turn off **Both tests edit one file** to see five waves become four. The example needs no account or repo access. [Would you send the brief as written?](https://github.com/dominciyue/codex-flow/discussions/1)
+[Reopen a finding in the browser](https://dominciyue.github.io/codex-flow/#case) · [Replay a real three-file fix](docs/review-case.md) · [Tell us where you got stuck](https://github.com/dominciyue/codex-flow/discussions/1)
 
 ## Review your changes
 
-Install [1.11.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.11.0) in a Python virtual environment. From the root of a trusted Git repo with uncommitted changes, run these two commands.
+Install [1.12.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.12.0) in a Python virtual environment. From the root of a trusted Git repo with uncommitted changes, run these two commands.
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.11.0/codex_flow_workbench-1.11.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.12.0/codex_flow_workbench-1.12.0-py3-none-any.whl
 codex-flow brief --changed
 ```
 
 Copy each brief to a reviewer. A change to `README.md`, `main.py` and `tests/test_main.py` produces three independent checks. The command prints paths and instructions without including source excerpts, saving a plan or calling a model. [Check which changes are covered](playbooks/changes.md#review-local-changes).
+
+**Need a handoff?** Start with `codex-flow init --changed` and send the briefs from `codex-flow brief --batch`. After checking the replies, run `codex-flow record` to enter findings together. In the [three-file replay](docs/review-case.md), one session replaced six separate commands and kept all six history entries.
 
 ## Open a board in your project
 
@@ -78,7 +80,7 @@ Open a project with recorded progress to see [the last activity and a shortcut b
 - **Reloaded while editing?** Choose **Resume draft** in the same tab. Recovery uses browser session storage tied to the running server and plan. Save a copy or export JSON before closing the tab or stopping the server.
 - **Several copies?** Open the plan menu at the top of the board. Saved copies start with a dot (·). Select one and choose **Copy CLI command** to see its next batch from the project folder. [`codex-flow plans`](docs/plans.md) lists all saved plans and their progress.
 - **Looking for a task?** Press **Ctrl+K** or **⌘K** on the board to jump to it.
-- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.11.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
+- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.12.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
 
 ## Work from the terminal
 
@@ -97,16 +99,16 @@ The preview inspects filenames and metadata, writes nothing and runs no project 
 
 [`next`](docs/next.md) suggests a batch or explains why work is waiting. `brief` prints instructions for the first suggested task. `brief --batch` prints every currently suggested brief, separated by a line containing `---`. Review each brief before sharing it. It may include upstream notes and evidence. Use a single task for `--pack`. These commands leave progress unchanged.
 
-A project with `README.md`, `main.py` and `tests/test_main.py` gets three initial tasks. A fourth task, `synthesis`, waits for all three. The following example records the documentation review. Use it only after verifying the referenced line yourself.
+For three independent reviews of docs, code and tests, give each reviewer their part of `brief --batch`. Once the replies come back, record the findings you checked in one terminal session.
 
 ```sh
-codex-flow brief config
-codex-flow start config
-codex-flow finish config --note "Checked the documented entry point" --evidence "README.md:1"
+codex-flow record
 codex-flow report --out handoff.md
 ```
 
-The report includes open questions, waiting tasks, completed work and evidence. If a finding changes, `codex-flow reopen config --note "Entry point changed"` invalidates downstream results and keeps the event history. Stop running downstream tasks first.
+Enter your finding and evidence for each ready read-only task. Press Enter to skip one. At the preview, type a number to revise, `save` to confirm or Enter to cancel. With a saved dispatch, use [`codex-flow record FILE`](docs/receipts.md#record-in-the-terminal). For a task already in progress, use `codex-flow finish ID --note "..." --evidence "..."`.
+
+The summary waits for all three reviews. If a finding changes, `codex-flow reopen config --note "Entry point changed"` invalidates downstream results and keeps the event history. Stop running downstream tasks first.
 
 ## Choose how much to automate
 
@@ -138,7 +140,7 @@ To keep a result for later review, add `--save .workbench/review-01.json` to an 
 After checkout and Python setup, add this step to a read-only GitHub Actions job. Replace the path with a plan committed to your repository.
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.11.0
+- uses: dominciyue/codex-flow@v1.12.0
   with:
     plan: plans/review.json
 ```

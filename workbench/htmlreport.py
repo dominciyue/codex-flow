@@ -217,10 +217,9 @@ def render(plan, snapshot, language=None, *, display=None) -> str:
             parts.append(f"<b>{label}</b><p>{_text(row['note'])}</p>")
         if tid in current["wait"]:
             parts.append(f'<p class="wait">{_text(current["wait"][tid])}</p>')
-        if st != "done":
-            parts.append(
-                _items(tr("Acceptance criteria", "验收条件"), task["acceptance"], "criteria")
-            )
+        parts.append(
+            _items(tr("Acceptance criteria", "验收条件"), task["acceptance"], "criteria")
+        )
         parts.append(_items(evidence, row["evidence"], "evidence"))
         return "".join(parts) + "</div></article>"
 

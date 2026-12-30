@@ -96,7 +96,9 @@ def parser():
         command.add_argument(
             "--plan",
             type=Path,
-            help="Plan JSON (default: .workbench/plan.json or the bundled demo)",
+            help="Plan JSON (default: .workbench/plan.json)"
+            if name == "record"
+            else "Plan JSON (default: .workbench/plan.json or the bundled demo)",
         )
         if with_state:
             command.add_argument(
@@ -181,6 +183,18 @@ def parser():
         "--summary", action="store_true", help="Omit answers, errors and plan fingerprint"
     )
     review.add_argument("--language", "--lang", choices=("en", "zh"), default="en")
+    record = project(
+        "record", "Review a read-only batch in the terminal and confirm findings together"
+    )
+    record.description = (
+        "Record checked findings for the current read-only batch. Enter skips a task. "
+        "At the preview, enter a number to revise, type save to confirm or press Enter to cancel. "
+        "No model is called."
+    )
+    record.add_argument(
+        "file", type=Path, nargs="?", help="Optional dispatch receipt. Omit for manual reviews."
+    )
+    record.add_argument("--language", "--lang", choices=("en", "zh"))
     run = project("dispatch", "Preview a read-only batch, or launch Codex with --execute")
     for command in (b, run):
         command.add_argument(
@@ -310,7 +324,9 @@ def main(argv=None):
     if hasattr(a, "plan") and a.plan is None:
         a.plan = core.project_plan(a.root)
         if a.plan == core.DEFAULT and (
-            (a.cmd == "dispatch" and a.execute) or (a.cmd == "changes" and a.strict)
+            a.cmd == "record"
+            or (a.cmd == "dispatch" and a.execute)
+            or (a.cmd == "changes" and a.strict)
         ):
             raise ValueError(
                 "No project plan. Run codex-flow init first or provide --plan explicitly."
@@ -413,7 +429,7 @@ def main(argv=None):
         s = state.load(path, plan)
         display = plan
         if (
-            a.cmd in ("next", "brief", "dispatch", "bundle", "report")
+            a.cmd in ("next", "brief", "dispatch", "bundle", "report", "record")
             and a.language == "en"
             and a.plan.resolve() == core.DEFAULT
         ):
@@ -469,6 +485,10 @@ def main(argv=None):
             receipt = receipts.load(a.file, plan, s)
             view = receipts.select(receipt, a.task, summary=a.summary)
             output(view if a.json else receipts.render(view, language=a.language))
+        elif a.cmd == "record":
+            from .record import collect
+
+            return collect(a.plan, path, plan, s, display, a.file, a.language)
         elif a.cmd in ("graph", "report"):
             if a.cmd == "graph":
                 text = graph.render(plan, s, format=a.format)

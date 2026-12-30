@@ -258,9 +258,14 @@ def report(plan, s, language=None, *, info=None, current=None):
                 result.append(f"- **{label}** · {r['note']}")
             if k in current["wait"]:
                 result.append(current["wait"][k])
-            if st != "done":
+            if st == "done":
+                result.append("- **Acceptance criteria**" if en else "- **验收条件**")
+                result.extend("  - " + a for a in t["acceptance"])
+                result.append("- **Evidence**" if en else "- **证据**")
+                result.extend("  - " + x for x in r["evidence"])
+            else:
                 result.extend("- [ ] " + a for a in t["acceptance"])
-            result.extend("- " + x for x in r["evidence"])
+                result.extend("- " + x for x in r["evidence"])
             result.append("")
     result.append("## History\n" if en else "## 事件记录\n")
     for e, superseded in handoff_history(s):

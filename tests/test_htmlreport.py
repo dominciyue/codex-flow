@@ -223,7 +223,10 @@ class HtmlReportTests(unittest.TestCase):
         html = htmlreport.render(plan, self.snapshot)
         self.assertIn("All tasks are complete.", html)
         self.assertIn("100%", html)
-        self.assertNotIn("Acceptance criteria", html)
+        for report in (html, core.report(plan, self.snapshot)):
+            self.assertIn("Acceptance criteria", report)
+            self.assertIn(plan["tasks"][0]["acceptance"][0], report)
+            self.assertIn("exit 0", report)
 
     def test_snapshot_must_match_original_even_with_display(self):
         with self.assertRaises(ValueError):

@@ -27,6 +27,27 @@ The default output is Markdown. Each task shows its ID, execution status, elapse
 
 The full JSON view adds a boolean `stale` to the saved data. It is true when the current workflow revision differs from the dispatch revision, including after a state reset to an earlier revision. Check `codex-flow status` and revalidate the findings against the current checkout before recording completion. A matching revision cannot detect edits to project files. A different plan fingerprint prevents review, even if its task IDs are unchanged.
 
+## Record in the terminal
+
+Run `codex-flow record` to enter findings from manual reviews or
+`codex-flow record .workbench/review-01.json` to check saved answers. Use
+the same `--root`, `--plan` and `--state` as before. An implicit demo plan
+is never selected for recording. Use `--lang zh` for Chinese prompts.
+
+1. Check the progress file, task ID, read paths and acceptance criteria. For a summary, inspect the upstream notes and references. With a receipt, only answered tasks are offered. Timeouts and errors stay open.
+2. Check the current files yourself. Enter your finding, then a file reference or test result on one line. Leave either blank to skip the task. The answer text never becomes your finding automatically.
+3. Check the preview. Type a row number to replace that entry or clear it with Enter. Type `save` to mark the selected tasks complete together. Enter at confirmation cancels the batch.
+
+Recording covers the current read-only batch. For work you already started, use `finish`. For tasks with write access, use `start` and `finish`. Record checks the plan and any receipt again before saving, then compares progress under the write lock. It cannot detect edits to source files. Saving makes the original receipt stale. If you skipped an answer, recheck it against current files before recording it manually.
+
+The command exits with 0 after saving, 1 for cancellation, end of input or no eligible findings, and 2 on invalid input or a failed write. Keep your notes until the save succeeds. The [three-file replay](review-case.md) compares the resulting events with individual commands.
+
+## 在终端登记
+
+手动分发后运行 `codex-flow record --lang zh`，已有回执则运行 `codex-flow record .workbench/review-01.json --lang zh`。请沿用原来的计划、项目目录和进度参数。核对显示的文件与验收条件，逐项输入自己的结论和一行证据，留空跳过。超时、错误和写入任务不会被批量验收。预览时输入序号可重填，输入「保存」统一确认，直接回车取消。
+
+确认前会重新读取计划和回执，写入时会检查进度冲突。请自己核对当前源码。保存后原回执会过期，跳过的回答要重新核实再单独登记。成功保存退出码为 0，取消、输入结束或没有可登记项为 1，输入无效或写入失败为 2。已开始的任务请用 `finish`。
+
 ## Review in the dashboard
 
 Open the original plan, choose **Review**, then drop the JSON receipt onto the page or select **Choose JSON file**. On the default demo, **Try an example** loads [three synthetic results](share/review.md). The ZIP from [Wave briefs](bundle.md) contains instructions for people. Only a saved dispatch receipt can be loaded here.

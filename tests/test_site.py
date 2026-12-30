@@ -10,6 +10,23 @@ from workbench import __version__, core, nextstep, planner, state
 
 
 class DemoSiteTests(unittest.TestCase):
+    def test_reopening_one_check_keeps_independent_approvals(self):
+        for lang in ("en", "zh"):
+            html = build_site.homepage(lang)
+            before, after = json.loads(re.search(r'id="case-states">(.*?)</script>', html)[1])
+            ids = re.findall(r'data-review="([a-z0-9-]+)"', html)
+            self.assertEqual(before, dict.fromkeys(ids, "done"))
+            self.assertEqual(
+                after,
+                {
+                    "source-1": "ready",
+                    "tests": "done",
+                    "config": "done",
+                    "synthesis": "pending",
+                },
+            )
+            self.assertIn("/docs/review-case.md", html)
+
     def test_both_public_examples_reproduce_all_twelve_schedules(self):
         for lang in ("en", "zh"):
             html = build_site.render(lang)

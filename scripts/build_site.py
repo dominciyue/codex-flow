@@ -46,6 +46,23 @@ def demo(language):
     return samples
 
 
+def reopen_case():
+    """Compute the four-task replay with the same transitions as the local board."""
+    branches = ["source-1", "tests", "config"]
+    plan = {
+        "max_parallel": 3,
+        "tasks": [{"id": tid} for tid in branches]
+        + [{"id": "synthesis", "depends_on": branches}],
+    }
+    saved = state.initial(plan)
+    for task in plan["tasks"]:
+        tid = task["id"]
+        saved = state.transition(plan, saved, tid, "start")
+        saved = state.transition(plan, saved, tid, "finish", "Checked", [tid])
+    reopened = state.transition(plan, saved, "source-1", "reopen", "Recheck the path logic")
+    return [state.statuses(plan, snapshot) for snapshot in (saved, reopened)]
+
+
 def render(language, *, standalone=True):
     text = json.loads(_source("copy.json"))[language]
     zh = language == "zh"
@@ -76,6 +93,7 @@ def render(language, *, standalone=True):
         license_text=_source("Manrope-OFL.txt"),
         css=_source("style.css"),
         js=_source("demo.js"),
+        replay=json.dumps(reopen_case(), separators=(",", ":")),
         data=data.replace("<", "\\u003c"),
     )
     hero = "" if standalone else Template(_source("home.html")).substitute(values)

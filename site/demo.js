@@ -226,6 +226,30 @@
   copy("copy-local", () => el("reproduce").textContent);
   copy("copy-brief", () => current().briefs[selected]);
   copy("batch", () => schedule().waves[0].map(id => current().briefs[id]).join("\n\n---\n\n"));
+  const examples = JSON.parse(el("case-states").textContent);
+  const reopen = el("reopen");
+  const originalLabel = reopen.textContent;
+  const originalNote = el("case-explanation").textContent;
+  const labels = {
+    done: el("case-results").querySelector("b").textContent,
+    ready: t("Recheck", "待复核"),
+    pending: t("Waiting", "等待上游"),
+  };
+  let reopened = false;
+  reopen.hidden = false;
+  reopen.onclick = () => {
+    reopened = !reopened;
+    const snapshot = examples[Number(reopened)];
+    for (const row of el("case-results").querySelectorAll("[data-review]")) {
+      row.dataset.status = snapshot[row.dataset.review];
+      row.querySelector("b").textContent = labels[row.dataset.status];
+    }
+    reopen.textContent = reopened ? t("Reset example", "重置示例") : originalLabel;
+    el("case-explanation").textContent = reopened
+      ? t("2/4 complete. Tests and release notes keep their evidence. The summary waits for a fresh review.",
+          "已完成 2/4。测试和更新说明的证据仍然有效，汇总要等实现重新通过审查。")
+      : originalNote;
+  };
   render();
   new ResizeObserver(drawEdges).observe(el("canvas"));
   document.fonts.ready.then(drawEdges);

@@ -175,6 +175,28 @@ def load(path: Path, plan: dict, snapshot: dict) -> dict:
     return load_bytes(_read(path), plan, snapshot)
 
 
+def answered(receipt: dict) -> set[str]:
+    """Return eligible IDs from a validated receipt at the current revision."""
+    if receipt["stale"]:
+        raise ValueError("回执已过期，无法批量验收")
+    return {row["id"] for row in receipt["results"] if row["status"] == "ok"}
+
+
+def check_records(receipt: dict, records: list[dict]) -> None:
+    """Match a human selection against a freshly loaded receipt, before saving."""
+    eligible = answered(receipt)
+    if not isinstance(records, list) or not 1 <= len(records) <= len(eligible):
+        raise ValueError("复核记录无效")
+    for entry in records:
+        if (
+            not isinstance(entry, dict)
+            or not isinstance(entry.get("id"), str)
+            or entry["id"] not in eligible
+        ):
+            raise ValueError("复核记录无效")
+        eligible.remove(entry["id"])
+
+
 def select(
     receipt: dict, tasks: list[str] | tuple[str, ...] | None = None, *, summary: bool = False
 ) -> dict:

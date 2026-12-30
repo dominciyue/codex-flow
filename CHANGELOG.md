@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.12.0
+
+- Run `codex-flow record` to check a read-only batch in one terminal session. Pass a saved receipt to review answers alongside the task criteria. Skip unfinished work, revise entries and confirm one atomic save.
+- Compare each completed finding with its acceptance criteria and evidence in Markdown and offline HTML. When reviewing a summary in the terminal, see the upstream findings it depends on.
+- [Replay a real three-file fix](docs/review-case.md) and compare the individual and batch histories. [Reopen the implementation review](https://dominciyue.github.io/codex-flow/#case) to see which approvals expire.
+
 ## 1.11.0
 
 - Run `codex-flow brief --changed` in a trusted Git root to print read-only briefs for current edits. No plan, source excerpts or model calls are needed. Check the coverage count when a changed path is missing or excluded.

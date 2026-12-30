@@ -333,19 +333,7 @@ class Project:
                 # displayed answer nor a client-provided result status is trusted.
                 records = data.pop("records", None)
                 receipt = self._review(data, plan, s, lang)
-                if receipt["stale"]:
-                    raise ValueError("回执已过期，无法批量验收")
-                eligible = {row["id"] for row in receipt["results"] if row["status"] == "ok"}
-                if not isinstance(records, list) or not 1 <= len(records) <= len(eligible):
-                    raise ValueError("复核记录无效")
-                for entry in records:
-                    if (
-                        not isinstance(entry, dict)
-                        or not isinstance(entry.get("id"), str)
-                        or entry["id"] not in eligible
-                    ):
-                        raise ValueError("复核记录无效")
-                    eligible.remove(entry["id"])
+                receipts.check_records(receipt, records)
                 s = state.save_reviews(dest, plan, s, records)
             elif op == "action":
                 if dest is None:

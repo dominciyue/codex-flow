@@ -48,6 +48,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
@@ -63,6 +64,13 @@ jobs:
       - run: node --check scripts/check_home.js
       - run: node --check scripts/check_site.js
       - run: python scripts/build_site.py
+      - name: Replay the sibling-directory fix when its history is available
+        run: |
+          if git cat-file -e 7e95c03f571b9cf2e2ad7e20a6c741f19259a37e^{commit}; then
+            python scripts/replay_review.py
+          else
+            echo "Historical example unavailable in this copy."
+          fi
       - run: node tests/browser_drafts.js
       - name: Test the local board and public planner in headless Chrome
         run: |
