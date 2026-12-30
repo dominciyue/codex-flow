@@ -1,4 +1,49 @@
-# Check Git changes against a plan
+# Review Git changes
+
+## Review local changes
+
+From a trusted Git repository root, run `codex-flow brief --changed`. Add
+`--root <folder>` to target a different repository. You get one Markdown
+brief per independent review, separated by `---`. The command leaves the
+board alone, even when a plan already exists. Review the filenames before
+sharing them. No excerpts or diffs are included.
+
+Git status supplies staged, unstaged and untracked names. Reviewers see
+the current working files, which can differ from the index. A renamed
+file can be reviewed at its new path. Deleted files, hidden paths, links,
+likely secrets and unsupported file types are skipped. The bounded scan
+selects up to 24 files per task and four source areas, plus tests and
+docs/configuration. A partial result shows the number of paths covered.
+Both sides of renames count, and the top-level `.workbench/` is excluded.
+Check `git status` for omissions. With no eligible changes the CLI exits
+with code 2 and leaves the project alone.
+
+To track reviews on a new board, inspect the proposed tasks first.
+
+```sh
+codex-flow init --changed --preview
+codex-flow init --changed
+codex-flow next
+```
+
+The saved plan captures paths at creation time. It never overwrites a plan
+or prior progress. With multiple review tasks, the final summary waits
+for all of them. The default limit is three parallel tasks. Set
+`--max-parallel 6` on both `init` commands to schedule every independent
+brief in the first wave.
+
+## 中文速览
+
+在可信的 Git 仓库根目录运行 `codex-flow brief --changed --lang zh`，即可按改动生成只读简报。它不读取旧计划、不写入进度，也不调用模型。分享前请检查路径。简报不含源码和差异片段。
+
+范围包括已暂存、未暂存和未跟踪的文件。审查者看到的是工作区当前版本，可能与暂存区不同。已删除、隐藏、链接、疑似敏感或不支持的文件会跳过。每项最多选 24 个文件，最多分为 4 个源码区域，另有测试、文档与配置。改名前后的路径分别计数，根目录的 `.workbench/` 不计入。若提示只覆盖部分路径，请对照 `git status` 核查。没有可审查的改动时退出码为 2。
+
+需要持续跟进时，先用 `codex-flow init --changed --preview --lang zh` 确认范围，去掉 `--preview` 创建新计划，再运行 `codex-flow`。计划保留创建时选中的路径，不会自动跟随之后的改动。
+
+## Check Git changes against a plan
+
+The separate `changes` command compares paths with declared write scopes.
+The read-only tasks above intentionally have no write permissions.
 
 Run from the repository root or pass it with `--root`. Use `--plan` to select
 the JSON plan whose task `writes` define the allowed paths.

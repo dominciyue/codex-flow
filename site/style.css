@@ -130,6 +130,7 @@ li + li { margin-top:4px }
 .brief-actions button,.snippet button { min-height:37px; padding:0 15px; font-size:13px }
 .brief:focus { outline-offset:-3px }
 .caption { margin:17px 0 6px; color:var(--muted); font-size:13px }
+.brief-feedback { display:inline-block; color:var(--accent); text-decoration:underline; text-underline-offset:3px }
 .caption button { color:var(--ink); white-space:nowrap; font-size:13px }
 .caption button:hover { color:var(--accent) }
 .local { font-size:14px; padding-top:4px }

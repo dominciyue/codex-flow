@@ -18,18 +18,7 @@ def _owners(path: str, rules: list[tuple[str, str]]) -> list[str]:
     return out
 
 
-def inspect_changes(
-    root: Path,
-    plan: dict,
-    task_ids: list[str] | None = None,
-    *,
-    trust_root=False,
-    base: str | None = None,
-    head: str | None = None,
-) -> dict:
-    """Inspect the worktree or compare two commits against literal plan path prefixes."""
-    if head is not None and base is None:
-        raise ValueError("--head requires --base")
+def _git_root(root: Path, trust_root: bool) -> tuple[Path, list[str]]:
     root = Path(root).resolve()
     git = ["git", "--no-optional-locks"]
     if trust_root:
@@ -45,11 +34,37 @@ def inspect_changes(
     except (subprocess.CalledProcessError, FileNotFoundError) as exc:
         if b"dubious ownership" in (getattr(exc, "stderr", b"") or b""):
             raise ValueError(
-                "Git 无法核实仓库所有权。若你信任该目录，可在此命令追加 --trust-root，仅本次检查有效。"
+                "Git 无法核实仓库所有权。请核对目录所有权和 Git 信任设置。"
             ) from exc
         raise ValueError("指定目录不是 Git 仓库") from exc
-    if Path(probe.stdout.decode().strip()).resolve() != root:
+    if Path(probe.stdout.decode().rstrip("\r\n")).resolve() != root:
         raise ValueError("只允许检查仓库根目录")
+    return root, git
+
+
+def worktree_paths(root: Path) -> set[str]:
+    """Get current changed names without consulting a plan or overriding Git trust."""
+    root, git = _git_root(root, False)
+    try:
+        entries = _worktree_entries(root, git + ["-c", "core.fsmonitor=false"])
+    except subprocess.CalledProcessError as exc:
+        raise ValueError("无法读取 Git 改动。请在项目根目录检查 git status。") from exc
+    return {path for path, _ in entries if not path.casefold().startswith(".workbench/")}
+
+
+def inspect_changes(
+    root: Path,
+    plan: dict,
+    task_ids: list[str] | None = None,
+    *,
+    trust_root=False,
+    base: str | None = None,
+    head: str | None = None,
+) -> dict:
+    """Inspect the worktree or compare two commits against literal plan path prefixes."""
+    if head is not None and base is None:
+        raise ValueError("--head requires --base")
+    root, git = _git_root(root, trust_root)
 
     tasks = plan.get("tasks") if isinstance(plan, dict) else None
     if not isinstance(tasks, list):
@@ -102,6 +117,7 @@ def _worktree_entries(root: Path, git: list[str]) -> list[tuple[str, str]]:
     result = subprocess.run(
         git + ["-c", "core.quotepath=false", "status", "--porcelain=v1", "-z", "-uall"],
         cwd=root,
+        env={**os.environ, "GIT_NO_LAZY_FETCH": "1"},
         check=True,
         stdout=subprocess.PIPE,
         stderr=subprocess.PIPE,

@@ -8,16 +8,22 @@
 
 Python 3.11+ · No runtime dependencies · English and Chinese · MIT
 
-[Try the planner in your browser](https://dominciyue.github.io/codex-flow/#workflow) or [watch a review in 18 seconds](docs/share/review.gif). Both use sample data and require no account or repository access.
+[Try a review with a file conflict](https://dominciyue.github.io/codex-flow/?view=6.1.plan-test#workflow). Turn off **Both tests edit one file** to see five waves become four. The example needs no account or repo access. [Would you send the brief as written?](https://github.com/dominciyue/codex-flow/discussions/1)
+
+## Review your changes
+
+Install [1.11.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.11.0) in a Python virtual environment. From the root of a trusted Git repo with uncommitted changes, run these two commands.
+
+```sh
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.11.0/codex_flow_workbench-1.11.0-py3-none-any.whl
+codex-flow brief --changed
+```
+
+Copy each brief to a reviewer. A change to `README.md`, `main.py` and `tests/test_main.py` produces three independent checks. The command prints paths and instructions without including source excerpts, saving a plan or calling a model. [Check which changes are covered](playbooks/changes.md#review-local-changes).
 
 ## Open a board in your project
 
-In your project's directory, install [1.10.1](https://github.com/dominciyue/codex-flow/releases/tag/v1.10.1) in a Python virtual environment. No account is needed.
-
-```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.10.1/codex_flow_workbench-1.10.1-py3-none-any.whl
-codex-flow
-```
+Run `codex-flow` for a whole-project preview. To track just your changes on a new board, run `codex-flow init --changed` first, then `codex-flow` and start at step 2. [Watch the 18-second walkthrough](docs/share/review.gif).
 
 1. Select **Preview project**. Check the filenames and parallel limit, then choose **Create plan**. This creates `.workbench/plan.json` once. If you already have a plan, the board opens it directly.
 2. Open **Wave briefs**. Select each task and choose **Copy this brief**. Give each reviewer their instructions, then choose **Start task** on the board to mark the task in progress. This button never launches an agent.
@@ -72,7 +78,7 @@ Open a project with recorded progress to see [the last activity and a shortcut b
 - **Reloaded while editing?** Choose **Resume draft** in the same tab. Recovery uses browser session storage tied to the running server and plan. Save a copy or export JSON before closing the tab or stopping the server.
 - **Several copies?** Open the plan menu at the top of the board. Saved copies start with a dot (·). Select one and choose **Copy CLI command** to see its next batch from the project folder. [`codex-flow plans`](docs/plans.md) lists all saved plans and their progress.
 - **Looking for a task?** Press **Ctrl+K** or **⌘K** on the board to jump to it.
-- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.10.1/handoff.en.html) or see [what the export contains](docs/html-report.md).
+- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.11.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
 
 ## Work from the terminal
 
@@ -132,7 +138,7 @@ To keep a result for later review, add `--save .workbench/review-01.json` to an 
 After checkout and Python setup, add this step to a read-only GitHub Actions job. Replace the path with a plan committed to your repository.
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.10.1
+- uses: dominciyue/codex-flow@v1.11.0
   with:
     plan: plans/review.json
 ```

@@ -133,6 +133,16 @@ def parser():
     mode.add_argument(
         "--pack", action="store_true", help="Include excerpts from declared read paths"
     )
+    init.add_argument(
+        "--changed",
+        action="store_true",
+        help="Scope the review to current changes in a trusted Git repository",
+    )
+    b.add_argument(
+        "--changed",
+        action="store_true",
+        help="Print all read-only briefs for local Git changes without loading or saving a plan",
+    )
     for verb, desc in [
         ("start", "Mark a task in progress"),
         ("finish", "Record completion with evidence"),
@@ -217,7 +227,7 @@ def parser():
     pack.add_argument("--root", type=_project_root, default=Path.cwd())
     for c in (b, pack):
         c.add_argument("--keyword", action="append")
-        c.add_argument("--budget", type=int, default=12000)
+        c.add_argument("--budget", type=int, default=12000 if c is pack else None)
     sub.add_parser("usage", help="Summarize selected local logs").add_argument(
         "files", type=Path, nargs="+"
     )
@@ -287,6 +297,16 @@ def main(argv=None):
         return 0 if result["ok"] else 1
     if a.cmd == "dispatch" and a.save and not a.execute:
         raise ValueError("--save requires --execute. Preview never writes a receipt.")
+    if a.cmd == "brief" and a.changed:
+        if a.id is not None or a.plan or a.state or a.pack or a.keyword or a.budget is not None:
+            raise ValueError("Use brief --changed by itself with optional --root and --lang.")
+        plan = bootstrap.generate(
+            a.root, language=a.language or "en", max_parallel=6, changed=True
+        )
+        snapshot = state.initial(plan)
+        batch = nextstep.suggest(plan, snapshot)["batch"]
+        output("\n\n---\n\n".join(core.task_prompt(plan, snapshot, tid) for tid in batch))
+        return 0
     if hasattr(a, "plan") and a.plan is None:
         a.plan = core.project_plan(a.root)
         if a.plan == core.DEFAULT and (
@@ -296,18 +316,19 @@ def main(argv=None):
                 "No project plan. Run codex-flow init first or provide --plan explicitly."
             )
     if a.cmd == "init":
-        opts = dict(language=a.language, max_parallel=a.max_parallel)
+        opts = dict(language=a.language, max_parallel=a.max_parallel, changed=a.changed)
         if a.preview:
             output(bootstrap.generate(a.root, **opts))
         else:
             plan = bootstrap.init_plan(a.root, a.output, **opts)
-            output(
-                dict(
-                    plan=str(a.root / a.output),
-                    tasks=len(plan["tasks"]),
-                    waves=planner.waves(plan),
-                )
+            summary = dict(
+                plan=str(a.root / a.output),
+                tasks=len(plan["tasks"]),
+                waves=planner.waves(plan),
             )
+            if a.changed:
+                summary["goal"] = plan["goal"]
+            output(summary)
     elif a.cmd == "serve":
         from .server import serve
 
@@ -429,7 +450,10 @@ def main(argv=None):
             text = core.task_prompt(display, s, a.id, a.language)
             if a.pack:
                 data = contextpack.build_pack(
-                    a.root, core.get_task(plan, a.id)["reads"], a.budget, a.keyword
+                    a.root,
+                    core.get_task(plan, a.id)["reads"],
+                    12000 if a.budget is None else a.budget,
+                    a.keyword,
                 )
                 text += "\n\n" + data["markdown"]
                 print("\n".join(data["warnings"]), file=sys.stderr)

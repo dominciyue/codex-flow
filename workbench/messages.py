@@ -3,6 +3,14 @@
 import re
 
 _EN = {
+    "Git 无法核实仓库所有权。请核对目录所有权和 Git 信任设置。": (
+        "Git could not verify repository ownership. Check the owner and Git trust settings."
+    ),
+    "无法读取 Git 改动。请在项目根目录检查 git status。": (
+        "Could not read Git changes. Check git status at the repository root."
+    ),
+    "指定目录不是 Git 仓库": "Choose a Git repository with --root and check that Git is installed.",
+    "只允许检查仓库根目录": "Run from the Git repository root or point --root to it.",
     "计划必须是对象": "The plan must be a JSON object.",
     "字段 depends_on 非法（存在依赖环）": "Dependency cycle. Check depends_on for circular references.",
     "计划结构无效": "Invalid plan structure.",

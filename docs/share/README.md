@@ -1,12 +1,12 @@
 # Codex Flow demos
 
-**1.7** · [Website](https://dominciyue.github.io/codex-flow/) · [中文官网](https://dominciyue.github.io/codex-flow/zh/) · [Offline schedule / 离线排程](../capacity.md)
+[Website](https://dominciyue.github.io/codex-flow/) · [中文官网](https://dominciyue.github.io/codex-flow/zh/) · [Offline schedule / 离线排程](../capacity.md)
 
-**1.6** · [Interactive planner](https://dominciyue.github.io/codex-flow/demo/) · [在线排程演示](https://dominciyue.github.io/codex-flow/zh/demo/) · [Share cards and script / 双语分享图与演示脚本](launch.md)
+[Try a file conflict](https://dominciyue.github.io/codex-flow/?view=6.1.plan-test#workflow) · [试排文件冲突](https://dominciyue.github.io/codex-flow/zh/?view=6.1.plan-test#workflow) · [Share cards and script / 双语分享图与演示脚本](launch.md)
 
-**1.5** · [Review saved results / 复核派发回执](review.md)
+[Review saved results / 复核派发回执](review.md) · [Give feedback / 试用反馈](https://github.com/dominciyue/codex-flow/discussions/1)
 
-## 1.3 · First project / 首次上手
+## First project / 首次上手
 
 [English](#english) · [简体中文](#简体中文) · [Share card / 分享卡片](card.png) · [GitHub](https://github.com/dominciyue/codex-flow)
 
@@ -36,7 +36,7 @@ https://github.com/dominciyue/codex-flow
 
 ### 45-second demo
 
-Use the [sample files below](#demo-files) with Codex Flow 1.3 installed. Open two terminals in the sample directory. Keep the first running, use the second for commands and have the README open in your editor.
+Use the [sample files below](#demo-files) with Codex Flow installed. Open two terminals in the sample directory. Keep the first running, use the second for commands and have the README open in your editor.
 
 | Time | On screen | Voiceover |
 | --- | --- | --- |
@@ -75,7 +75,7 @@ https://github.com/dominciyue/codex-flow
 
 ### 45 秒演示
 
-安装 Codex Flow 1.3，按下方的[示例文件](#demo-files)准备一个新目录。在该目录打开两个终端，第一个保持运行，第二个用于执行后续命令。提前在编辑器里打开 README。
+安装 Codex Flow，按下方的[示例文件](#demo-files)准备一个新目录。在该目录打开两个终端，第一个保持运行，第二个用于执行后续命令。提前在编辑器里打开 README。
 
 | 时间 | 画面操作 | 旁白 |
 | --- | --- | --- |
@@ -95,6 +95,10 @@ https://github.com/dominciyue/codex-flow
 Create these three files in a fresh directory. The demo only inspects them.
 
 在新目录里创建以下三个文件。演示只需查看文件，无需执行示例代码。
+
+For a shorter demo in this fresh sample directory, run `git init`, then `codex-flow brief --changed`. The three untracked files become three read-only briefs. No commit is required.
+
+想直接看简报，可以在这个新建的示例目录里运行 `git init`，再运行 `codex-flow brief --changed --lang zh`。三个未跟踪文件会生成三份只读简报，无需提交。
 
 `README.md`
 

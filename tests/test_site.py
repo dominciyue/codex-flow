@@ -60,6 +60,9 @@ class DemoSiteTests(unittest.TestCase):
                 self.assertIn('id="workflow"', html)
                 self.assertIn('id="fixtures"', html)
                 self.assertIn('id="batch"', html)
+                self.assertIn(f'href="{build_site.REPO}/discussions/1"', html)
+                suffix = " --lang zh" if filename.startswith("zh/") else ""
+                self.assertIn(f"<code>codex-flow brief --changed{suffix}</code>", html)
                 self.assertIn("codex-flow brief --batch --plan flow-demo.json", html)
                 self.assertIn("Manrope Project Authors", html)
                 if "demo/" in filename:

@@ -12,6 +12,7 @@ from contextlib import ExitStack
 from itertools import islice
 from pathlib import Path
 
+from . import changes
 from .planner import validate
 
 _SKIP = set(
@@ -152,9 +153,16 @@ def _category(path: Path) -> str | None:
     return "source"
 
 
-def _files(root: Path) -> Iterator[tuple[str, Path]]:
+def _files(root: Path, selected: set[str] | None = None) -> Iterator[tuple[str, Path]]:
     """Walk a bounded tree in stable order without opening any project files."""
     dirs, budget = _MAX_DIRS, _MAX_ENTRIES
+    # Treat Git output as a filter. Only the existing, link-checked walk can
+    # supply a path to a reviewer, including the destination of a rename.
+    parents = set()
+    if selected is not None:
+        for name in selected:
+            if len(name) <= 240 and name.count("/") <= _MAX_DEPTH:
+                parents.update(Path(name).parents)
 
     def priority(entry: os.DirEntry) -> tuple[bool, str, str]:
         name = entry.name.casefold()
@@ -187,10 +195,14 @@ def _files(root: Path) -> Iterator[tuple[str, Path]]:
                 continue
             try:
                 if entry.is_dir(follow_symlinks=False):
-                    if depth < _MAX_DEPTH:
+                    if depth < _MAX_DEPTH and (selected is None or rel in parents):
                         children.append(path)
                     continue
+                if selected is not None and rel.as_posix() not in selected:
+                    continue
                 kind = _category(rel)
+                if selected is not None and rel.suffix.casefold() in {".md", ".mdx", ".rst"}:
+                    kind = "config"
                 if not kind:
                     continue
                 info = os.stat(
@@ -216,11 +228,11 @@ def _files(root: Path) -> Iterator[tuple[str, Path]]:
         yield from visit(root, _open_root(stack, root), 0)
 
 
-def _discover(root: Path) -> dict[str, list[str]]:
+def _discover(root: Path, selected: set[str] | None = None) -> dict[str, list[str]]:
     groups: dict[str, list[str]] = {}
     areas: dict[str, str] = {}
     seen = set()
-    for kind, path in _files(root):
+    for kind, path in _files(root, selected):
         name = path.as_posix()
         if name.casefold() in seen:
             continue
@@ -286,21 +298,100 @@ _TEXT = {
 }
 
 
-def generate(root: Path, *, language: str = "en", max_parallel: int = 3) -> dict:
+_CHANGES = {
+    "en": {
+        "plan": (
+            "Review local changes",
+            "Review the current contents of the listed Git changes. Staged versions may differ. "
+            "Report regressions and gaps with evidence.",
+        ),
+        "config": (
+            "Docs and configuration",
+            "Check changed examples, defaults and setup instructions for inconsistencies. "
+            "Identify any compatibility assumptions that need verification.",
+        ),
+        "source": (
+            "Implementation",
+            "Inspect the changed code for incorrect behavior and missed edge cases. "
+            "Give a concrete input and expected outcome for each suspected regression.",
+        ),
+        "tests": (
+            "Tests",
+            "Check what each changed test actually asserts. Identify a failure it would miss "
+            "and suggest a minimal case to catch it.",
+        ),
+        "synthesis": (
+            "Review summary",
+            "Combine verified findings, remove duplicates and separate blockers from open questions.",
+        ),
+    },
+    "zh": {
+        "plan": (
+            "审查本地改动",
+            "核对所列 Git 改动在工作区中的当前内容，暂存区版本可能不同。用证据说明回归问题和遗漏。",
+        ),
+        "config": (
+            "文档与配置",
+            "核对改过的示例、默认值和安装步骤是否一致，标出需要验证的兼容性假设。",
+        ),
+        "source": (
+            "实现逻辑",
+            "检查改动后的行为和边界条件。对每个疑似回归给出具体输入和预期结果。",
+        ),
+        "tests": (
+            "测试用例",
+            "核对改过的测试实际断言了什么，指出可能漏掉的失败情形并给出最小用例。",
+        ),
+        "synthesis": ("审查汇总", "合并已核验的结论并去重，区分阻塞问题和待确认的问题。"),
+    },
+}
+
+
+def generate(
+    root: Path, *, language: str = "en", max_parallel: int = 3, changed: bool = False
+) -> dict:
     """Return a validated plan based solely on bounded filename discovery."""
     if language not in ("en", "zh"):
         raise ValueError("language must be 'en' or 'zh'")
     if type(max_parallel) is not int or not 1 <= max_parallel <= 6:
         raise ValueError("max_parallel must be between 1 and 6")
-    groups = _discover(Path(root).absolute())
+    root = Path(root).absolute()
+    selected = None
+    if changed:
+        # Validate the selected directory before asking Git for working-tree names.
+        with ExitStack() as stack:
+            _open_root(stack, root)
+            selected = changes.worktree_paths(root)
+        if not selected:
+            raise ValueError(
+                "No local Git changes to review."
+                if language == "en"
+                else "当前没有本地 Git 改动可供审查。"
+            )
+    groups = _discover(root, selected)
     text = _TEXT[language]
-    title, goal = text["plan"]
+    subjects = _CHANGES[language] if changed else text
+    title, goal = subjects["plan"]
+    if selected is not None:
+        if not groups:
+            raise ValueError(
+                "No eligible changed files. Check git status and the review scope."
+                if language == "en"
+                else "改动中没有符合条件的现存文件，请核对 git status 和审查范围。"
+            )
+        included = sum(map(len, groups.values()))
+        if included < len(selected):
+            goal += (
+                f" This plan covers {included} of {len(selected)} changed paths. Check git status for omissions."
+                if language == "en"
+                else f"本计划覆盖 {len(selected)} 条改动路径中的 {included} 条，请用 git status 核对遗漏。"
+            )
     tasks = []
     if len(groups) > 1:
         groups["synthesis"] = []
     for task_id, reads in (groups or {"empty": []}).items():
         kind = task_id.split("-")[0]
-        label, objective = text[kind]
+        label, objective = subjects[kind]
         if kind == "source":
             label += f" · {reads[0]}"
         tasks.append(
@@ -362,6 +453,7 @@ def init_plan(
     *,
     language: str = "en",
     max_parallel: int = 3,
+    changed: bool = False,
     expected_plan: dict | None = None,
 ) -> dict:
     """Exclusively create a UTF-8 plan below an existing, link-free root."""
@@ -371,7 +463,7 @@ def init_plan(
         dest = dest.relative_to(root)
     if dest.anchor or not dest.parts or not all(map(_safe_name, dest.parts)):
         raise ValueError("destination must be a safe path inside root")
-    plan = generate(root, language=language, max_parallel=max_parallel)
+    plan = generate(root, language=language, max_parallel=max_parallel, changed=changed)
     if expected_plan is not None and plan != expected_plan:
         raise ValueError(
             "Project changed. Preview again." if language == "en" else "项目已变化，请重新预览"
@@ -388,7 +480,7 @@ def init_plan(
                 raise ValueError("destination parent must be a real directory") from exc
         name = parent / dest.name if fd is None else dest.name
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-        if expected_plan is not None:
+        if expected_plan is not None or changed:
             # Serialize with state.save, including writers in another process.
             state_name = dest.with_suffix(".state.json").name
             lock_name = state_name + ".lock"

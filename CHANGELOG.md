@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.11.0
 
+- Run `codex-flow brief --changed` in a trusted Git root to print read-only briefs for current edits. No plan, source excerpts or model calls are needed. Check the coverage count when a changed path is missing or excluded.
+- Preview the same scope with `codex-flow init --changed --preview`. Omit `--preview` to keep a plan for the board, including a final synthesis when several reviewers are involved.
 - When saved copies share a title, the plan menu shows the beginning of each copy's key. Match it to `codex-flow plans` or choose **Copy CLI command** to resume the selected copy.
 - A leading `..` in `--root` now works from a subdirectory or an extracted ZIP. Preview, initialization, the plan menu and `plans` all use the same project.
 - Check the acceptance criteria while recording a single task's evidence. The confirmation button now says when saving marks the task complete.
