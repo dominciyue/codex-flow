@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.13.0
+
+- Save one checked answer and resume the rest from the same receipt in the terminal or on the board. Unrelated progress, a reopened task or a changed answer prevents reuse.
+- Select a citation you checked from the task’s declared files with `@1` or the board’s citation picker. You still supply the finding and confirm each batch.
+- Export an offline handoff from the saved review with `codex-flow record FILE --handoff handoff.html` or **Export HTML** on the review page. [Try a two-pass review](docs/share/review.md#try-a-review-offline) without running a model.
+
 ## 1.12.0
 
 - Run `codex-flow record` to check a read-only batch in one terminal session. Pass a saved receipt to review answers alongside the task criteria. Skip unfinished work, revise entries and confirm one atomic save.

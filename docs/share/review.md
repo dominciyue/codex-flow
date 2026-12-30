@@ -6,7 +6,7 @@
 
 ### Try a review offline
 
-[Watch the 18-second walkthrough](review.gif) · [Download sample briefs](https://github.com/dominciyue/codex-flow/releases/download/v1.12.0/briefs.en.zip)
+[Watch the 18-second walkthrough](review.gif) · [Download sample briefs](https://github.com/dominciyue/codex-flow/releases/download/v1.13.0/briefs.en.zip)
 
 You sent out three checks. Two answers came back and one timed out. Can you verify the claim that the sample used **190 tokens**?
 
@@ -24,6 +24,15 @@ codex-flow review examples/receipt.en.json --plan examples/plan.json --summary -
 ```
 
 Both example languages use [the same default plan](../../examples/plan.json) at revision 0. Importing a receipt makes no model call and accepts no task. An `ok` means an answer arrived. For a [real run](../receipts.md), preview `codex-flow dispatch` in your project, then explicitly add `--execute` and `--save` with a new receipt filename. Review that JSON against the same project plan.
+
+**Try a two-pass handoff with 1.13 or later.** In a fresh checkout, create an empty `.workbench` directory for this exercise or use another empty directory. Use a new state filename. These commands run no model.
+
+```sh
+codex-flow record examples/receipt.en.json --plan examples/plan.json --state .workbench/practice.json --lang en
+codex-flow record examples/receipt.en.json --plan examples/plan.json --state .workbench/practice.json --lang en --handoff .workbench/practice.html
+```
+
+On the first pass, enter your finding for `map`, cite `workbench/planner.py:33-49` after checking it, press Enter to skip `sample` and type `save`. On the second pass, only `sample` needs a finding. Check the two log lines, enter your conclusion, select `@1` and confirm. Open `.workbench/practice.html`. Both findings should be present and `sources` should still be open.
 
 ### Social post
 
@@ -50,7 +59,7 @@ Start with the demo board open and the sample log ready in an editor.
 
 ### 离线体验结果复核
 
-[查看 18 秒操作演示](review.zh-CN.gif) · [下载中文示例任务包](https://github.com/dominciyue/codex-flow/releases/download/v1.12.0/briefs.zh-CN.zip)
+[查看 18 秒操作演示](review.zh-CN.gif) · [下载中文示例任务包](https://github.com/dominciyue/codex-flow/releases/download/v1.13.0/briefs.zh-CN.zip)
 
 分出去三项核查，收到两条回答，还有一项超时。只看两行日志，能核实回答里的 **190 个 token** 吗？
 
@@ -68,6 +77,15 @@ codex-flow review examples/receipt.json --plan examples/plan.json --summary --la
 ```
 
 中英文回执都绑定[同一份默认计划](../../examples/plan.json)，状态版本为 0。导入不调用模型，也不自动验收，`ok` 仅表示收到了回答。[真实执行](../receipts.md)时，先在项目中运行 `codex-flow dispatch` 预览，再显式加上 `--execute`，用 `--save` 指定新的回执文件名。收回 JSON 后，按原项目计划复核。
+
+**用 1.13 或更新版本分两次完成交接。** 在新克隆的仓库里创建空的 `.workbench` 目录，使用新的练习进度文件。以下命令不调用模型。
+
+```sh
+codex-flow record examples/receipt.json --plan examples/plan.json --state .workbench/practice-zh.json --lang zh
+codex-flow record examples/receipt.json --plan examples/plan.json --state .workbench/practice-zh.json --lang zh --handoff .workbench/practice-zh.html
+```
+
+第一次只填 `map`，核实后填入证据 `workbench/planner.py:33-49`，回车跳过 `sample`，输入「保存」。第二次只需核对 `sample`。读完两行日志，写下结论，输入 `@1` 选用第一条引用并确认保存。打开 `.workbench/practice-zh.html`，检查两次的结论是否都在，`sources` 是否仍待处理。
 
 ### 社交文案
 

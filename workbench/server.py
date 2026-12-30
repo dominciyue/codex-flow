@@ -310,19 +310,31 @@ class Project:
                     return {"briefs": bundle.preview(plan, s, language=lang, display=display)}
                 if op == "bundle":
                     return bundle.build(plan, s, language=lang, display=display)
-                if op == "review-example":
-                    if not demo or self.plan_file != core.DEFAULT:
-                        raise ValueError(
-                            "Open the bundled demo to try this example."
-                            if lang == "en"
-                            else "请在默认演示计划中试用示例。"
+                if op in ("review", "review-example"):
+                    details = data.pop("details", False)
+                    if op == "review-example":
+                        if not demo or self.plan_file != core.DEFAULT:
+                            raise ValueError(
+                                "Open the bundled demo to try this example."
+                                if lang == "en"
+                                else "请在默认演示计划中试用示例。"
+                            )
+                        name = "receipt.en.json" if lang == "en" else "receipt.json"
+                        receipt = receipts.load_bytes(
+                            (core.BASE / "examples" / name).read_bytes(), plan, s
                         )
-                    name = "receipt.en.json" if lang == "en" else "receipt.json"
-                    return receipts.load_bytes(
-                        (core.BASE / "examples" / name).read_bytes(), plan, s
-                    )
-                if op == "review":
-                    return self._review(data, plan, s, lang)
+                    else:
+                        receipt = self._review(data, plan, s, lang)
+                    if details is True:
+                        receipt["receipt_key"] = receipts.fingerprint(receipt)
+                        receipt["references"] = {
+                            row["id"]: receipts.references(
+                                core.get_task(plan, row["id"]), row["answer"]
+                            )
+                            for row in receipt["results"]
+                            if row["status"] == "ok"
+                        }
+                    return receipt
             if op == "brief":
                 source = core.brief_source(plan, display)
                 return {"text": core.task_prompt(source, s, data.get("task"), lang)}
@@ -332,9 +344,17 @@ class Project:
                 # Revalidate the original bytes against this snapshot. Neither the
                 # displayed answer nor a client-provided result status is trusted.
                 records = data.pop("records", None)
+                expected_key = data.pop("receipt_key", None)
                 receipt = self._review(data, plan, s, lang)
+                receipt_key = receipts.fingerprint(receipt)
+                if expected_key is not None and expected_key != receipt_key:
+                    raise ValueError(
+                        "Receipt changed. Import it again."
+                        if lang == "en"
+                        else "回执已更改，请重新导入。"
+                    )
                 receipts.check_records(receipt, records)
-                s = state.save_reviews(dest, plan, s, records)
+                s = state.save_reviews(dest, plan, s, records, receipt_fingerprint=receipt_key)
             elif op == "action":
                 if dest is None:
                     raise ValueError("状态文件无效")
@@ -360,6 +380,8 @@ class Project:
                 except (OSError, ValueError):
                     continue
             dashboard = core.dashboard(plan, s, lang, display)
+            if op == "record-reviews":
+                dashboard["recorded"] = receipts.recorded_tasks(receipt, s, dashboard["batch"])
             return dict(
                 key=key,
                 version=__version__,

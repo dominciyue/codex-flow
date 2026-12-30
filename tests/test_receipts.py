@@ -113,6 +113,51 @@ class ReceiptTests(unittest.TestCase):
         self.save(result("trace"))
         self.assertEqual(self.load()["results"], [result("trace")])
 
+    def test_only_offer_exact_read_paths_and_positive_ascending_lines(self):
+        declared = {"reads": ["src/main.py", "文档/说明.md", "tests"]}
+        raw = (
+            "See `src/main.py:2`, src/main.py:2 or （文档/说明.md:5-7）。 "
+            "outside/src/main.py:4 ../src/main.py:4 /src/main.py:5 "
+            "https://example.org/src/main.py:6 src/main.py:0 src/main.py:9-3 "
+            "src/main.py:5- src/main.py:3:1 src/main.py:12extra tests/nested.py:2 "
+            "src/main.py:9999999999 src/main.py:3."
+        )
+        with patch("builtins.open", side_effect=AssertionError("unexpected file access")):
+            self.assertEqual(
+                receipts.references(declared, raw),
+                ["src/main.py:2", "文档/说明.md:5-7", "src/main.py:3"],
+            )
+        many = " ".join(f"src/main.py:{n}" for n in range(1, 60))
+        self.assertEqual(len(receipts.references(declared, many)), 6)
+
+    def test_continue_in_three_sessions_at_a_nonzero_revision(self):
+        self.snapshot = state.transition(self.plan, self.snapshot, "edit", "start")
+        self.snapshot = state.transition(
+            self.plan, self.snapshot, "edit", "finish", "Edited", ["x:1"]
+        )
+        self.save(result(), result("trace"), result("verify"))
+        progress = self.root / "progress.json"
+        progress.write_text(json.dumps(self.snapshot), encoding="utf-8")
+        original = self.path.read_bytes()
+        for tid in ("trace", "verify", "inspect"):
+            view = self.load()
+            self.assertIn(tid, receipts.answered(view))
+            review = {"id": tid, "note": "checked", "evidence": ["ref:1"]}
+            receipts.check_records(view, [review])
+            self.snapshot = state.save_reviews(
+                progress,
+                self.plan,
+                self.snapshot,
+                [review],
+                receipt_fingerprint=receipts.fingerprint(view),
+            )
+        self.assertEqual(self.snapshot["revision"], 8)
+        self.assertEqual(receipts.answered(self.load()), set())
+        self.assertEqual(self.path.read_bytes(), original)
+        self.snapshot["history"][-1]["receipt_fingerprint"] = "invalid"
+        with self.assertRaises(ValueError):
+            self.load()
+
     def test_revision_change_keeps_old_review_available(self):
         self.save(result())
         original = self.path.read_bytes()

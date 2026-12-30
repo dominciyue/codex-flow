@@ -195,6 +195,12 @@ def parser():
         "file", type=Path, nargs="?", help="Optional dispatch receipt. Omit for manual reviews."
     )
     record.add_argument("--language", "--lang", choices=("en", "zh"))
+    record.add_argument(
+        "--handoff",
+        type=Path,
+        metavar="NEW.html",
+        help="After saving, export the same revision with its full evidence history to a new HTML file",
+    )
     run = project("dispatch", "Preview a read-only batch, or launch Codex with --execute")
     for command in (b, run):
         command.add_argument(
@@ -488,7 +494,7 @@ def main(argv=None):
         elif a.cmd == "record":
             from .record import collect
 
-            return collect(a.plan, path, plan, s, display, a.file, a.language)
+            return collect(a.plan, path, plan, s, display, a.file, a.language, a.handoff)
         elif a.cmd in ("graph", "report"):
             if a.cmd == "graph":
                 text = graph.render(plan, s, format=a.format)

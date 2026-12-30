@@ -25,6 +25,7 @@ _ACTIONS = {
     "reopen": ("done", "pending"),
 }
 _SURROGATE = re.compile(r"[\ud800-\udfff]")
+_RECEIPT_ID = re.compile(r"[0-9a-f]{64}")
 
 
 def _fingerprint(plan):
@@ -123,6 +124,12 @@ def _check_history(history, by_id, tasks):
         ):
             raise ValueError("事件记录无效")
         tid, action = event["task"], event["action"]
+        if "receipt_fingerprint" in event and (
+            action != "finish"
+            or not isinstance(event["receipt_fingerprint"], str)
+            or not _RECEIPT_ID.fullmatch(event["receipt_fingerprint"])
+        ):
+            raise ValueError("事件记录无效")
         if (
             tid not in by_id
             or action not in _ACTIONS
@@ -350,9 +357,21 @@ def save(path: Path, plan, state: dict, expected_revision: int) -> None:
         _write_snapshot(path, state)
 
 
-def save_reviews(path: Path, plan, snapshot: dict, records: list[dict]) -> dict:
+def save_reviews(
+    path: Path,
+    plan,
+    snapshot: dict,
+    records: list[dict],
+    *,
+    receipt_fingerprint: str | None = None,
+) -> dict:
     """Publish verified reviews together, preserving ordinary start/finish history."""
     if not isinstance(records, list) or not 1 <= len(records) <= 6:
+        raise ValueError("复核记录无效")
+    if receipt_fingerprint is not None and (
+        not isinstance(receipt_fingerprint, str)
+        or not _RECEIPT_ID.fullmatch(receipt_fingerprint)
+    ):
         raise ValueError("复核记录无效")
     tasks, running = _check(plan, snapshot)
     seen = set()
@@ -377,6 +396,8 @@ def save_reviews(path: Path, plan, snapshot: dict, records: list[dict]) -> dict:
     for item in records:
         _record(updated, item["id"], "start")
         _record(updated, item["id"], "finish", item["note"], item["evidence"])
+        if receipt_fingerprint is not None:
+            updated["history"][-1]["receipt_fingerprint"] = receipt_fingerprint
 
     # No intermediate revision can escape, even if another process updated a
     # different task while the reviewer was checking the last entry.

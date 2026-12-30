@@ -291,7 +291,11 @@ function accept(result, reset = false) {
       )
     ) {
       ++reviewRequest;
-      if (loadedReceipt) loadedReceipt.stale = true;
+      if (loadedReceipt) {
+        loadedReceipt.stale = true;
+        delete loadedReceipt.recorded;
+        delete loadedReceipt.recordedAt;
+      }
       markChanges(true);
       if (page === "review") render();
       return false;
@@ -299,9 +303,11 @@ function accept(result, reset = false) {
     clearReceipt();
   }
   if (loadedReceipt) {
-    loadedReceipt.stale = loadedReceipt.revision !== result.state.revision;
-    if (loadedReceipt.recordedAt !== result.state.revision)
+    if (loadedReceipt.recordedAt !== result.state.revision) {
       delete loadedReceipt.recorded;
+      delete loadedReceipt.recordedAt;
+    }
+    loadedReceipt.stale = !loadedReceipt.recorded && loadedReceipt.revision !== result.state.revision;
   }
   if ((reset || replaced) && data && hasEdits()) window.FlowDrafts.clear(draftScope());
   if (replaced) {
@@ -1024,6 +1030,16 @@ function snapshotFields() {
     fingerprint: data.state.plan_fingerprint,
   };
 }
+function selectRemaining(receipt, recorded, revision) {
+  // Only the local server can link past decisions to this exact receipt.
+  if (!recorded?.length || receipt.example) return;
+  receipt.recorded = recorded;
+  receipt.recordedAt = revision;
+  receipt.stale = false;
+  reviewTask = receipt.results.find(
+    (row) => row.status === "ok" && !recorded.includes(row.id),
+  )?.id || recorded[0];
+}
 async function importReceipt(file) {
   const request = ++reviewRequest,
     snapshot = data;
@@ -1036,11 +1052,14 @@ async function importReceipt(file) {
     const receipt = await api(file ? "review" : "review-example", {
       ...snapshotFields(),
       content,
+      details: true,
     });
     if (!current()) return;
     if (!confirmReviewDiscard()) return;
-    loadedReceipt = { ...receipt, example: !file, content, drafts: new Map() };
+    const { recorded, ...details } = receipt;
+    loadedReceipt = { ...details, example: !file, content, drafts: new Map() };
     reviewTask = "";
+    selectRemaining(loadedReceipt, recorded, snapshot.state.revision);
     mountReview();
   } catch (err) {
     if (current()) error(err);
@@ -1070,7 +1089,7 @@ function previewReviews(records, showAnswer) {
     .join("");
   const included = new Set(records.map((record) => record.id));
   const remaining = receipt.results.filter(
-    (row) => row.status === "ok" && !included.has(row.id),
+    (row) => row.status === "ok" && !included.has(row.id) && !receipt.recorded?.includes(row.id),
   );
   const reviewLinks = remaining.length
     ? `<div class="review-unreviewed"><span>${t("Answers left out of this review", "未纳入本次验收的回答")}</span>
@@ -1083,8 +1102,8 @@ function previewReviews(records, showAnswer) {
       )
     : remaining.length
       ? t(
-          "Only the tasks below will be marked complete. Review any other answers now or check them again on the board after saving.",
-          "只将下列任务标为完成。可先复核其他回答，保存后需在看板上重新核对。",
+          "Only these tasks will be marked complete. You can continue with this receipt if no other progress changes.",
+          "只将下列任务标为完成。只要没有其他进度变更，就可以用同一份回执继续复核。",
         )
       : t("The tasks below will be marked complete.", "将下列任务标为完成。");
   modal(
@@ -1120,12 +1139,12 @@ function previewReviews(records, showAnswer) {
       const result = await api("record-reviews", {
         ...snapshotFields(),
         content: receipt.content,
+        receipt_key: receipt.receipt_key,
         records,
       });
       if (loadedReceipt !== receipt || data !== snapshot) return;
       receipt.drafts.clear();
-      receipt.recorded = records.map((item) => item.id);
-      receipt.recordedAt = result.state.revision;
+      selectRemaining(receipt, result.recorded, result.state.revision);
       dialog.close();
       accept(result);
       window.scrollTo(0, 0);
@@ -1158,6 +1177,7 @@ function mountReview() {
     onBriefs: () => action("briefs").catch(error),
     onBoard: () => action("page", "board").catch(error),
     onReport: () => action("page", "report").catch(error),
+    onExport: () => action("saveHtml").catch(error),
     onClear: () => {
       if (!confirmReviewDiscard()) return;
       clearReceipt();

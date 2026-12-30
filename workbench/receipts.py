@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -17,6 +18,26 @@ _TRUNCATION = "\n[回答过长，已截断]"
 _FIELDS = ("id", "status", "answer", "error", "seconds")
 _SUMMARY_FIELDS = ("id", "status", "seconds")
 _HEADER = {"version", "plan_fingerprint", "revision", "results"}
+_CITATION = re.compile(
+    r"""(?:^|[\s(`\[（"'“‘])([\w@+./-]{1,240}):([1-9][0-9]{0,7})"""
+    r"""(?:-([1-9][0-9]{0,7}))?(?=$|[\s)`\]）"'”’，。；,;!?]|\.(?:\s|$))"""
+)
+
+
+def references(task: dict, answer: str) -> list[str]:
+    """Offer literal, in-scope citations for a human to check. Never open a path."""
+    allowed = set(task["reads"])
+    found = []
+    for match in _CITATION.finditer(answer):
+        name, first, last = match.groups()
+        if name not in allowed or (last and int(last) < int(first)):
+            continue
+        ref = f"{name}:{first}" + (f"-{last}" if last else "")
+        if ref not in found:
+            found.append(ref)
+            if len(found) == 6:
+                break
+    return found
 
 
 def _results(
@@ -75,7 +96,7 @@ def _check_header(data: dict, *, summary: bool = False) -> None:
         raise ValueError("Invalid or unsupported dispatch receipt.")
 
 
-def _check_tasks(plan: dict, snapshot: dict, rows: list[dict], *, stale: bool) -> None:
+def _check_tasks(plan: dict, snapshot: dict, rows: list[dict], *, stale: bool) -> list[str]:
     # schedule validates the plan and snapshot, including the snapshot fingerprint.
     batch = core.schedule(plan, snapshot)["batch"]
     eligible = {t["id"] for t in plan["tasks"] if not t["writes"]}
@@ -83,6 +104,40 @@ def _check_tasks(plan: dict, snapshot: dict, rows: list[dict], *, stale: bool) -
         eligible.intersection_update(batch)
     if len(rows) > plan["max_parallel"] or any(row["id"] not in eligible for row in rows):
         raise ValueError("Receipt task IDs must refer to eligible read-only tasks.")
+    return batch
+
+
+def fingerprint(receipt: dict) -> str:
+    """Identify the complete validated receipt, independent of JSON layout and view fields."""
+    payload = {k: receipt[k] for k in _HEADER}
+    text = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def recorded_tasks(receipt: dict, snapshot: dict, batch: list[str]) -> list[str]:
+    """Allow only uninterrupted start/finish pairs produced by this exact set of answers."""
+    candidates = {r["id"] for r in receipt["results"] if r["status"] == "ok"}
+    count = snapshot["revision"] - receipt["revision"]
+    if not 0 < count <= len(candidates) * 2 or count % 2:
+        return []
+    key = fingerprint(receipt)
+    recorded = []
+    events = snapshot["history"][-count:]
+    for start, finish in zip(events[::2], events[1::2]):
+        tid = finish["task"]
+        if (
+            start["action"] != "start"
+            or finish["action"] != "finish"
+            or start["task"] != tid
+            or finish.get("receipt_fingerprint") != key
+            or tid not in candidates
+            or snapshot["tasks"][tid]["status"] != "done"
+        ):
+            return []
+        candidates.remove(tid)
+        recorded.append(tid)
+    # A newly unlocked task can change scheduling priority or file conflicts.
+    return recorded if candidates.issubset(batch) else []
 
 
 def _destination(stack: ExitStack, path: Path) -> tuple[Path | str, int | None]:
@@ -95,13 +150,8 @@ def _destination(stack: ExitStack, path: Path) -> tuple[Path | str, int | None]:
 
 def check_destination(path: Path) -> None:
     """Catch invalid paths before dispatch. The actual write still uses exclusive creation."""
-    with ExitStack() as stack:
-        name, parent = _destination(stack, path)
-        try:
-            os.stat(name, dir_fd=parent, follow_symlinks=False)
-        except FileNotFoundError:
-            return
-        raise FileExistsError("Receipt already exists. Choose a new --save file.")
+    planner._path(path.absolute().name, "receipt", "dispatch")
+    storage.check_new(path, "Receipt already exists. Choose a new --save file.")
 
 
 def save(path: Path, plan: dict, snapshot: dict, results: list[dict]) -> None:
@@ -166,8 +216,11 @@ def load_bytes(raw: bytes, plan: dict, snapshot: dict) -> dict:
     ):
         raise ValueError("Receipt plan fingerprint mismatch.")
     stale = data["revision"] != snapshot.get("revision")
-    _check_tasks(plan, snapshot, rows, stale=stale)
-    return {**data, "stale": stale}
+    batch = _check_tasks(plan, snapshot, rows, stale=stale)
+    result = {**data, "stale": stale}
+    if stale and (recorded := recorded_tasks(data, snapshot, batch)):
+        result["recorded"] = recorded
+    return result
 
 
 def load(path: Path, plan: dict, snapshot: dict) -> dict:
@@ -176,10 +229,11 @@ def load(path: Path, plan: dict, snapshot: dict) -> dict:
 
 
 def answered(receipt: dict) -> set[str]:
-    """Return eligible IDs from a validated receipt at the current revision."""
-    if receipt["stale"]:
+    """Only the original receipt can continue its own uninterrupted review."""
+    recorded = receipt.get("recorded", [])
+    if receipt["stale"] and not recorded:
         raise ValueError("回执已过期，无法批量验收")
-    return {row["id"] for row in receipt["results"] if row["status"] == "ok"}
+    return {row["id"] for row in receipt["results"] if row["status"] == "ok"} - set(recorded)
 
 
 def check_records(receipt: dict, records: list[dict]) -> None:
@@ -206,8 +260,18 @@ def select(
     if not isinstance(receipt, dict) or type(receipt.get("stale")) is not bool:
         raise ValueError("Expected a loaded dispatch receipt.")
     abbreviated = "plan_fingerprint" not in receipt
-    _check_header({k: v for k, v in receipt.items() if k != "stale"}, summary=abbreviated)
+    _check_header(
+        {k: v for k, v in receipt.items() if k not in ("stale", "recorded")},
+        summary=abbreviated,
+    )
     rows = _results(receipt["results"], summary=abbreviated)
+    recorded = receipt.get("recorded", [])
+    if not isinstance(recorded, list) or not all(isinstance(tid, str) for tid in recorded):
+        raise ValueError("Invalid recorded task IDs.")
+    if len(set(recorded)) != len(recorded) or not set(recorded).issubset(
+        row["id"] for row in rows if row["status"] == "ok"
+    ):
+        raise ValueError("Invalid recorded task IDs.")
     if tasks is not None:
         if not isinstance(tasks, (list, tuple)) or not all(isinstance(t, str) for t in tasks):
             raise ValueError("Expected a list of receipt task IDs.")
@@ -218,14 +282,13 @@ def select(
             raise ValueError("Unknown task ID in receipt selection.")
         if wanted:
             rows = [row for row in rows if row["id"] in wanted]
+    view = {**receipt, "results": rows}
+    if "recorded" in receipt:
+        view["recorded"] = [r["id"] for r in rows if r["id"] in recorded]
     if summary or abbreviated:
-        return {
-            "version": receipt["version"],
-            "revision": receipt["revision"],
-            "stale": receipt["stale"],
-            "results": [{key: row[key] for key in _SUMMARY_FIELDS} for row in rows],
-        }
-    return {**receipt, "results": rows}
+        view.pop("plan_fingerprint", None)
+        view["results"] = [{key: row[key] for key in _SUMMARY_FIELDS} for row in rows]
+    return view
 
 
 def render(receipt: dict, *, language: str = "en", summary: bool = False) -> str:
@@ -251,7 +314,19 @@ def render(receipt: dict, *, language: str = "en", summary: bool = False) -> str
     if not summary:
         label = "计划指纹" if zh else "Plan"
         lines.extend([f"{label} `{receipt['plan_fingerprint']}`", ""])
-    if receipt["stale"]:
+    if "recorded" in receipt:
+        remaining = [
+            r["id"] for r in rows if r["status"] == "ok" and r["id"] not in receipt["recorded"]
+        ]
+        if remaining:
+            lines.extend(
+                [
+                    ("可用原回执继续复核 · " if zh else "Continue with this receipt · ")
+                    + ", ".join(remaining),
+                    "",
+                ]
+            )
+    elif receipt["stale"]:
         warning = (
             "**已过期** — 派发后工作流进度已发生变化。"
             if zh
@@ -268,6 +343,8 @@ def render(receipt: dict, *, language: str = "en", summary: bool = False) -> str
         status = row["status"]
         if zh:
             status = {"ok": "已回答", "error": "错误", "timeout": "超时"}[status]
+        if row["id"] in receipt.get("recorded", []):
+            status = "已记录" if zh else "Recorded"
         unit = "秒" if zh else "s"
         lines.extend([f"## {row['id']} · {status} · {row['seconds']:.3f} {unit}", ""])
         if summary:

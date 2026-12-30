@@ -266,6 +266,26 @@
 .review-editor .review-output {
   min-height: 49px;
 }
+.review-citations {
+  margin: 0 0 14px;
+  font-size: 13px;
+}
+.review-citations summary {
+  width: fit-content;
+  cursor: pointer;
+  font-weight: 600;
+  color: var(--green);
+}
+.review-citations .review-help {
+  margin: 5px 0 8px;
+}
+.review-citation {
+  font-family: var(--mono);
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .review-reset[hidden],
 .review-draft-state:empty,
 .review-missing[hidden] {

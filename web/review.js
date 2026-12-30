@@ -29,15 +29,19 @@ window.FlowReview = (() => {
       exampleNote:
         "Practice only. You can preview your notes without changing progress.",
       evidenceHint: "File and line number, or a test command and exit code",
+      citations: "Add a citation you checked",
+      citationsHint: "These paths match the task’s read list. Check the lines yourself before adding them.",
       draft: "Incomplete",
       ready: "Ready to review",
       previewNotes: "Preview findings",
       reset: "Clear this draft",
       next: "Next answer",
       saved: "Recorded",
-      savedNote:
-        "Saved your findings. Check any remaining results on the board before using them.",
+      savedNote: "All answered tasks recorded. Failed and timed-out tasks stay open.",
+      remaining: "Answers left to review",
       handoff: "Open handoff",
+      exportHtml: "Export HTML",
+      historyHint: "Includes earlier evidence. Check the history before sharing.",
       missingNote: "Add summary",
       missingEvidence: "Add evidence",
       skipped:
@@ -85,14 +89,19 @@ window.FlowReview = (() => {
       evidence: "证据（每行一条）",
       exampleNote: "演练模式下可以预览复核记录，不会修改进度。",
       evidenceHint: "文件与行号，或测试命令及退出码",
+      citations: "添加已核对的引用",
+      citationsHint: "仅匹配了任务读取范围中的路径。请自行核实对应的行号和内容后再添加。",
       draft: "待补充",
       ready: "待确认",
       previewNotes: "预览验收记录",
       reset: "清除此项草稿",
       next: "下一份回答",
       saved: "已记录",
-      savedNote: "已保存复核记录。其余结果请先在看板上核对最新进度。",
+      savedNote: "已登记全部有回答的任务。失败和超时的任务仍保留原状态。",
+      remaining: "待复核回答",
       handoff: "查看交接记录",
+      exportHtml: "导出 HTML",
+      historyHint: "包含历史证据，分享前请检查完整记录。",
       missingNote: "补充总结",
       missingEvidence: "补充证据",
       skipped: "这项任务没有返回回答，无法通过这份回执验收。",
@@ -242,7 +251,7 @@ window.FlowReview = (() => {
     return badge;
   }
 
-  function summary(root, labels, receipt, choose, onClear, onReport) {
+  function summary(root, labels, receipt, choose, { onClear, onReport, onExport }) {
     const bar = element("div", "review-summary");
     const totals = element("div", "review-totals");
     totals.append(
@@ -270,11 +279,18 @@ window.FlowReview = (() => {
     bar.append(totals, actions);
     root.append(bar);
     if (receipt.recorded) {
+      const remaining = receipt.results.filter(
+        (row) => row.status === "ok" && !receipt.recorded.includes(row.id),
+      );
       const saved = element("div", "review-saved");
       saved.setAttribute("role", "status");
       saved.append(
-        element("span", "", labels.savedNote),
+        element("span", "", remaining.length
+          ? labels.saved + " " + receipt.recorded.length + " · " + labels.remaining + " " + remaining.length
+          : labels.savedNote),
         button("handoff", labels.handoff, onReport),
+        button("export", labels.exportHtml, onExport),
+        element("small", "", labels.historyHint),
       );
       root.append(saved);
     } else if (receipt.stale) {
@@ -331,7 +347,9 @@ window.FlowReview = (() => {
     const rows = receipt.results;
     const drafts = receipt.drafts;
     const complete = (record) => record.note && record.evidence.length;
-    const answered = rows.filter((row) => row.status === "ok");
+    const answered = rows.filter(
+      (row) => row.status === "ok" && !receipt.recorded?.includes(row.id),
+    );
     const duration = (row) =>
       Number(row.seconds.toFixed(3)) + " " + labels.seconds;
     const choices = rows.map((row, index) => {
@@ -401,12 +419,18 @@ window.FlowReview = (() => {
     function editor(row) {
       const panel = element("section", "review-editor");
       const value = drafts.get(row.id) || { note: "", evidence: "" };
+      const citations = new Map();
+      function syncCitations() {
+        const lines = new Set(proof.value.split("\n").map((line) => line.trim()));
+        for (const [ref, item] of citations) item.disabled = lines.has(ref);
+      }
       function update() {
         const draft = { note: summary.value, evidence: proof.value };
         if (draft.note.trim() || draft.evidence.trim())
           drafts.set(row.id, draft);
         else drafts.delete(row.id);
         reset.hidden = !drafts.has(row.id);
+        syncCitations();
         syncDrafts();
       }
       const note = reviewField("note", labels.summary, value.note, update);
@@ -434,6 +458,28 @@ window.FlowReview = (() => {
       fields.append(note, evidence);
       panel.append(title, fields);
       if (!receipt.stale) {
+        const refs = receipt.references?.[row.id] || [];
+        if (refs.length) {
+          const picker = element("details", "review-citations");
+          const list = element("div", "review-actions");
+          for (const ref of refs) {
+            const item = button("citation", ref, () => {
+              proof.value = (proof.value.trimEnd() ? proof.value.trimEnd() + "\n" : "") + ref;
+              update();
+              proof.focus({ preventScroll: true });
+              proof.scrollTop = proof.scrollHeight;
+            });
+            citations.set(ref, item);
+            list.append(item);
+          }
+          syncCitations();
+          picker.append(
+            element("summary", "", labels.citations + " · " + refs.length),
+            element("p", "review-help", labels.citationsHint),
+            list,
+          );
+          panel.append(picker);
+        }
         const actions = element("div", "review-actions");
         if (answered.length > 1) {
           const next = answered[(answered.indexOf(row) + 1) % answered.length];
@@ -495,7 +541,14 @@ window.FlowReview = (() => {
         output,
         body,
       );
-      if (ok && (!receipt.stale || drafts.has(row.id)))
+      if (receipt.recorded?.includes(row.id)) {
+        const saved = data.state.tasks[row.id];
+        const findings = element("section", "review-entry");
+        const refs = element("ul", "");
+        for (const ref of saved.evidence) refs.append(element("li", "", ref));
+        findings.append(element("h3", "", labels.saved), element("p", "", saved.note), refs);
+        detail.append(findings);
+      } else if (ok && (!receipt.stale || drafts.has(row.id)))
         detail.append(editor(row));
       if (!ok) detail.append(element("p", "review-help", labels.skipped));
       syncDrafts();
@@ -514,12 +567,12 @@ window.FlowReview = (() => {
 
   function mount(container, options) {
     if (!container) return;
-    const { language, receipt, onFile, onClear } = options;
+    const { language, receipt, onFile } = options;
     const labels = language === "zh" ? words.zh : words.en;
     const root = element("div", "flow-review");
     const choose = filePicker(root, labels, onFile, !!receipt);
     if (receipt) {
-      summary(root, labels, receipt, choose, onClear, options.onReport);
+      summary(root, labels, receipt, choose, options);
       results(root, labels, options);
     } else {
       emptyState(root, labels, choose, options);

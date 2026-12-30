@@ -10,6 +10,19 @@ import secrets
 from . import bootstrap
 
 
+def check_new(path: Path, exists_message: str) -> None:
+    """Check a new filename before user interaction. Creation is still exclusive."""
+    path = path.absolute()
+    with ExitStack() as stack:
+        parent = bootstrap._open_root(stack, path.parent)
+        name = path if parent is None else path.name
+        try:
+            os.stat(name, dir_fd=parent, follow_symlinks=False)
+        except FileNotFoundError:
+            return
+        raise FileExistsError(exists_message)
+
+
 def create_new(path: Path, payload: bytes) -> None:
     """Keep the parent pinned and the final name absent until the write succeeds."""
     path = path.absolute()

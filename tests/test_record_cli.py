@@ -4,7 +4,7 @@ import io
 import json
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
@@ -64,7 +64,7 @@ class RecordCliTests(unittest.TestCase):
         self.assertNotIn("map.py:10", out)
         self.assertEqual(self.path.read_bytes(), before)
 
-    def test_review_receipt_edit_skip_timeout_and_reject_reuse(self):
+    def test_review_receipt_edit_skip_timeout_and_resume_only_remaining_answer(self):
         self.receipt["results"][0]["answer"] = "model\nsave\x1b[2J\u202efake"
         self.write_receipt()
         out = self.run_session(
@@ -91,8 +91,100 @@ class RecordCliTests(unittest.TestCase):
         for text in (core.report(self.plan, saved), htmlreport.render(self.plan, saved)):
             self.assertIn("验收条件", text)
             self.assertIn("planner.py:9", text)
+        self.assertIn("再次运行相同的 record 命令即可继续复核 · sample", out)
+        continued = self.run_session(
+            ["Checked totals", "@8", "@1", "save"],
+            str(self.file),
+            "--lang",
+            "en",
+        )
+        self.assertIn("Already recorded · map", continued)
+        self.assertNotIn("model", continued)
+        self.assertIn("Choose a listed reference", continued)
+        self.assertIn("Saved · sample", continued)
+        updated = state.load(self.path, self.plan)
+        self.assertEqual(updated["revision"], 4)
+        self.assertEqual(updated["tasks"]["map"], saved["tasks"]["map"])
+        self.assertEqual(
+            updated["tasks"]["sample"]["evidence"], ["examples/usage-demo.jsonl:3-4"]
+        )
+        self.assertEqual(updated["tasks"]["sources"]["status"], "pending")
+        self.run_session([], str(self.file), result=1)
+        self.assertEqual(state.load(self.path, self.plan), updated)
+
+    def test_handoff_matches_saved_snapshot_and_leaves_out_the_raw_receipt(self):
+        handoff = self.root / "review 1.html"
+        args = (str(self.file), "--lang", "en", "--handoff", str(handoff))
+        self.run_session(["First", "@1", "", ""], *args, result=1)
+        self.assertFalse(handoff.exists())
+        self.assertFalse(self.path.exists())
+        out = self.run_session(["First", "@1", "", "save"], *args)
+        saved = state.load(self.path, self.plan)
+        self.assertIn("new output name", out)
+        self.assertIn("Handoff ·", out)
+        self.assertEqual(saved["revision"], 2)
+        html = handoff.read_bytes().decode()
+        self.assertEqual(html, htmlreport.render(self.plan, saved, "en"))
+        self.assertIn("workbench/planner.py:289-304", html)
+        self.assertNotIn("Synthetic example.", html)
+        self.assertNotIn(saved["history"][-1]["receipt_fingerprint"], html)
+        with self.assertRaises(FileExistsError):
+            self.run_session([], *args)
+        self.assertEqual(handoff.read_bytes().decode(), html)
+        self.assertEqual(state.load(self.path, self.plan), saved)
+
+    def test_handoff_collision_during_review_keeps_both_the_review_and_existing_file(self):
+        handoff = self.root / "review.html"
+
+        def collide():
+            yield from ["First", "@1", ""]
+            handoff.write_bytes(b"other")
+            yield "save"
+
+        with redirect_stderr(io.StringIO()) as err:
+            self.run_session(
+                collide(), str(self.file), "--lang", "en", "--handoff", str(handoff), result=2
+            )
+        self.assertIn("saved at revision 2", err.getvalue())
+        self.assertIn("report --format html", err.getvalue())
+        self.assertEqual(state.load(self.path, self.plan)["revision"], 2)
+        self.assertEqual(handoff.read_bytes(), b"other")
+
+    def test_handoff_preflight_and_manual_evidence(self):
+        dest = self.root / "new.html"
+        for args in (
+            ["--handoff", str(self.path)],
+            ["--handoff", str(dest), "--state", str(dest)],
+            ["--handoff", str(self.root / "nonexistent" / "file.html")],
+        ):
+            with self.subTest(args=args), self.assertRaises((OSError, ValueError)):
+                self.run_session([], *args)
+        self.assertFalse(dest.exists())
+        self.assertFalse(self.path.exists())
+        out = self.run_session(
+            ["Checked", "@1", "3 tests passed", "", "", "save"],
+            "--lang",
+            "en",
+            "--handoff",
+            str(dest),
+        )
+        self.assertIn("Choose a listed reference", out)
+        self.assertIn("3 tests passed", dest.read_text(encoding="utf-8"))
+
+    def test_other_work_or_a_changed_answer_ends_the_continuation(self):
+        self.run_session(["One", "ref:1", "", "save"], str(self.file))
+        original = self.file.read_bytes()
+        self.receipt["results"][1]["answer"] += " revised"
+        self.write_receipt()
         with self.assertRaisesRegex(ValueError, "过期"):
             self.run_session([], str(self.file))
+        self.file.write_bytes(original)
+        saved = state.load(self.path, self.plan)
+        reopened = state.transition(self.plan, saved, "map", "reopen", "Review again")
+        state.save(self.path, self.plan, reopened, saved["revision"])
+        with self.assertRaisesRegex(ValueError, "过期"):
+            self.run_session([], str(self.file))
+        self.assertEqual(state.load(self.path, self.plan), reopened)
 
     def test_cancellation_blank_evidence_interrupt_and_eof_never_write(self):
         for responses in (

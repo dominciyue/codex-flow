@@ -6,7 +6,9 @@ Create a single HTML file that a teammate can open without Codex Flow, a server,
 codex-flow report --format html --out handoff.html
 ```
 
-In the dashboard, open **Handoff** and choose **Export HTML**. In Chinese, choose **导出 HTML** on the handoff page. Each export captures the current revision. Export again after the work changes.
+In the dashboard, choose **Export HTML** on **Handoff** or directly after saving a review. Each export captures the current revision. Export again after the work changes.
+
+To [review and export in one session](receipts.md#record-in-the-terminal), run `codex-flow record .workbench/review-01.json --handoff handoff.html`. Omit the receipt for manual findings. The page captures the revision you confirm, even if another reviewer subsequently saves more work. Use a new filename.
 
 ## Command
 
@@ -54,6 +56,8 @@ Path("review.html").write_text(page, encoding="utf-8")
 ## 中文速览
 
 在交接页选择 **导出 HTML**，或运行 `codex-flow report --format html --lang zh --out handoff.html`。直接用浏览器打开文件即可离线查看。点击“建议下一批”中的任务可跳至验收条件，展开“事件记录”可查看此前的证据及下游重置记录。
+
+在「结果复核」保存后也能直接导出。终端可运行 `codex-flow record .workbench/review-01.json --lang zh --handoff handoff.html`。手动登记时省略回执路径。请使用新文件名，交接页会保留本次确认的进度版本。
 
 在「已完成与证据」里，可以直接对照结论、原始验收条件和实际证据。任务或上游依赖重开后，原来的验收记录会标为「已失效」。点击任务编号可查看当前状态。Markdown 列出当前有效的证据，失效记录只显示此前的证据条数。需要核对原文时，请展开 HTML 中的事件记录。
 

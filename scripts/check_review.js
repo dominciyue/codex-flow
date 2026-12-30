@@ -69,6 +69,18 @@ async (board) => {
       if (await control("result").count() !== 3) throw Error("Expected three results");
       if (await control("note").inputValue() || await control("evidence").inputValue())
         throw Error("An answer was copied into the reviewer’s notes");
+      await page.locator(".review-citations summary").click();
+      const citation = control("citation").first();
+      if (await citation.textContent() !== "workbench/planner.py:289-304")
+        throw Error("Wrong citation or reference order");
+      await control("evidence").fill("Manual reference");
+      await citation.click();
+      if (await control("evidence").inputValue() !== "Manual reference\nworkbench/planner.py:289-304" ||
+          !await citation.isDisabled() || await control("preview-notes").isEnabled())
+        throw Error("Adding a reference lost evidence, allowed a duplicate or skipped the summary");
+      await checkWidth();
+      await control("evidence").fill("");
+      if (!await citation.isEnabled()) throw Error("Removed citation was still disabled");
       await control("note").fill("Reviewed <strong>map</strong>");
       if (await control("preview-notes").isEnabled()) throw Error("Missing evidence accepted");
       await control("next").click();

@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from workbench import core, state
+from workbench import core, receipts, state
 from workbench.server import Project
 
 
@@ -78,7 +78,83 @@ class RecordReviewsTests(unittest.TestCase):
         self.assertEqual(result["statuses"]["sample"], "done")
         self.assertEqual(result["statuses"]["map"], "ready")
         self.assertEqual(result["statuses"]["sources"], "ready")
-        self.assertTrue(self.project.handle("review", dict(self.options, revision=2))["stale"])
+        view = self.project.handle("review", dict(self.options, revision=2))
+        self.assertTrue(view["stale"])
+        self.assertEqual(view["recorded"], ["sample"])
+        self.assertEqual(receipts.answered(view), {"map"})
+        self.assertIn("Continue with this receipt · map", receipts.render(view))
+        filtered = receipts.select(view, ["map"], summary=True)
+        self.assertNotIn("sample", json.dumps(filtered))
+        self.assertNotIn("plan_fingerprint", filtered)
+        self.assertNotIn("receipt_fingerprint", json.dumps(filtered))
+        self.assertIn("可用原回执继续复核 · map", receipts.render(filtered, language="zh"))
+
+    def test_same_receipt_can_continue_after_restart_without_storing_answers(self):
+        view = self.project.handle("review", dict(self.options, details=True))
+        first = self.record(self.second, receipt_key=view["receipt_key"])
+        self.assertEqual(first["recorded"], ["sample"])
+        saved = self.path.read_bytes()
+        self.assertIn(view["receipt_key"].encode(), saved)
+        self.assertNotIn(b"Synthetic example", saved)
+        self.assertNotIn(view["receipt_key"], first["report"])
+        self.project = Project(
+            self.path.parent / "plan.json", self.path, self.path.parent / "plans"
+        )
+        for bad in (
+            self.second,
+            dict(self.first, id="sources"),
+            dict(self.first, id="plan-test"),
+        ):
+            with self.subTest(item=bad), self.assertRaises(ValueError):
+                self.record(bad, revision=2)
+            self.assertEqual(saved, self.path.read_bytes())
+        formatted = base64.b64encode(
+            json.dumps(self.receipt, sort_keys=True, indent=2).encode()
+        ).decode()
+        result = self.record(self.first, revision=2, content=formatted)
+        self.assertEqual(result["recorded"], ["sample", "map"])
+        self.assertEqual(result["state"]["revision"], 4)
+        self.assertEqual(result["statuses"]["sources"], "ready")
+        self.assertEqual(result["state"]["history"][:2], first["state"]["history"])
+        with self.assertRaises(ValueError):
+            self.record(self.first, revision=4)
+
+    def test_swapped_valid_receipt_fails_before_and_after_first_confirmation(self):
+        details = self.project.handle("review", dict(self.options, details=True))
+        changed = json.loads(json.dumps(self.receipt))
+        changed["results"][0]["answer"] = "another plausible answer"
+        with self.assertRaisesRegex(ValueError, "Receipt changed"):
+            self.record(
+                self.first, content=encoded(changed), receipt_key=details["receipt_key"]
+            )
+        self.assertFalse(self.path.exists())
+        self.record(self.first)
+        before = self.path.read_bytes()
+        for item in (
+            changed,
+            dict(self.receipt, results=self.receipt["results"][:2]),
+            dict(self.receipt, results=self.receipt["results"][::-1]),
+            dict(self.receipt, recorded=["map"]),
+        ):
+            with self.subTest(item=item), self.assertRaises(ValueError):
+                self.record(self.second, revision=2, content=encoded(item))
+            self.assertEqual(self.path.read_bytes(), before)
+
+    def test_same_actions_without_receipt_provenance_are_not_a_continuation(self):
+        state.save_reviews(self.path, self.plan, state.initial(self.plan), [self.first])
+        with self.assertRaisesRegex(ValueError, "过期"):
+            self.record(self.second, revision=2)
+        self.assertEqual(state.load(self.path, self.plan)["revision"], 2)
+
+    def test_intervening_work_blocks_an_otherwise_matching_receipt(self):
+        self.record(self.first)
+        saved = state.load(self.path, self.plan)
+        other = dict(id="sources", note="Checked separately", evidence=["notes:3"])
+        state.save_reviews(self.path, self.plan, saved, [other])
+        before = self.path.read_bytes()
+        with self.assertRaisesRegex(ValueError, "过期"):
+            self.record(self.second, revision=4)
+        self.assertEqual(self.path.read_bytes(), before)
 
     def test_invalid_second_record_never_commits_the_first(self):
         for invalid in (

@@ -3,8 +3,9 @@
 from __future__ import annotations
 
 from pathlib import Path
+import sys
 
-from . import core, nextstep, receipts, state
+from . import core, htmlreport, nextstep, planner, receipts, state, storage
 
 
 def _literal(text: str) -> str:
@@ -35,9 +36,38 @@ def _prompt(task, answer, upstream, tr):
     note = input(tr("Your finding (Enter to skip) > ", "你的结论（回车跳过）> ")).strip()
     if not note:
         return None
-    evidence = input(
-        tr("Evidence (file:line or test result) > ", "证据（文件行号或测试结果）> ")
-    ).strip()
+    refs = receipts.references(task, answer) if answer is not None else []
+    if refs:
+        print(
+            tr(
+                "Citations from the answer · use only after checking the lines yourself",
+                "回答中的引用 · 请核对原文后再选用",
+            )
+        )
+        for i, ref in enumerate(refs, 1):
+            print(f"  @{i}  {ref}")
+    while True:
+        prompt = (
+            tr(
+                "Evidence (type @1 etc. or enter your own) > ",
+                "证据（输入 @1 等编号，或自行填写）> ",
+            )
+            if refs
+            else tr("Evidence (file:line or test result) > ", "证据（文件行号或测试结果）> ")
+        )
+        evidence = input(prompt).strip()
+        if evidence.startswith("@") and evidence[1:].isdigit():
+            by_key = {f"@{i}": ref for i, ref in enumerate(refs, 1)}
+            if evidence not in by_key:
+                print(
+                    tr(
+                        "Choose a listed reference or enter your own.",
+                        "请选择上面列出的编号或自行填写。",
+                    )
+                )
+                continue
+            evidence = by_key[evidence]
+        break
     if not evidence:
         print(tr("Skipped · missing evidence.", "缺少证据，已跳过本项。"))
         return None
@@ -89,6 +119,7 @@ def collect(
     display: dict,
     file: Path | None,
     language: str | None,
+    handoff: Path | None = None,
 ) -> int:
     """Prompt only for this batch. Recheck the inputs before the single state write."""
     zh = core.locale_for(plan, language) == "zh"
@@ -107,6 +138,8 @@ def collect(
         for row in receipt["results"]:
             if row["id"] in eligible:
                 answers[row["id"]] = row["answer"]
+            elif row["id"] in receipt.get("recorded", []):
+                print(tr("Already recorded", "已记录"), "·", row["id"])
             else:
                 print(tr("Left open", "保留待办"), "·", row["id"], "·", row["status"])
         ids = list(answers)
@@ -132,6 +165,24 @@ def collect(
                 )
             )
         return 1
+    if handoff is not None:
+        if handoff.suffix.lower() != ".html" or handoff.resolve() == path.resolve():
+            raise ValueError(tr("Choose a separate .html file.", "请指定独立的 .html 文件。"))
+        planner._path(handoff.name, "handoff", "record")
+        storage.check_new(
+            handoff,
+            tr(
+                "Handoff already exists. Choose a new file.", "交接文件已存在，请换一个文件名。"
+            ),
+        )
+        print(
+            tr(
+                "HTML includes prior evidence. Check before sharing.",
+                "HTML 含历史证据，分享前请检查。",
+            ),
+            "·",
+            _literal(str(handoff)),
+        )
     print(
         tr(
             "Check each finding against the current files. Source changes are not detected.",
@@ -150,20 +201,64 @@ def collect(
         raise ValueError("该计划已更新，请刷新后检查最新状态")
     if file is not None:
         fresh = receipts.load(file, plan, snapshot)
-        if fresh != receipt:
+        if receipts.fingerprint(fresh) != receipts.fingerprint(receipt):
             raise ValueError(
                 tr("Receipt changed. Review it again.", "回执已更改，请重新复核。")
             )
         receipts.check_records(fresh, records)
-    saved = state.save_reviews(path, plan, snapshot, records)
+    saved = state.save_reviews(
+        path,
+        plan,
+        snapshot,
+        records,
+        receipt_fingerprint=receipts.fingerprint(receipt) if receipt is not None else None,
+    )
     print(tr("Saved", "已保存"), "·", ", ".join(row["id"] for row in records))
+    if handoff is not None:
+        try:
+            html = htmlreport.render(plan, saved, language, display=display)
+            storage.create_new(handoff, html.encode("utf-8"))
+        except (OSError, ValueError) as exc:
+            rev = saved["revision"]
+            print(
+                tr(
+                    f"Review saved at revision {rev}. HTML export failed. Use the same plan and "
+                    "state with codex-flow report --format html --out NEW.html",
+                    f"审查已保存到版本 {rev}，HTML 导出失败。请使用同一计划和进度文件运行 "
+                    "codex-flow report --format html --out NEW.html",
+                ),
+                "·",
+                _literal(str(exc)),
+                file=sys.stderr,
+            )
+            return 2
+        print(tr("Handoff", "交接文件"), "·", _literal(str(handoff)), "·", saved["revision"])
     # Never turn a successful write into a failure on an undisplayable task title.
     progress = core.schedule(plan, saved)
+    if receipt is not None:
+        recorded = receipts.recorded_tasks(receipt, saved, progress["batch"])
+        remaining = [tid for tid in ids if tid not in recorded]
+        if recorded and remaining:
+            print(
+                tr(
+                    "Continue with the same receipt and a new output name",
+                    "使用原回执和新的导出文件名继续复核",
+                )
+                if handoff
+                else tr(
+                    "Run the same record command to continue",
+                    "再次运行相同的 record 命令即可继续复核",
+                ),
+                "·",
+                ", ".join(remaining),
+            )
     if progress["batch"]:
         print(tr("Next batch", "下一批"), "·", ", ".join(progress["batch"]))
     elif all(status == "done" for status in progress["statuses"].values()):
         print(
-            tr(
+            tr("All tasks complete.", "全部任务已完成。")
+            if handoff
+            else tr(
                 "All tasks complete. Run codex-flow report.",
                 "全部任务已完成。运行 codex-flow report 查看交接。",
             )
