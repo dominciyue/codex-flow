@@ -112,6 +112,24 @@ class RecordCliTests(unittest.TestCase):
         self.run_session([], str(self.file), result=1)
         self.assertEqual(state.load(self.path, self.plan), updated)
 
+    def test_chinese_walkthrough_resumes_and_picks_the_reference_after_punctuation(self):
+        self.file.write_bytes((core.BASE / "examples/receipt.json").read_bytes())
+        args = (str(self.file), "--lang", "zh")
+        self.run_session(["路径已核实", "workbench/planner.py:33-49", "", "保存"], *args)
+        handoff = self.root / "练习.html"
+        out = self.run_session(
+            ["累计用量为 190", "@1", "保存"], *args, "--handoff", str(handoff)
+        )
+        self.assertIn("已记录 · map", out)
+        self.assertIn("@1  examples/usage-demo.jsonl:3-4", out)
+        html = handoff.read_text(encoding="utf-8")
+        for value in ("路径已核实", "累计用量为 190", "examples/usage-demo.jsonl:3-4"):
+            self.assertIn(value, html)
+        self.assertNotIn("合成示例。", html)
+        self.assertEqual(
+            state.load(self.path, self.plan)["tasks"]["sources"]["status"], "pending"
+        )
+
     def test_handoff_matches_saved_snapshot_and_leaves_out_the_raw_receipt(self):
         handoff = self.root / "review 1.html"
         args = (str(self.file), "--lang", "en", "--handoff", str(handoff))

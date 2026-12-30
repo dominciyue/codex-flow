@@ -129,6 +129,12 @@ class ReceiptTests(unittest.TestCase):
             )
         many = " ".join(f"src/main.py:{n}" for n in range(1, 60))
         self.assertEqual(len(receipts.references(declared, many)), 6)
+        self.assertEqual(
+            receipts.references(
+                declared, "检查：src/main.py:4、文档/说明.md:2-4。见【src/main.py:9】"
+            ),
+            ["src/main.py:4", "文档/说明.md:2-4", "src/main.py:9"],
+        )
 
     def test_continue_in_three_sessions_at_a_nonzero_revision(self):
         self.snapshot = state.transition(self.plan, self.snapshot, "edit", "start")
