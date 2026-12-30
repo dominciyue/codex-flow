@@ -27,6 +27,7 @@ from . import (
     usage,
     experiments,
     htmlreport,
+    walkthrough,
 )
 from .messages import diagnostic
 
@@ -46,6 +47,8 @@ STATIC = {
     "/resume.css": "resume.css",
     "/review.js": "review.js",
     "/review.css": "review.css",
+    "/walkthrough.js": "walkthrough.js",
+    "/walkthrough.css": "walkthrough.css",
 }
 TYPES = {
     ".html": "text/html",
@@ -239,6 +242,8 @@ class Project:
                     return {"workspace_changed": True}
                 raise ValueError("工作台已更换，请刷新并核对当前计划")
             key = data.get("key", "main")
+            if op == "walkthrough":
+                return walkthrough.example(lang or "en")
             if op == "setup-preview":
                 return self._setup(op, data)
             if not isinstance(key, str):

@@ -16,9 +16,14 @@ import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
 
+if __name__ == "__main__" and not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from workbench import walkthrough
+
 ROOT = Path(__file__).resolve().parents[1]
-BEFORE = "10ce7663739a2a5758cb56fde5376286488465da"
-FIX = "7e95c03f571b9cf2e2ad7e20a6c741f19259a37e"
+BEFORE = walkthrough.BEFORE
+FIX = walkthrough.FIX
 FILES = ["CHANGELOG.md", "workbench/__main__.py", "tests/test_first_run.py"]
 
 
@@ -66,6 +71,7 @@ def reproduce(folder):
             "recipes",
             "tests/__init__.py",
             "tests/test_first_run.py",
+            "CHANGELOG.md",
         )
         output = run(
             tool,
@@ -75,7 +81,7 @@ def reproduce(folder):
             "init",
             "--preview",
             "--root",
-            "../../审查 project",
+            walkthrough.SIBLING,
             expected=code,
         )
         if code:
@@ -90,6 +96,16 @@ def reproduce(folder):
             not any((p / ".workbench").exists() for p in (tool, sample)), "Preview wrote a plan"
         )
         print(f"{rev[:7]} · sibling preview exited {code}")
+    case = walkthrough.example()
+    for source in case["sources"].values():
+        start, _, end = source["lines"].partition("-")
+        lines = (tool / source["path"]).read_text("utf-8").splitlines()
+        check(1 <= int(start) <= int(end or start) <= len(lines), "Invalid case citation")
+        if source["path"] == "tests/test_first_run.py":
+            cited = "\n".join(lines[int(start) - 1 : int(end)])
+            check(
+                case["rejected"] in cited and case["sibling"] in cited, "Missing example paths"
+            )
     suite = "tests.test_first_run.FirstRunTests.test_"
     run(
         tool,
@@ -177,7 +193,13 @@ def replay(folder, out=None):
         "record",
         stdin="Sibling preview works and retains path checks.\n7e95c03 · preview and two tests passed\nsave\n",
     )
+    accepted = json.loads(flow("status"))["statuses"]
     flow("reopen", "source-1", "--note", "Replay drill: recheck the path implementation.")
+    reopened = json.loads(flow("status"))["statuses"]
+    for lang in ("en", "zh"):
+        example = walkthrough.example(lang)
+        check(example["accepted"]["statuses"] == accepted, "Accepted example differs from CLI")
+        check(example["reopened"]["statuses"] == reopened, "Reopened example differs from CLI")
     after = comparable(path)["tasks"]
     for tid, task in after.items():
         valid = tid in ("config", "tests")

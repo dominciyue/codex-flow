@@ -17,6 +17,7 @@ Open [the local homepage](http://127.0.0.1:8000/), then try `/zh/`, `/demo/`, `/
 
 - The [shared page template](../site/index.html) uses `site/copy.json`, `site/style.css` and `site/demo.js`. The homepage adds [the introduction](../site/home.html) and [original flight illustration](../site/flight.svg). The Manrope Latin font is embedded with its [SIL Open Font License](../site/Manrope-OFL.txt). The browser can remember a light or dark theme.
 - Both views load two public examples embedded by [the builder](../scripts/build_site.py). The build runs the Python planner for all six limits in both languages and generates each task brief using the CLI's prompt function. On the homepage `?view=3.1.map#workflow` selects a scenario. Older `?limit=3&shared=1&task=map` links still open the expanded view.
+- The [first review](https://dominciyue.github.io/codex-flow/#case) shares `web/walkthrough.js` and `web/walkthrough.css` with the local board. The builder embeds both handoff states from `workbench/walkthrough.py`. The public exercise needs no API and retains no answers on reload.
 - Static schedules use the same renderer as `codex-flow capacity --out schedule.html`. The public build uses only the example plans in this checkout. Private plans, state and receipts have no place on the Pages branch.
 - Set `URL` (including the trailing slash) and `REPO` in the builder for a fork. Check the wheel and ZIP release links before publishing. Regenerate the two preview cards using the [verification notes](../VERIFICATION.md#public-demo).
 

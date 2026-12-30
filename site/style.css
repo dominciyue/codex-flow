@@ -133,7 +133,6 @@ li + li { margin-top:4px }
 .brief-feedback { display:inline-block; color:var(--accent); text-decoration:underline; text-underline-offset:3px }
 .feedback .snippet code { margin-right:auto; overflow-wrap:anywhere }
 .feedback .brief-feedback { font-weight:600 }
-#case-results a { color:var(--accent); text-decoration:underline; text-underline-offset:3px }
 .caption button { color:var(--ink); white-space:nowrap; font-size:13px }
 .caption button:hover { color:var(--accent) }
 .local { font-size:14px; padding-top:4px }
@@ -143,18 +142,13 @@ li + li { margin-top:4px }
 .snippet { padding:16px 22px; background:var(--well); border:1px solid var(--edge); border-radius:6px; flex-wrap:wrap }
 .snippet code,.install-option code { white-space:pre-wrap }
 .split { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.45fr); gap:9%; padding:76px 0; border-top:1px solid var(--line) }
-#case { margin-top:78px }
+.standalone #case { margin-top:78px }
+.landing #install { margin-top:60px }
+#case { align-items:start; gap:6% }
+.case-label { display:block; font:13px/1.6 var(--mono); margin-bottom:16px; color:var(--accent) }
+.case-story .text-link { color:var(--accent) }
 .split p,.local p { font-size:15px; color:var(--muted); line-height:1.85; overflow-wrap:anywhere }
 .split > div:first-child p { margin:18px 0 }
-.case-header,#case-results > div { display:flex; align-items:center; gap:12px; border-bottom:1px solid var(--line) }
-.case-header { flex-wrap:wrap; justify-content:space-between; padding-bottom:14px; border-color:var(--edge) }
-.case-header a { color:var(--accent) }
-#reopen { min-height:36px; padding-inline:13px; font-size:13px }
-#case-results > div { padding:13px 0; font-size:14px; font-weight:650 }
-#case-results code { font-size:12px; color:var(--muted) }
-#case-results b { font-size:13px; color:var(--muted); font-weight:550; margin-left:auto; white-space:nowrap }
-#case-results [data-status=ready] b,#case-results [data-status=pending] b { color:var(--accent); font-weight:700 }
-#case-explanation { margin-top:14px; font-size:14px; line-height:1.6 }
 .terminal { border:1px solid var(--edge); border-radius:8px; background:var(--paper); padding:0 22px; align-self:start }
 .bar,.terminal-bottom { min-height:49px; font-size:13px }
 .bar { border-bottom:1px solid var(--line) }
@@ -206,7 +200,8 @@ dialog textarea { display:block; width:100%; height:200px; margin:18px 0; paddin
   .return { display:block!important }
   .caption { align-items:flex-start }
   .split { gap:30px; padding-block:55px }
-  #case { margin-top:54px }
+  .standalone #case { margin-top:54px }
+  #case { gap:22px }
   .github { margin-left:0; padding:0 8px }
   .github span { display:none }
 }
@@ -250,9 +245,6 @@ dialog textarea { display:block; width:100%; height:200px; margin:18px 0; paddin
   .brief { padding:20px 14px }
   .caption { display:grid; gap:12px; font-size:12px }
   .split { gap:24px; padding-block:42px }
-  #case-results > div { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:2px 8px; padding:10px 0 }
-  #case-results code { grid-row:2 }
-  #case-results b { grid-area:1/2/3/3 }
   .terminal { padding-inline:14px }
   .install-option code { font-size:13px }
   #methods { gap:10px }

@@ -31,6 +31,42 @@ async (home) => {
       const next = await page.locator("html").getAttribute("data-theme");
       check(next !== original,"Theme lost on reload");
       await page.locator(".actions a").first().click();
+      check(page.url() === root + lang + "#case","The first action must open the real case");
+      const links = await page.locator(".walk-checks a").evaluateAll(nodes => nodes.map(a => a.href));
+      check(links.length === 3 && links.every(link => link.includes("/blob/7e95c03") &&
+        link.includes("#L")), "Case citations must open the reviewed revision");
+      await page.locator("#case-accept").click();
+      check((await page.locator(".walk-explain").textContent()).includes("../tool/..") &&
+        !await page.locator("#case-download").count(), "An overbroad claim passed the checks");
+      await fits();
+      await page.locator("#case-correct").click();
+      const exportCase = async (name, progress) => {
+        const [file] = await Promise.all([
+          page.waitForEvent("download"), page.locator("#case-download").click(),
+        ]);
+        check(file.suggestedFilename() === name, "Wrong handoff file");
+        const stream = await file.createReadStream();
+        let html = "";
+        stream.setEncoding("utf8");
+        for await (const chunk of stream) html += chunk;
+        check(html.includes("<strong>" + progress + "</strong>") &&
+          html.includes("tests/test_first_run.py:183-224") && !html.includes("<script") &&
+          (html.match(/class="badge superseded"/g) || []).length === (progress === "2/4" ? 2 : 0),
+          "Downloaded handoff disagrees with the review");
+      };
+      await exportCase("review-complete.html", "4/4");
+      await fits();
+      await page.locator("#reopen").click();
+      const statuses = await page.locator(".walk-checks [data-review]").evaluateAll(rows => rows.map(row => row.dataset.status));
+      check(statuses.join() === "ready,done,done,pending", "Wrong approvals after reopening");
+      await exportCase("review-reopened.html", "2/4");
+      await page.locator("#reopen").press("Enter");
+      check(await page.locator("#case-correct").isVisible() && !await page.locator("#case-download").count(),
+        "Case failed to reset");
+      await page.locator("#case-correct").click();
+      await page.locator("#case-next").click();
+      check(page.url().endsWith("#install"),"Missing route to local use");
+      await page.locator('.actions a[href="#workflow"]').click();
       check(page.url() === root + lang + "#workflow","Planner should open inline");
       await page.locator(".task").nth(3).click();
       await page.locator(".brief .copy").click();
@@ -60,19 +96,6 @@ async (home) => {
       await page.locator(".local:not(.feedback) summary").click();
       await page.locator("#copy-local").click();
       await page.waitForFunction(async () => (await navigator.clipboard.readText()).includes("brief --batch --plan flow-demo.json"));
-      const reopen = page.locator("#reopen");
-      const links = await page.locator("#case-results a").evaluateAll(nodes => nodes.map(a => a.href));
-      check(links.length === 3 && links.every(link => link.includes("/blob/7e95c03") &&
-        link.includes("#L")), "Case citations must open the reviewed revision");
-      const label = await reopen.textContent();
-      await reopen.click();
-      const statuses = await page.locator("[data-review]").evaluateAll(rows => rows.map(row => row.dataset.status));
-      check(statuses.join() === "ready,done,done,pending", "Wrong approvals after reopening");
-      check((await page.locator("#case-explanation").textContent()).includes("2/4"), "Stale completion count");
-      await fits();
-      await reopen.press("Enter");
-      check(await reopen.textContent() === label && await page.locator('[data-status="done"]').count() === 4, "Case failed to reset");
-      check(await page.locator("#shared").isChecked(), "Case altered the planner");
       await page.locator("#methods button").last().click();
       await page.locator("#zip").waitFor();
       await page.locator(".terminal .copy").click();

@@ -26,6 +26,19 @@ class SetupTests(unittest.TestCase):
     def preview(self):
         return self.project.handle("setup-preview", self.options)
 
+    def test_walkthrough_is_independent_of_workspace_files_and_progress(self):
+        with (
+            patch.object(self.project, "current", side_effect=AssertionError),
+            patch("workbench.bootstrap.generate", side_effect=AssertionError),
+            patch("workbench.dispatch.run_batch", side_effect=AssertionError),
+        ):
+            for language in ("zh", "en"):
+                result = self.project.handle("walkthrough", dict(language=language))
+                self.assertIn("4/4", result["accepted"]["html"])
+                self.assertIn("2/4", result["reopened"]["html"])
+                self.assertNotIn(str(self.root), str(result))
+        self.assertFalse(self.workspace.exists())
+
     def create(self, preview, **changes):
         return self.project.handle(
             "setup-create", {**self.options, "token": preview["token"], **changes}

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.15.0
+
+- [Review a real fix](https://dominciyue.github.io/codex-flow/#case) from the homepage or a fresh local board. Compare three checks, catch an overbroad claim and download a practice handoff without creating a project or calling a model.
+- Reopen the implementation to see two approvals expire. Download the updated handoff and compare the evidence offline.
+- The [local replay](docs/review-case.md) checks the cited source ranges and compares both practice outcomes with the CLI on a reconstructed three-file change.
+
 ## 1.14.0
 
 - Type `?1` in `codex-flow record FILE` to read cited lines before writing your finding. Use `@1` to cite them. Changes to files inspected for retained findings stop the save. [Try it with the sample receipt](docs/share/review.md).

@@ -8,14 +8,18 @@
 
 Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT 许可
 
-[在线试试重开审查](https://dominciyue.github.io/codex-flow/zh/#case) · [复现一次真实的三文件修复](docs/review-case.md#中文复现) · [告诉我们卡在哪一步](https://github.com/dominciyue/codex-flow/discussions/1)
+### [用一分钟，亲手复核一次真实修复 →](https://dominciyue.github.io/codex-flow/zh/#case)
+
+“修复后，所有包含 `..` 的路径都能用。”这句结论能直接交接吗？对照[一次真实修复](docs/review-case.md#中文复现)的实现、回归测试和更新说明，选择证据支持的说法，下载交接页。再重开一项审查，看看哪些结论仍有效。
+
+无需安装、登录或连接仓库。测试结果来自实际复现，审查过程为模拟演练。已安装的用户可以在没有计划的目录运行 `codex-flow`，点击 **一分钟复核**。
 
 ## 先审查手头的改动
 
-进入有未提交改动的可信 Git 仓库根目录，激活 Python 虚拟环境。运行下面两条命令，安装 [1.14.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.14.0) 并生成简报。
+进入有未提交改动的可信 Git 仓库根目录，激活 Python 虚拟环境。运行下面两条命令，安装 [1.15.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.15.0) 并生成简报。
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.14.0/codex_flow_workbench-1.14.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.15.0/codex_flow_workbench-1.15.0-py3-none-any.whl
 codex-flow brief --changed --lang zh
 ```
 
@@ -80,7 +84,7 @@ python -m workbench
 - **编辑时误刷新**，在同一标签页点 **恢复草稿**。草稿由浏览器临时保存，只适用于当前服务和计划。关闭标签页或停止服务前，请另存计划或导出 JSON。
 - **另存了好几份计划**，点看板顶部的计划名，选前面带「·」的副本。点 **复制终端命令**，在项目根目录运行即可查看这份副本的下一批任务。[`codex-flow plans --lang zh`](docs/plans.md) 可以列出所有计划及其进度。
 - **想快速找到任务**，在看板按 **Ctrl+K** 或 **⌘K**，输入任务名或编号。
-- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.14.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
+- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.15.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
 
 ## 在终端里工作
 
@@ -141,7 +145,7 @@ codex-flow record --lang zh --handoff handoff.html
 检出仓库并配置 Python 后，将下面的步骤加入只读 GitHub Actions 作业，替换成仓库中已提交的计划路径。
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.14.0
+- uses: dominciyue/codex-flow@v1.15.0
   with:
     plan: plans/review.json
 ```

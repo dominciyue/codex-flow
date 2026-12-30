@@ -7,11 +7,6 @@
 #quickOpen:hover {
   color: var(--green);
 }
-.demo-label {
-  margin-bottom: 5px;
-  color: var(--green);
-  font-weight: 600;
-}
 .setup-banner {
   display: flex;
   gap: 14px;
@@ -110,7 +105,7 @@
     padding: 8px;
   }
 }
-@media (max-width: 660px) {
+@media (max-width: 900px) {
   .setup-banner {
     display: grid;
     padding: 14px;
@@ -119,6 +114,8 @@
   .setup-banner > svg {
     display: none;
   }
+}
+@media (max-width: 660px) {
   header .crumb {
     display: none;
   }

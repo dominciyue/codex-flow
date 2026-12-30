@@ -6,16 +6,28 @@ from pathlib import Path
 from unittest.mock import patch
 
 from scripts import build_site
-from workbench import __version__, core, nextstep, planner, state
+from workbench import __version__, core, nextstep, planner, state, walkthrough
 
 
 class DemoSiteTests(unittest.TestCase):
     def test_reopening_one_check_keeps_independent_approvals(self):
         for lang in ("en", "zh"):
             html = build_site.homepage(lang)
-            before, after = json.loads(re.search(r'id="case-states">(.*?)</script>', html)[1])
-            ids = re.findall(r'data-review="([a-z0-9-]+)"', html)
-            self.assertEqual(before, dict.fromkeys(ids, "done"))
+            case = json.loads(re.search(r'id="case-states">(.*?)</script>', html)[1])
+            self.assertEqual(case, walkthrough.example(lang))
+            before, after = (case[k]["statuses"] for k in ("accepted", "reopened"))
+            self.assertEqual(before, dict.fromkeys(case["titles"], "done"))
+            self.assertEqual(len(before), 4)
+            self.assertLess(html.index('id="case"'), html.index('id="workflow"'))
+            self.assertIn('class="primary" href="#case"', html)
+            self.assertEqual(case["commit"][:7], "7e95c03")
+            for stage, count in (("accepted", 4), ("reopened", 2)):
+                report = case[stage]["html"]
+                self.assertIn(f"<strong>{count}/4</strong>", report)
+                self.assertIn("workbench/__main__.py:33-45", report)
+                self.assertIn("tests/test_first_run.py:183-224", report)
+                self.assertEqual(report.count('class="badge superseded"'), 4 - count)
+                self.assertNotIn("<script", report)
             self.assertEqual(
                 after,
                 {

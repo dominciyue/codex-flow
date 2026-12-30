@@ -461,12 +461,36 @@ function setupBanner() {
   if (!data.setup?.demo) return "";
   const { available, folder } = data.setup;
   const title = t("You're viewing a demo", "你正在查看示例计划");
-  if (!available) return `<div class="demo-label">${title}</div>`;
   return `<section class="setup-banner">
     ${icon("folder")}
-    <div><h2>${title}</h2><p>${t("Preview a review plan for", "预览项目")} <strong dir="auto">${esc(folder)}</strong>${t(". Nothing is written until you confirm.", " 的审查计划，确认后才会写入文件。")}</p></div>
-    ${btn("setup", t("Preview project", "预览当前项目"), "go", "primary")}
+    <div><h2>${title}</h2><p>${t("Check a real fix and download a practice handoff. No model runs.", "核对一次真实修复，下载示例交接页。演练不调用模型。")}</p>
+      ${available ? `<p>${t("Preview project", "预览项目")} · <strong dir="auto">${esc(folder)}</strong> · ${t("Nothing is written until you confirm.", "确认前不写入文件。")}</p>` : ""}</div>
+    ${btn("walkthrough", t("Try a 1-minute review", "一分钟复核"), "go", "primary")}
+    ${available ? btn("setup", t("Preview project", "预览当前项目"), "folder") : ""}
   </section>`;
+}
+async function practiceReview() {
+  const snapshot = data;
+  modal(t("Review a real fix", "复核一次真实修复"),
+    `<p class="hint">${t("Compare three checks of the sibling-project fix. The proposed handoff is simulated. Practice leaves your project unchanged.",
+      "对照三项并行审查的证据，判断相邻项目路径修复后支持哪些写法。交接结论为模拟内容，演练不会改动项目。")}</p><div id="practiceReview"></div>`);
+  const panel = $("#practiceReview");
+  const current = () => panel.isConnected && $("#modal").open && data === snapshot;
+  try {
+    const example = await api("walkthrough");
+    if (!current()) return;
+    window.FlowWalkthrough.mount(panel, example, language, "https://github.com/dominciyue/codex-flow",
+      data.setup?.available ? {
+        label: t("Preview project →", "预览当前项目 →"),
+        run: () => {
+          if (!current()) return;
+          $("#modal").close();
+          action("setup").catch(error);
+        },
+      } : null);
+  } catch (err) {
+    if (current()) error(err);
+  }
 }
 function retrySetup(panel, limit, err) {
   if (!panel.isConnected || !$("#modal").open) return;
@@ -1485,6 +1509,7 @@ async function action(act, val) {
     render();
     return;
   }
+  if (act === "walkthrough") return practiceReview();
   if (act === "setup") {
     modal(
       t("Preview project", "预览当前项目") + " · " + data.setup.folder,

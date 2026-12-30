@@ -15,6 +15,12 @@ saved records. It does not measure elapsed time, model quality or token use.
 
 ## Reproduce it locally
 
+[![Two different paths and the scope of the release note](images/first-review.en.png)](https://dominciyue.github.io/codex-flow/#case)
+
+**Start in the [browser exercise](https://dominciyue.github.io/codex-flow/#case)** or choose **Try a 1-minute review** on the local demo board. Compare the two paths and the release note. If you approve an overbroad claim, the exercise points to the counterexample. Correct the claim, download the 4/4 handoff, then choose **Reopen implementation** and download the 2/4 handoff. Open both offline and compare the history.
+
+This exercise uses a simulated claim and prewritten findings. It reads no project files and runs no tests or agents in your browser. The state transitions and HTML renderer are the same ones used for a local review. The command below reruns the two historical revisions, checks the source ranges and compares the exercise statuses to the CLI.
+
 Run this in a trusted full Git clone of Codex Flow with Python 3.11+ and Git.
 The [script](../scripts/replay_review.py) executes Python from the two pinned
 commits in temporary folders. It creates a disposable repository, delivers
@@ -50,6 +56,12 @@ marked **Superseded**. Codex Flow follows declared dependencies. It cannot
 infer from a source edit that a review needs reopening.
 
 ## 中文复现
+
+[![相邻项目路径、反例和更新说明](images/first-review.zh-CN.png)](https://dominciyue.github.io/codex-flow/zh/#case)
+
+[打开一分钟复核](https://dominciyue.github.io/codex-flow/zh/#case)，或在本地示例看板点击「一分钟复核」。对照两条路径和更新说明作出判断。如果结论范围过宽，演练会给出反例。修正结论后下载 4/4 的交接页，再点「重开实现审查」，下载 2/4 的交接页。离线打开两份文件，展开事件记录，比较哪两项验收已失效。
+
+演练使用模拟的代理结论和预先写好的审查记录，复用本地版的任务状态逻辑和 HTML 导出器。网页不会读取你的项目、启动模型或现场执行测试。下方脚本会运行两个历史版本，检查引用范围，并比对演练与命令行的任务状态。
 
 把工具解压到下载目录后，用户想用 `--root "../../审查 project"` 预览相邻项目。修复前，即使目录存在，预览也会以退出码 2 失败。修复后只展开路径开头的 `..`，预览返回 0，准确列出目标项目的两个文件。两次预览都没有创建计划。
 

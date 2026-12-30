@@ -1,4 +1,22 @@
-# Try a parallel code review with Codex Flow
+# Try a real fix in Codex Flow
+
+## One-minute review
+
+[English walkthrough screenshot](../images/first-review.en.png)
+
+> I maintain Codex Flow. Our project preview once rejected a valid relative path. The proposed handoff says every path with `..` now works. Would you approve that? [Check three pieces of evidence](https://dominciyue.github.io/codex-flow/#case), download a handoff, then reopen the implementation. Which evidence would you still want before handing this to a teammate?
+>
+> This is a real fix with a simulated review. No installation or repository access.
+
+## 一分钟复核
+
+[中文演练截图](../images/first-review.zh-CN.png)
+
+> 我是 Codex Flow 的维护者。我们修过一个相邻目录无法预览的问题。假如代理说“现在所有带 `..` 的路径都能用”，你会直接通过吗？[先看三项证据](https://dominciyue.github.io/codex-flow/zh/#case)，下载交接页，再重开实现审查。把结果交给同事之前，你还想看哪条证据？
+>
+> 修复来自真实提交，复核过程为模拟演练。免安装，无需连接仓库。
+
+## Parallel scheduling
 
 [English demo](https://dominciyue.github.io/codex-flow/?view=6.1.plan-test#workflow) · [中文演示](https://dominciyue.github.io/codex-flow/zh/?view=6.1.plan-test#workflow) · [Latest release](https://github.com/dominciyue/codex-flow/releases/latest)
 
