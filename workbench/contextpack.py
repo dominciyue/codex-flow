@@ -74,7 +74,7 @@ _MAX_ENTRIES = 6000
 _MAX_BYTES = 24_000_000
 
 
-def _excluded(path):
+def _excluded(path, *, preview=False):
     n = path.name.casefold()
     return (
         n in _SKIP
@@ -91,7 +91,11 @@ def _excluded(path):
                 "private_key",
             )
         )
-        or path.suffix.casefold() in _BINARY
+        # Only a deliberately selected, individual citation may show a JSONL excerpt.
+        or (
+            path.suffix.casefold() in _BINARY
+            and not (preview and path.suffix.casefold() == ".jsonl")
+        )
     )
 
 

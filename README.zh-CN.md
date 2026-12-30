@@ -12,10 +12,10 @@ Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT �
 
 ## 先审查手头的改动
 
-进入有未提交改动的可信 Git 仓库根目录，激活 Python 虚拟环境。运行下面两条命令，安装 [1.13.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.13.0) 并生成简报。
+进入有未提交改动的可信 Git 仓库根目录，激活 Python 虚拟环境。运行下面两条命令，安装 [1.14.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.14.0) 并生成简报。
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.13.0/codex_flow_workbench-1.13.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.14.0/codex_flow_workbench-1.14.0-py3-none-any.whl
 codex-flow brief --changed --lang zh
 ```
 
@@ -80,7 +80,7 @@ python -m workbench
 - **编辑时误刷新**，在同一标签页点 **恢复草稿**。草稿由浏览器临时保存，只适用于当前服务和计划。关闭标签页或停止服务前，请另存计划或导出 JSON。
 - **另存了好几份计划**，点看板顶部的计划名，选前面带「·」的副本。点 **复制终端命令**，在项目根目录运行即可查看这份副本的下一批任务。[`codex-flow plans --lang zh`](docs/plans.md) 可以列出所有计划及其进度。
 - **想快速找到任务**，在看板按 **Ctrl+K** 或 **⌘K**，输入任务名或编号。
-- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.13.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
+- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.14.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
 
 ## 在终端里工作
 
@@ -107,7 +107,7 @@ codex-flow record --lang zh --handoff handoff.html
 
 依次填写本批只读任务的结论和证据，回车可跳过。预览时输入序号重填，输入「保存」统一确认，回车取消。每次导出请使用新文件名，分享前检查历史记录。已标记为进行中的任务仍用 `codex-flow finish 任务编号 --note 结论 --evidence 证据`。
 
-**已有[派发回执](docs/receipts.md#在终端登记)？** 运行 `codex-flow record .workbench/review-01.json --lang zh --handoff handoff.html`。看到行号建议时，先核对源码，再输入 `@1` 选用第一条。可以先保存一项，只要中途没有其他进度变更、余下任务仍可开工，就能用原回执接着审。
+**已有[派发回执](docs/receipts.md#在终端登记)？** 运行 `codex-flow record .workbench/review-01.json --lang zh --handoff handoff.html`。输入 `?1` 查看第一条引用对应的本地原文，写下结论，再用 `@1` 添加这条证据。如果查看的文件在确认前有变，本批不会保存。[用示例回执离线试一次分批复核](docs/share/review.md#简体中文)。
 
 三份结果都确认后，才能开始汇总。若结论有变，先结束运行中的下游任务，再用 `codex-flow reopen config --note "项目入口有变"` 重开。下游当前证据会失效，历史仍可追溯。
 
@@ -141,7 +141,7 @@ codex-flow record --lang zh --handoff handoff.html
 检出仓库并配置 Python 后，将下面的步骤加入只读 GitHub Actions 作业，替换成仓库中已提交的计划路径。
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.13.0
+- uses: dominciyue/codex-flow@v1.14.0
   with:
     plan: plans/review.json
 ```

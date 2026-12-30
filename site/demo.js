@@ -65,6 +65,12 @@
     const {plan} = current();
     const task = plan.tasks.find(item => item.id === id) || plan.tasks[0];
     selected = task.id;
+    el("feedback-state").textContent = [
+      selected,
+      t("Limit " + limit, "并行上限 " + limit),
+      el("shared").checked ? t("Shared file", "共用文件") : t("Separate files", "独立文件"),
+      t(schedule().wave_count + " waves", schedule().wave_count + " 批"),
+    ].join(" · ");
     for (const [key, row] of rows)
       row.setAttribute("aria-pressed", String(key === selected));
     el("task-id").textContent = selected;
@@ -222,6 +228,13 @@
     };
   }
   copy("share", () => demoLink(landing ? new URL("./demo/", canonical) : canonical));
+  copy("copy-feedback", () => {
+    // Rebuild a public link from the sample. Never copy the visitor's URL or query.
+    const url = new URL(landing ? "./" : "../", canonical);
+    url.searchParams.set("view", [limit, Number(el("shared").checked), selected].join("."));
+    url.hash = "workflow";
+    return el("feedback-state").textContent + "\n" + url.href;
+  });
   copy("copy", () => document.querySelector(".install-option:not([hidden]) code").textContent);
   copy("copy-local", () => el("reproduce").textContent);
   copy("copy-brief", () => current().briefs[selected]);

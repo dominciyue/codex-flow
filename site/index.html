@@ -103,9 +103,18 @@ $css</style>
       </div>
     </div>
     <div class="caption">
-      <span>$sample <a class="brief-feedback" href="$repo/discussions/1" target="_blank" rel="noopener noreferrer">$briefFeedback ↗</a></span>
+      <span>$sample</span>
       <button id="batch" class="text-link"><svg class="icon"><use href="#duplicate"/></svg>$copyBatch</button>
     </div>
+    <details class="local feedback">
+      <summary>$briefFeedback</summary>
+      <p>$feedbackHint</p>
+      <div class="snippet">
+        <code id="feedback-state"></code>
+        <button class="secondary" id="copy-feedback">$feedbackCopy</button>
+        <a class="brief-feedback" href="$repo/discussions/1" target="_blank" rel="noopener noreferrer">$feedbackReply ↗</a>
+      </div>
+    </details>
     <details class="local">
       <summary>$takeHome</summary>
       <p>$howLocal</p>
@@ -125,9 +134,9 @@ codex-flow brief --batch --plan flow-demo.json</code><button class="secondary" i
         <button class="secondary" id="reopen" aria-controls="case-results" hidden>$caseAction</button>
       </div>
       <div id="case-results" aria-live="polite" aria-atomic="true">
-        <div data-review="source-1"><span>$codeCheck</span><code>__main__.py:33</code><b>$accepted</b></div>
-        <div data-review="tests"><span>$testCheck</span><code>test_first_run.py:183</code><b>$accepted</b></div>
-        <div data-review="config"><span>$docsCheck</span><code>CHANGELOG.md:6</code><b>$accepted</b></div>
+        <div data-review="source-1"><span>$codeCheck</span><code><a href="$repo/blob/7e95c03f571b9cf2e2ad7e20a6c741f19259a37e/workbench/__main__.py#L33-L45">__main__.py:33</a></code><b>$accepted</b></div>
+        <div data-review="tests"><span>$testCheck</span><code><a href="$repo/blob/7e95c03f571b9cf2e2ad7e20a6c741f19259a37e/tests/test_first_run.py#L183-L224">test_first_run.py:183</a></code><b>$accepted</b></div>
+        <div data-review="config"><span>$docsCheck</span><code><a href="$repo/blob/7e95c03f571b9cf2e2ad7e20a6c741f19259a37e/CHANGELOG.md#L6">CHANGELOG.md:6</a></code><b>$accepted</b></div>
         <div data-review="synthesis"><span>$summaryCheck</span><code>synthesis</code><b>$accepted</b></div>
         <p id="case-explanation">$caseBefore</p>
       </div>

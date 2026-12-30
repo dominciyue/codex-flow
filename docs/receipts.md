@@ -35,10 +35,12 @@ the same `--root`, `--plan` and `--state` as before. An implicit demo plan
 is never selected for recording. Use `--lang zh` for Chinese prompts.
 
 1. Check the progress file, task ID, read paths and acceptance criteria. For a summary, inspect the upstream notes and references. With a receipt, only answered tasks are offered. Timeouts and errors stay open.
-2. Check the current files yourself. Enter your finding, then a file reference or test result on one line. You can type `@1` to use the first suggested citation after you check it. Leave either field blank to skip the task. The answer text never becomes your finding automatically.
+2. At the finding or evidence prompt, type `?1` to inspect the first citation under `--root`. The prompt returns after each lookup. Write your finding, then type `@1` to cite those lines or enter your own evidence. Leave either field blank to skip. Viewing lines never fills in a finding.
 3. Check the preview. Type a row number to replace that entry or clear it with Enter. Type `save` to mark the selected tasks complete together. Enter at confirmation cancels the batch.
 
-Recording covers the current read-only batch. For work you already started, use `finish`. For tasks with write access, use `start` and `finish`. Record checks the plan and receipt again before saving, then compares progress under the write lock. It cannot detect edits to source files.
+Only an explicit `?` lookup reads source. Choose a trusted project root. The preview accepts individual files on the task’s read list, including explicitly cited JSONL files. It skips links, hidden paths, common credential names and binary data. Use your editor for files larger than 1 MB, non-UTF-8 text or excerpts over 80 lines or 12,000 characters. Terminal output may contain sensitive text. An unavailable suggestion cannot be selected with `@` after a failed lookup. You can still enter your own evidence.
+
+Before saving, the terminal rechecks the plan, receipt and contents of files previewed for the entries you kept. A changed or missing file stops the batch. Replacing an entry starts a fresh check for that task. These comparisons cover the time between preview and the final read. They cannot detect changes since dispatch or later edits. Source excerpts and file hashes stay out of history. Progress is compared under the write lock. For work you already started, use `finish`. For write tasks, use `start` and `finish`.
 
 To export the exact revision you save, add `--handoff handoff.html`. Choose a new `.html` filename in an existing directory without links or `..`. Cancelling writes nothing. If export fails **after** your review was saved, keep the progress and use `codex-flow report --format html --out NEW.html` with the same project arguments to export the then-current revision. Review [prior evidence](html-report.md) before sharing.
 
@@ -48,7 +50,9 @@ The command exits with 0 after saving, 1 for cancellation, end of input or no el
 
 手动分发后运行 `codex-flow record --lang zh`，已有回执则运行 `codex-flow record .workbench/review-01.json --lang zh`。请沿用原来的计划、项目目录和进度参数。核对显示的文件与验收条件，逐项输入自己的结论和一行证据，留空跳过。超时、错误和写入任务不会被批量验收。预览时输入序号可重填，输入「保存」统一确认，直接回车取消。
 
-如果回答中出现任务声明读取的文件和行号，可以核对原文后输入 `@1` 选用第一条，也可手填测试结果。工具不会打开回答里的路径或判断行号是否正确。确认前会重新读取计划和回执，写入时会检查进度冲突。已开始的任务请用 `finish`。
+在结论或证据栏输入 `?1` 查看第一条引用对应的本地原文。核实后，在证据栏输入 `@1` 选用该行号，或手填测试结果。预览失败后不能用编号添加该引用。只有主动查询才会读取 `--root` 下任务明确列出的文件。请选择可信目录，注意终端可能显示敏感内容。
+
+预览支持不超过 1 MB 的 UTF-8 文本，单次最多 80 行、12,000 个字符。明确引用的 JSONL 也可查看。链接、隐藏路径、常见敏感文件和二进制文件会跳过。保存前会复查计划、回执、进度，以及本批保留条目中预览过的文件。文件改变或消失时整批停止。重填条目会重新开始该项检查。原文片段和文件摘要不会写入进度。这项检查仅覆盖从预览到保存前复读的时间段。已开始的任务请用 `finish`。
 
 加上 `--handoff handoff.html` 可直接导出本次保存的版本。请在已有目录使用新的 `.html` 文件名，路径不要含链接或 `..`。成功退出码为 0，取消、输入结束或没有可登记项为 1，输入无效或写入失败为 2。如果提示审查已保存但导出失败，请沿用原项目参数，执行 `codex-flow report --format html --out NEW.html` 补导出当前进度。分享前检查历史证据。
 
@@ -58,7 +62,7 @@ Save the findings you have checked. Reopen the original receipt with `record FIL
 
 Since 1.13, a receipt-backed finish stores a SHA-256 fingerprint of the parsed receipt in local history. JSON indentation and object key order can change. Results, their order and all receipt fields must match. Every intervening event must belong to a start and finish pair for this receipt, and every remaining answer must still be in the suggested batch. A manual change, a reopen or an older save without a fingerprint leaves the earlier receipt read-only. Check the current files again before recording any finding manually.
 
-The fingerprint lets the tool compare inputs. It cannot authenticate the agent or detect source edits. Suggestions show up to six literal `path:line` or `path:start-end` references matching individual entries in the task’s read list. The tool opens no cited path and cannot tell whether the lines support the answer.
+The receipt fingerprint lets the tool compare inputs. It cannot authenticate the agent or detect source edits. Suggestions show up to six literal `path:line` or `path:start-end` references matching individual entries in the task’s read list. You decide whether the lines support the answer.
 
 **分次复核**　保存一部分后，在终端或看板用同一计划和进度重新打开原回执，即可跳过已登记项。自 1.13 起，工具会在对应的完成事件中记录回执内容指纹。回执字段和结果顺序必须一致，期间的进度变化只能来自这份回执，余下有回答的任务也必须仍在建议批次内。中途手动更改进度、重开任务或遇到没有指纹的旧记录，原回执都只能查看。指纹无法证明回答来源，也无法检测源码变化。
 
@@ -72,7 +76,7 @@ The browser sends the original bytes to the local server for validation. The boa
 
 ## Record verified findings
 
-1. Check an **Answered** result against the current files. Under **Your findings**, enter your own summary and evidence, one item per line. Both fields start blank. Select **Add a citation you checked** to append a suggested reference, or type the test command and exit code you actually checked.
+1. Open **Check cited lines** on an **Answered** result. Choose a file or drop it on the citation row to read the range locally in your tab. Only the filename can be matched. Check the directory and version yourself, and reselect after edits. The browser never sends this preview to the server. Click the reference to add it to your evidence or enter a test result. Write your own summary.
 2. Select **Next answer** or choose another task. Drafts stay in this tab across views and languages until you reload. For a partial draft, select **Add summary** or **Add evidence** to jump to the missing field. Leave both fields empty to skip an answer.
 3. Select **Preview findings**. Check the task IDs, notes and evidence that will appear in the handoff. Select an omitted answer’s ID to review it before saving. **Back to editing** changes nothing. The built-in practice example stops here.
 4. **Save and mark complete** records the selected tasks together. Continue with the next answer, **Open handoff** or **Export HTML**. Unselected tasks, errors and timeouts retain their previous status.
@@ -82,7 +86,7 @@ Saving records a start and finish event for each selected task. Their timestamps
 ## 批量验收
 
 1. 在本地看板打开「结果复核」，导入派发时保存的原始 JSON。导入只供查看，不改变进度。点「试用示例」可以演练到预览这一步。
-2. 对照验收条件和实际文件，自己写下总结与证据，每条证据独占一行。可用「添加已核对的引用」补充行号。点「下一份回答」继续。暂不验收的任务请将两栏都留空。
+2. 展开「核对引用行」，选择文件或拖到对应的引用行上，即可在当前标签页查看原文，不会将片段发往服务器。浏览器只能匹配文件名，请自行核对目录和版本，文件改变后需重新选择。点击行号才会添加证据。写下自己的结论，点「下一份回答」继续。暂不验收的任务请将两栏都留空。
 3. 点「预览验收记录」，检查即将保存的任务、总结和证据。点未纳入验收的任务 ID 可回到对应回答。点「保存并标记完成」后，可以接着复核下一份回答，也可直接「导出 HTML」。失败、超时和留空的任务维持原状。
 
 切换任务、页面或语言时，草稿保留在当前标签页内存中。重新加载网页会清除草稿，可以重新导入原回执继续。保存会重新校验原始回执、计划和进度版本，每项留下开始与完成两条事件，时间表示登记时间。所有记录一次写入，校验失败或出现并发写入冲突时整批不生效。

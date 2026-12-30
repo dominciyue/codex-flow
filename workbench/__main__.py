@@ -187,7 +187,8 @@ def parser():
         "record", "Review a read-only batch in the terminal and confirm findings together"
     )
     record.description = (
-        "Record checked findings for the current read-only batch. Enter skips a task. "
+        "Record checked findings for the current read-only batch. When citations appear, "
+        "type ?1 to inspect local lines under --root and @1 to cite them. Enter skips a task. "
         "At the preview, enter a number to revise, type save to confirm or press Enter to cancel. "
         "No model is called."
     )
@@ -494,7 +495,9 @@ def main(argv=None):
         elif a.cmd == "record":
             from .record import collect
 
-            return collect(a.plan, path, plan, s, display, a.file, a.language, a.handoff)
+            return collect(
+                a.plan, path, plan, s, display, a.file, a.language, a.handoff, root=a.root
+            )
         elif a.cmd in ("graph", "report"):
             if a.cmd == "graph":
                 text = graph.render(plan, s, format=a.format)

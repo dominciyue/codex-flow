@@ -8,7 +8,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from workbench import core, htmlreport, state
+from workbench import core, htmlreport, record, state, storage
 from workbench.__main__ import main
 
 
@@ -27,6 +27,16 @@ class RecordCliTests(unittest.TestCase):
 
     def write_receipt(self):
         self.file.write_text(json.dumps(self.receipt), encoding="utf-8")
+
+    def source(self, content):
+        path = self.root / "workbench/planner.py"
+        path.parent.mkdir(exist_ok=True)
+        path.write_bytes(content)
+        self.receipt["results"][0]["answer"] = (
+            "See workbench/planner.py:2-3 and workbench/planner.py:8"
+        )
+        self.write_receipt()
+        return path
 
     def run_session(self, responses, *args, result=0):
         with (
@@ -129,6 +139,116 @@ class RecordCliTests(unittest.TestCase):
         self.assertEqual(
             state.load(self.path, self.plan)["tasks"]["sources"]["status"], "pending"
         )
+
+    def test_view_selected_lines_before_entering_a_finding_without_copying_source(self):
+        path = self.source(b"\xef\xbb\xbfomit-this\r\nprivate\x1b[2J\r\nsave\r\nnot-this")
+        dest = self.root / "checked.html"
+        with patch("workbench.storage.read_regular", wraps=storage.read_regular) as read:
+            out = self.run_session(
+                ["?7", "?1", "Checked", "?2", "@2", "@1", "", "save"],
+                str(self.file),
+                "--lang",
+                "en",
+                "--handoff",
+                str(dest),
+            )
+        self.assertEqual(sum(call.args[0] == path for call in read.call_args_list), 3)
+        self.assertIn("Choose a listed number", out)
+        self.assertIn("2 | private\\x1b[2J", out)
+        self.assertIn("3 | save", out)
+        self.assertIn("Line count · 4", out)
+        for text in ("omit-this", "not-this", "\x1b"):
+            self.assertNotIn(text, out)
+        saved = state.load(self.path, self.plan)
+        self.assertEqual(saved["tasks"]["map"]["evidence"], ["workbench/planner.py:2-3"])
+        self.assertNotIn("private", str(saved))
+        self.assertNotIn("private", dest.read_text(encoding="utf-8"))
+
+    def test_citations_never_open_sources_by_default_or_confirm_on_preview(self):
+        path = self.source(b"before\nprivate\nend")
+        with patch("workbench.storage.read_regular", wraps=storage.read_regular) as read:
+            self.run_session(["Looked elsewhere", "@1", "", ""], str(self.file), result=1)
+        self.assertFalse(any(call.args[0] == path for call in read.call_args_list))
+        self.run_session(["?1", "", ""], str(self.file), result=1)
+        self.assertFalse(self.path.exists())
+
+    def test_preview_file_change_or_removal_aborts_entire_confirmation(self):
+        for remove in (False, True):
+            path = self.source(b"first\nline\nanother")
+
+            def change():
+                yield from ["?1", "Checked", "@1", "Second", "log:5"]
+                if remove:
+                    path.unlink()
+                else:
+                    path.write_bytes(b"changed\nline\nanother")
+                yield "save"
+
+            out = self.root / "result.html"
+            with (
+                self.subTest(remove=remove),
+                self.assertRaisesRegex(ValueError, "文件发生变化"),
+            ):
+                self.run_session(
+                    change(), str(self.file), "--lang", "zh", "--handoff", str(out)
+                )
+            self.assertFalse(self.path.exists())
+            self.assertFalse(out.exists())
+
+    def test_skipped_or_revised_task_drops_old_preview(self):
+        path = self.source(b"first\nline\nanother")
+
+        def revise():
+            yield from ["?1", "Old", "@1", "Second", "log:5", "1"]
+            path.unlink()
+            yield from ["", "save"]
+
+        self.run_session(revise(), str(self.file))
+        saved = state.load(self.path, self.plan)
+        self.assertEqual(saved["tasks"]["map"]["status"], "pending")
+        self.assertEqual(saved["tasks"]["sample"]["status"], "done")
+
+    def test_source_preview_restricts_files_and_ranges(self):
+        def show(name, location="1", declared=True):
+            return record._inspect(
+                self.root,
+                {"id": "map", "reads": [name] if declared else []},
+                name + ":" + location,
+                {},
+                lambda en, zh: en,
+            )
+
+        with patch("workbench.storage.read_regular", side_effect=AssertionError):
+            for name in (
+                "../foo",
+                "config/.env",
+                "secret.json",
+                "auth.json",
+                "src/pkey.pem",
+                ".workbench/plan.json",
+                "node_modules/a.txt",
+                "/absolute.txt",
+            ):
+                with self.subTest(name=name), self.assertRaises(ValueError):
+                    show(name)
+            with self.assertRaises(ValueError):
+                show("other.py", declared=False)
+        filename = self.root / "example.txt"
+        for content in (b"\x00", b"\xff", b"a" * 1_000_001):
+            filename.write_bytes(content)
+            with self.assertRaises(ValueError):
+                show(filename.name)
+        with redirect_stdout(io.StringIO()) as out:
+            filename.write_bytes(b"private\n" * 85)
+            self.assertFalse(show(filename.name, "1-81"))
+            self.assertFalse(show(filename.name, "86"))
+            filename.write_bytes(b"private" * 2000)
+            self.assertFalse(show(filename.name))
+            self.assertNotIn("private", out.getvalue())
+        alias = self.root / "alias.txt"
+        alias.hardlink_to(filename)
+        with self.assertRaises(ValueError):
+            show(alias.name)
 
     def test_handoff_matches_saved_snapshot_and_leaves_out_the_raw_receipt(self):
         handoff = self.root / "review 1.html"

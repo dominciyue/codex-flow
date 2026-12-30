@@ -73,6 +73,51 @@ async (board) => {
       const citation = control("citation").first();
       if (await citation.textContent() !== "workbench/planner.py:289-304")
         throw Error("Wrong citation or reference order");
+      const source = control("source-file").first();
+      const excerpt = page.locator(".review-excerpt").first();
+      const choose = async (name, text) => {
+        const [chooser] = await Promise.all([
+          page.waitForEvent("filechooser"), control("inspect").first().click(),
+        ]);
+        await chooser.setFiles({name, mimeType:"text/plain", buffer:Buffer.from(text)});
+      };
+      const outgoing = [];
+      const watch = request => outgoing.push(request.postData() || "");
+      page.on("request", watch);
+      await choose("another.py", "private-line");
+      await excerpt.filter({hasText:/named|同名文件/}).waitFor();
+      await choose("planner.py", "a\r\nb\r\n");
+      await excerpt.filter({hasText:/· 2$/}).waitFor();
+      await choose("planner.py", "a\0b");
+      await excerpt.filter({hasText:"UTF-8"}).waitFor();
+      const fixture = Array.from({length:305}, (_, i) => i === 288
+        ? "<b>private-line</b>\u202efake"
+        : "value-" + (i + 1)).join("\r\n");
+      await choose("planner.py", fixture);
+      await excerpt.locator("pre").waitFor();
+      const code = await excerpt.locator("pre").textContent();
+      if (!code.startsWith("289 | <b>private-line</b>\\u{202e}fake\n") ||
+          !code.endsWith("304 | value-304") || await excerpt.locator("b").count() ||
+          await control("note").inputValue() || await control("evidence").inputValue() ||
+          await source.inputValue() || outgoing.some(text => text.includes("private-line")))
+        throw Error("Source preview leaked text or selected the wrong lines");
+      page.off("request", watch);
+      await checkWidth();
+      await control("hide-lines").first().click();
+      if (await excerpt.textContent()) throw Error("Local preview was retained");
+      const imports = [];
+      const uploaded = request => { if (request.url().endsWith("/api/review")) imports.push(request.url()); };
+      page.on("request", uploaded);
+      await page.locator(".review-source").first().evaluate((node, text) => {
+        const transfer = new DataTransfer();
+        transfer.items.add(new File([text], "planner.py"));
+        node.dispatchEvent(new DragEvent("drop", {bubbles:true, cancelable:true, dataTransfer:transfer}));
+      }, fixture);
+      await excerpt.locator("pre").waitFor();
+      await control("hide-lines").first().click();
+      if (imports.length || await page.locator("#pageError").innerText())
+        throw Error("Source drop reached receipt import");
+      page.off("request", uploaded);
       await control("evidence").fill("Manual reference");
       await citation.click();
       if (await control("evidence").inputValue() !== "Manual reference\nworkbench/planner.py:289-304" ||

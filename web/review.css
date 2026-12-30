@@ -279,6 +279,41 @@
 .review-citations .review-help {
   margin: 5px 0 8px;
 }
+.review-source {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+}
+.review-source .review-citation {
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.review-citation::before {
+  content: "+";
+  color: var(--green);
+}
+.review-excerpt {
+  grid-column: 1 / -1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--muted);
+}
+.review-excerpt:not(:empty) {
+  padding: 8px 0;
+}
+.review-excerpt pre {
+  max-height: 18rem;
+  margin-bottom: 8px;
+  direction: ltr;
+}
+.review-hide-lines {
+  margin-left: 8px;
+}
 .review-citation {
   font-family: var(--mono);
   min-width: 0;

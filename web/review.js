@@ -29,8 +29,16 @@ window.FlowReview = (() => {
       exampleNote:
         "Practice only. You can preview your notes without changing progress.",
       evidenceHint: "File and line number, or a test command and exit code",
-      citations: "Add a citation you checked",
-      citationsHint: "These paths match the task’s read list. Check the lines yourself before adding them.",
+      citations: "Check cited lines",
+      citationsHint: "Choose a local copy to see the lines here. Only the filename can be matched. Check the folder and version yourself. Click a reference to add it as evidence.",
+      viewLines: "Choose file…",
+      addRef: "Add as evidence",
+      localOnly: "Local snapshot · stays in this tab. Reselect after edits.",
+      wrongFile: "Choose a file named",
+      badFile: "Choose a UTF-8 text file up to 1 MB.",
+      noLines: "Range outside file. Line count",
+      tooLong: "Long excerpt. Check it in your editor.",
+      hideLines: "Hide lines",
       draft: "Incomplete",
       ready: "Ready to review",
       previewNotes: "Preview findings",
@@ -89,8 +97,16 @@ window.FlowReview = (() => {
       evidence: "证据（每行一条）",
       exampleNote: "演练模式下可以预览复核记录，不会修改进度。",
       evidenceHint: "文件与行号，或测试命令及退出码",
-      citations: "添加已核对的引用",
-      citationsHint: "仅匹配了任务读取范围中的路径。请自行核实对应的行号和内容后再添加。",
+      citations: "核对引用行",
+      citationsHint: "选择本地文件即可在这里查看原文。浏览器只能匹配文件名，请核对目录和版本。确认后点击引用添加证据。",
+      viewLines: "选择文件…",
+      addRef: "添加为证据",
+      localOnly: "本地快照仅在当前标签页显示，修改文件后请重新选择。",
+      wrongFile: "请选择同名文件",
+      badFile: "请选择不超过 1 MB 的 UTF-8 文本文件。",
+      noLines: "行号超出文件范围，文件总行数",
+      tooLong: "片段过长，请在编辑器中核对。",
+      hideLines: "收起原文",
       draft: "待补充",
       ready: "待确认",
       previewNotes: "预览验收记录",
@@ -333,6 +349,83 @@ window.FlowReview = (() => {
     return field;
   }
 
+  // File contents stay in this view. Never add them to a draft or request.
+  function sourcePicker(ref, item, labels) {
+    const row = element("div", "review-source");
+    const input = element("input", "");
+    input.type = "file";
+    input.hidden = true;
+    input.dataset.review = "source-file";
+    const open = button("inspect", labels.viewLines, () => input.click());
+    open.setAttribute("aria-label", labels.viewLines + " " + ref);
+    item.setAttribute("aria-label", labels.addRef + " " + ref);
+    const output = element("div", "review-excerpt");
+    output.setAttribute("role", "status");
+    let version = 0;
+    const hide = button("hide-lines", labels.hideLines, () => {
+      version++;
+      output.replaceChildren();
+      open.focus({ preventScroll: true });
+    });
+    async function displayFile(file) {
+      if (!file) return;
+      const request = ++version;
+      output.replaceChildren();
+      const [path, range] = ref.split(":");
+      const name = path.split("/").pop();
+      const [start, end = start] = range.split("-").map(Number);
+      if (file.name !== name) {
+        output.textContent = labels.wrongFile + " · " + name;
+        return;
+      }
+      try {
+        if (file.size > 1000000) throw Error();
+        const bytes = await file.arrayBuffer();
+        if (request !== version || !row.isConnected) return;
+        const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+        if (text.includes("\0")) throw Error();
+        const lines = text ? text.replace(/\r\n?/g, "\n").split("\n") : [];
+        if (lines.at(-1) === "") lines.pop();
+        if (end > lines.length) {
+          output.textContent = labels.noLines + " · " + lines.length;
+          return;
+        }
+        if (end - start >= 80 || lines.slice(start - 1, end).join("").length > 12000) {
+          output.textContent = labels.tooLong;
+          return;
+        }
+        const excerpt = lines.slice(start - 1, end).map((line, i) =>
+          String(start + i) + " | " + line.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,
+            c => "\\u{" + c.codePointAt(0).toString(16) + "}"),
+        ).join("\n");
+        if (excerpt.length > 12000) {
+          output.textContent = labels.tooLong;
+          return;
+        }
+        const code = element("pre", "review-text", excerpt);
+        code.tabIndex = 0;
+        code.setAttribute("aria-label", ref);
+        output.append(code, element("small", "", labels.localOnly), hide);
+      } catch {
+        if (request === version) output.textContent = labels.badFile;
+      }
+    }
+    input.onchange = () => {
+      displayFile(input.files[0]);
+      input.value = "";
+    };
+    // A source dropped on a citation must never reach the receipt uploader.
+    row.ondragover = row.ondrop = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      row.closest(".flow-review")?.classList.remove("review-dragging");
+      if (event.type === "drop" && event.dataTransfer.files.length === 1)
+        displayFile(event.dataTransfer.files[0]);
+    };
+    row.append(item, open, input, output);
+    return row;
+  }
+
   function results(
     root,
     labels,
@@ -461,7 +554,7 @@ window.FlowReview = (() => {
         const refs = receipt.references?.[row.id] || [];
         if (refs.length) {
           const picker = element("details", "review-citations");
-          const list = element("div", "review-actions");
+          const list = element("div", "review-sources");
           for (const ref of refs) {
             const item = button("citation", ref, () => {
               proof.value = (proof.value.trimEnd() ? proof.value.trimEnd() + "\n" : "") + ref;
@@ -470,7 +563,7 @@ window.FlowReview = (() => {
               proof.scrollTop = proof.scrollHeight;
             });
             citations.set(ref, item);
-            list.append(item);
+            list.append(sourcePicker(ref, item, labels));
           }
           syncCitations();
           picker.append(

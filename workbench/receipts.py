@@ -4,13 +4,10 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import re
-import stat
-from contextlib import ExitStack
 from pathlib import Path
 
-from . import bootstrap, core, dispatch, planner, storage
+from . import core, dispatch, planner, storage
 
 _VERSION = 1
 _MAX_BYTES = 512 * 1024
@@ -140,14 +137,6 @@ def recorded_tasks(receipt: dict, snapshot: dict, batch: list[str]) -> list[str]
     return recorded if candidates.issubset(batch) else []
 
 
-def _destination(stack: ExitStack, path: Path) -> tuple[Path | str, int | None]:
-    # Pin the parent chain using the same link protections as project initialization.
-    path = path.absolute()
-    planner._path(path.name, "receipt", "dispatch")
-    parent = bootstrap._open_root(stack, path.parent)
-    return (path if parent is None else path.name), parent
-
-
 def check_destination(path: Path) -> None:
     """Catch invalid paths before dispatch. The actual write still uses exclusive creation."""
     planner._path(path.absolute().name, "receipt", "dispatch")
@@ -179,24 +168,8 @@ def _unique_object(pairs: list[tuple]) -> dict:
 
 
 def _read(path: Path) -> bytes:
-    with ExitStack() as stack:
-        name, parent = _destination(stack, path)
-        info = os.stat(name, dir_fd=parent, follow_symlinks=False)
-        if (
-            not stat.S_ISREG(info.st_mode)
-            or info.st_nlink != 1
-            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
-            or info.st_size > _MAX_BYTES
-        ):
-            raise ValueError("Expected a bounded regular receipt file without links.")
-        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
-        fd = os.open(name, flags, dir_fd=parent)
-        stack.callback(os.close, fd)
-        opened = os.fstat(fd)
-        if not os.path.samestat(info, opened) or opened.st_nlink != 1:
-            raise ValueError("Receipt file changed while opening.")
-        with os.fdopen(fd, "rb", closefd=False) as stream:
-            return stream.read(_MAX_BYTES + 1)
+    planner._path(path.absolute().name, "receipt", "dispatch")
+    return storage.read_regular(path, _MAX_BYTES)
 
 
 def load_bytes(raw: bytes, plan: dict, snapshot: dict) -> dict:

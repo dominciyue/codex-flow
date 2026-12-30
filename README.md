@@ -12,10 +12,10 @@ Python 3.11+ · No runtime dependencies · English and Chinese · MIT
 
 ## Review your changes
 
-Install [1.13.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.13.0) in a Python virtual environment. From the root of a trusted Git repo with uncommitted changes, run these two commands.
+Install [1.14.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.14.0) in a Python virtual environment. From the root of a trusted Git repo with uncommitted changes, run these two commands.
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.13.0/codex_flow_workbench-1.13.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.14.0/codex_flow_workbench-1.14.0-py3-none-any.whl
 codex-flow brief --changed
 ```
 
@@ -80,7 +80,7 @@ Open a project with recorded progress to see [the last activity and a shortcut b
 - **Reloaded while editing?** Choose **Resume draft** in the same tab. Recovery uses browser session storage tied to the running server and plan. Save a copy or export JSON before closing the tab or stopping the server.
 - **Several copies?** Open the plan menu at the top of the board. Saved copies start with a dot (·). Select one and choose **Copy CLI command** to see its next batch from the project folder. [`codex-flow plans`](docs/plans.md) lists all saved plans and their progress.
 - **Looking for a task?** Press **Ctrl+K** or **⌘K** on the board to jump to it.
-- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.13.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
+- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.14.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
 
 ## Work from the terminal
 
@@ -107,7 +107,7 @@ codex-flow record --handoff handoff.html
 
 Enter your finding and evidence for each ready read-only task. Press Enter to skip one. At the preview, type a number to revise, `save` to confirm or Enter to cancel. Choose a new HTML filename each time and inspect the history before sharing. For a task already in progress, use `codex-flow finish ID --note "..." --evidence "..."`.
 
-**Have a [dispatch receipt](docs/receipts.md#record-in-the-terminal)?** Run `codex-flow record .workbench/review-01.json --handoff handoff.html`. Check a suggested citation in the source before selecting it with `@1`. You can save just one answer and reopen the same receipt to review the rest, provided no unrelated progress intervenes and the remaining tasks are still eligible.
+**Have a [dispatch receipt](docs/receipts.md#record-in-the-terminal)?** Run `codex-flow record .workbench/review-01.json --handoff handoff.html`. Type `?1` to see the first cited lines, write your finding and use `@1` to cite them. If a file you viewed changes before confirmation, the batch stays unsaved. You can [try two passes offline](docs/share/review.md#try-a-review-offline) with the sample receipt.
 
 The summary waits for all three reviews. If a finding changes, `codex-flow reopen config --note "Entry point changed"` invalidates downstream results and keeps the event history. Stop running downstream tasks first.
 
@@ -141,7 +141,7 @@ To keep a result for later review, add `--save .workbench/review-01.json` to an 
 After checkout and Python setup, add this step to a read-only GitHub Actions job. Replace the path with a plan committed to your repository.
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.13.0
+- uses: dominciyue/codex-flow@v1.14.0
   with:
     plan: plans/review.json
 ```

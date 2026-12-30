@@ -1,4 +1,4 @@
-"""Publish a complete local file without replacing an existing entry."""
+"""Bounded local reads and exclusive publication through pinned parents."""
 
 from __future__ import annotations
 
@@ -6,8 +6,36 @@ from contextlib import ExitStack
 import os
 from pathlib import Path
 import secrets
+import stat
 
 from . import bootstrap
+
+
+def read_regular(path: Path, limit: int) -> bytes:
+    """Read a single regular file without following links in the path."""
+    path = path.absolute()
+    with ExitStack() as stack:
+        parent = bootstrap._open_root(stack, path.parent)
+        name = path if parent is None else path.name
+        info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_nlink != 1
+            or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT
+            or info.st_size > limit
+        ):
+            raise ValueError("Expected a bounded regular file without links.")
+        flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_NONBLOCK", 0)
+        fd = os.open(name, flags, dir_fd=parent)
+        stack.callback(os.close, fd)
+        opened = os.fstat(fd)
+        if not os.path.samestat(info, opened) or opened.st_nlink != 1:
+            raise ValueError("File changed while opening.")
+        with os.fdopen(fd, "rb", closefd=False) as stream:
+            data = stream.read(limit + 1)
+        if len(data) > limit:
+            raise ValueError("File too large.")
+        return data
 
 
 def check_new(path: Path, exists_message: str) -> None:

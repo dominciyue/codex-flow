@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 import sys
 
-from . import core, htmlreport, nextstep, planner, receipts, state, storage
+from . import contextpack, core, htmlreport, nextstep, planner, receipts, state, storage
+
+_SOURCE_LIMIT = 1_000_000
 
 
 def _literal(text: str) -> str:
@@ -14,7 +17,48 @@ def _literal(text: str) -> str:
     return "".join(c if c.isprintable() else ascii(c)[1:-1] for c in text)
 
 
-def _prompt(task, answer, upstream, tr):
+def _inspect(root, task, ref, checked, tr):
+    """Show exactly the requested lines from a declared file, never a directory."""
+    name, location = ref.rsplit(":", 1)
+    first, _, last = location.partition("-")
+    start, end = int(first), int(last or first)
+    if name not in task["reads"] or start < 1 or end < start:
+        raise ValueError("Invalid reference")
+    planner._path(name, "reads", task["id"])
+    parts = name.split("/")
+    if any(
+        part.startswith(".") or contextpack._excluded(Path(part), preview=True)
+        for part in parts
+    ):
+        raise ValueError("Excluded file")
+    path = root.joinpath(*parts)
+    raw = storage.read_regular(path, _SOURCE_LIMIT)
+    if b"\0" in raw:
+        raise ValueError("Binary file")
+    # Count only actual file line breaks. Unicode controls must not shift line numbers.
+    text = raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+    lines = text.removesuffix("\n").split("\n") if text else []
+    if end > len(lines):
+        print(
+            tr("Range outside file. Line count", "行号超出文件范围，文件总行数"),
+            "·",
+            len(lines),
+        )
+        return False
+    if end - start >= 80 or sum(len(line) for line in lines[start - 1 : end]) > 12000:
+        print(tr("Long excerpt. Check it in your editor.", "片段过长，请在编辑器中核对。"))
+        return False
+    excerpt = [_literal(line) for line in lines[start - 1 : end]]
+    if sum(map(len, excerpt)) > 12000:
+        raise ValueError("Long excerpt")
+    print(tr("Local file", "本地文件"), "·", _literal(ref))
+    for number, line in enumerate(excerpt, start):
+        print(f"  {number:>5} | {line}")
+    checked.setdefault(path, hashlib.sha256(raw).digest())
+    return True
+
+
+def _prompt(task, answer, upstream, tr, root, checked):
     print(f"\n{task['id']} · {_literal(task['title'])}")
     print(_literal(task["objective"]))
     if task["reads"]:
@@ -33,19 +77,43 @@ def _prompt(task, answer, upstream, tr):
         print(tr("Returned text · verify independently", "原始回答 · 请独立核实"))
         for line in answer.splitlines():
             print("  |", _literal(line))
-    note = input(tr("Your finding (Enter to skip) > ", "你的结论（回车跳过）> ")).strip()
-    if not note:
-        return None
     refs = receipts.references(task, answer) if answer is not None else []
     if refs:
         print(
             tr(
-                "Citations from the answer · use only after checking the lines yourself",
-                "回答中的引用 · 请核对原文后再选用",
+                "Type ?1 to view local lines before writing. Use @1 as evidence only after checking.",
+                "输入 ?1 查看本地原文，核实后可在证据栏输入 @1 选用。",
             )
         )
         for i, ref in enumerate(refs, 1):
-            print(f"  @{i}  {ref}")
+            print(f"  ?{i}  @{i}  {ref}")
+    keys = {str(i): ref for i, ref in enumerate(refs, 1)}
+    unavailable = set()
+
+    def ask(prompt):
+        while True:
+            value = input(prompt).strip()
+            if not (refs and value.startswith("?") and value[1:].isdigit()):
+                return value
+            ref = keys.get(value[1:])
+            if ref is None:
+                print(tr("Choose a listed number.", "请选择已列出的编号。"))
+                continue
+            unavailable.add(ref)
+            try:
+                if _inspect(root, task, ref, checked, tr):
+                    unavailable.discard(ref)
+            except (OSError, ValueError):
+                print(
+                    tr(
+                        "Cannot preview this file. Check it in your editor.",
+                        "无法预览此文件，请在编辑器中核对。",
+                    )
+                )
+
+    note = ask(tr("Your finding (Enter to skip) > ", "你的结论（回车跳过）> "))
+    if not note:
+        return None
     while True:
         prompt = (
             tr(
@@ -55,10 +123,10 @@ def _prompt(task, answer, upstream, tr):
             if refs
             else tr("Evidence (file:line or test result) > ", "证据（文件行号或测试结果）> ")
         )
-        evidence = input(prompt).strip()
+        evidence = ask(prompt)
         if evidence.startswith("@") and evidence[1:].isdigit():
-            by_key = {f"@{i}": ref for i, ref in enumerate(refs, 1)}
-            if evidence not in by_key:
+            ref = keys.get(evidence[1:])
+            if not ref or ref in unavailable:
                 print(
                     tr(
                         "Choose a listed reference or enter your own.",
@@ -66,7 +134,7 @@ def _prompt(task, answer, upstream, tr):
                     )
                 )
                 continue
-            evidence = by_key[evidence]
+            evidence = ref
         break
     if not evidence:
         print(tr("Skipped · missing evidence.", "缺少证据，已跳过本项。"))
@@ -78,10 +146,11 @@ def _prompt(task, answer, upstream, tr):
     return {"id": task["id"], "note": note, "evidence": [evidence]}
 
 
-def _decide(tasks, answers, upstream, tr):
+def _decide(tasks, answers, upstream, tr, root, checked):
     def ask(i):
         task = tasks[i]
-        return _prompt(task, answers.get(task["id"]), upstream, tr)
+        checked[task["id"]] = {}
+        return _prompt(task, answers.get(task["id"]), upstream, tr, root, checked[task["id"]])
 
     choices = [ask(i) for i in range(len(tasks))]
     while any(choices):
@@ -120,6 +189,8 @@ def collect(
     file: Path | None,
     language: str | None,
     handoff: Path | None = None,
+    *,
+    root: Path,
 ) -> int:
     """Prompt only for this batch. Recheck the inputs before the single state write."""
     zh = core.locale_for(plan, language) == "zh"
@@ -185,13 +256,14 @@ def collect(
         )
     print(
         tr(
-            "Check each finding against the current files. Source changes are not detected.",
-            "请对照当前文件核实每条结论。工具不会检测源码是否已变化。",
+            "Check each finding yourself. Only files viewed with ? are rechecked before saving.",
+            "请独立核实结论，保存前只会复查用 ? 查看过的文件。",
         )
     )
     tasks = [core.get_task(display, tid) for tid in ids]
+    checked = {}
     try:
-        records = _decide(tasks, answers, snapshot["tasks"], tr)
+        records = _decide(tasks, answers, snapshot["tasks"], tr, root, checked)
     except EOFError:
         records = []
     if not records:
@@ -206,6 +278,23 @@ def collect(
                 tr("Receipt changed. Review it again.", "回执已更改，请重新复核。")
             )
         receipts.check_records(fresh, records)
+    for record in records:
+        for source, digest in checked[record["id"]].items():
+            try:
+                current_digest = hashlib.sha256(
+                    storage.read_regular(source, _SOURCE_LIMIT)
+                ).digest()
+            except (OSError, ValueError):
+                current_digest = None
+            if current_digest != digest:
+                raise ValueError(
+                    tr(
+                        "Viewed file changed or unavailable. Nothing saved.",
+                        "已查看的文件发生变化或无法读取，本批未保存。",
+                    )
+                    + " · "
+                    + _literal(str(source.relative_to(root)))
+                )
     saved = state.save_reviews(
         path,
         plan,

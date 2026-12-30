@@ -49,10 +49,21 @@ async (home) => {
       await page.locator("#language").click();
       check(await page.locator("#shared").isChecked() && page.url().includes("view=6.1.plan-test"), "Inline state lost");
       await page.locator("#language").click();
-      await page.locator(".local summary").click();
+      await page.locator(".feedback summary").click();
+      await page.locator("#copy-feedback").click();
+      const contextText = await page.evaluate(() => navigator.clipboard.readText());
+      const publicURL = await page.locator('link[rel="canonical"]').getAttribute("href");
+      check(contextText === (await page.locator("#feedback-state").textContent()) +
+        "\n" + publicURL + "?view=6.1.plan-test#workflow", "Feedback missed the selected public example");
+      check((await page.locator(".brief-feedback").getAttribute("href")).endsWith("/discussions/1"), "Feedback destination");
+      await fits();
+      await page.locator(".local:not(.feedback) summary").click();
       await page.locator("#copy-local").click();
       await page.waitForFunction(async () => (await navigator.clipboard.readText()).includes("brief --batch --plan flow-demo.json"));
       const reopen = page.locator("#reopen");
+      const links = await page.locator("#case-results a").evaluateAll(nodes => nodes.map(a => a.href));
+      check(links.length === 3 && links.every(link => link.includes("/blob/7e95c03") &&
+        link.includes("#L")), "Case citations must open the reviewed revision");
       const label = await reopen.textContent();
       await reopen.click();
       const statuses = await page.locator("[data-review]").evaluateAll(rows => rows.map(row => row.dataset.status));

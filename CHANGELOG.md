@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.14.0
+
+- Type `?1` in `codex-flow record FILE` to read cited lines before writing your finding. Use `@1` to cite them. Changes to files inspected for retained findings stop the save. [Try it with the sample receipt](docs/share/review.md).
+- Choose a local file in **Review** to inspect cited lines in your browser. The file stays in the tab. You decide which references to add.
+- Open the [case study](https://dominciyue.github.io/codex-flow/#case) at the exact lines reviewed. Copy a reproducible example from the planner to include in feedback.
+
 ## 1.13.0
 
 - Save one checked answer and resume the rest from the same receipt in the terminal or on the board. Unrelated progress, a reopened task or a changed answer prevents reuse.
