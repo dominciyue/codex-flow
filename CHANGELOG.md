@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.21.0
 
 - [Decide during review](docs/findings.md). In the board preview or at the `record --triage` prompt, choose a decision for a merged issue and give a reason. Save once to include it in the first handoff. Leaving it undecided preserves the existing workflow.
 - If progress changes in another window, the preview becomes read-only so you can copy your reasons. After an HTML export failure, the suggested `report --revision` command checks the saved revision before retrying.
