@@ -110,6 +110,102 @@ class RecordReviewsTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.project.handle("preview-reviews", dict(self.options, records=records))
 
+    def test_one_decision_covers_both_sources_in_the_same_write(self):
+        claim = dict(title="Retry", citation=1, impact="high", signal="refuted")
+        rows = [
+            dict(self.first, finding=claim),
+            dict(self.second, finding=dict(claim, signal="confirmed", citation=2)),
+        ]
+        args = dict(self.options, records=rows)
+        preview = self.project.handle("preview-reviews", args)
+        decision = dict(finding="F5", verdict="now", reason="Second trace reproduced the retry")
+        fields = dict(preview_key=preview["preview_key"], decisions=[decision])
+        updated = self.project.handle("preview-reviews", {**args, **fields})
+        (issue,) = updated["findings"]
+        self.assertEqual((issue["suggestion"], issue["verdict"]), ("verify", "now"))
+        self.assertEqual(issue["decision"]["revision"], 7)
+        self.assertFalse(self.path.exists())
+        with patch("workbench.state._write_snapshot", wraps=state._write_snapshot) as write:
+            saved = self.record(*rows, **fields)
+            write.assert_called_once()
+        self.assertEqual(saved["recorded"], ["map", "sample"])
+        self.assertIsNone(issue.pop("previous_decision"))
+        self.assertEqual(saved["findings"], [issue])
+        history = state.load(self.path, self.plan)["history"]
+        self.assertEqual([e["action"] for e in history[4:]], ["finding", "finding", "decide"])
+        self.assertNotIn(fields["preview_key"], self.path.read_text("utf-8"))
+        self.assertIn(decision["reason"], saved["report"])
+        html = self.project.handle("html-report", dict(self.options, revision=7))["html"]
+        self.assertIn(decision["reason"], html)
+
+    def test_decisions_are_bound_to_exact_records_and_cannot_partially_apply(self):
+        claim = dict(title="Retry", citation=1, impact="high", signal="confirmed")
+        other = dict(claim, title="Totals", signal="uncertain")
+        rows = [dict(self.first, finding=claim), dict(self.second, finding=other)]
+        args = dict(self.options, records=rows)
+        key = self.project.handle("preview-reviews", args)["preview_key"]
+        first = dict(finding="F5", verdict="now", reason="Reproduced")
+        second = dict(finding="F6", verdict="verify", reason="Need a second trace")
+        for bad in (
+            None,
+            {},
+            [None],
+            [first, first],
+            [first, dict(second, finding="F9")],
+            [first, dict(second, finding=[])],
+            [first, dict(second, verdict="later")],
+            [first, dict(second, verdict="other")],
+            [first, dict(second, task="map")],
+            [first, dict(second, reason=" ")],
+            [first, dict(second, reason="a\nb")],
+            [first, dict(second, reason="x" * 501)],
+        ):
+            for op in ("preview-reviews", "record-reviews"):
+                with self.subTest(op=op, decisions=bad), self.assertRaises(ValueError):
+                    self.project.handle(op, dict(args, decisions=bad, preview_key=key))
+                self.assertFalse(self.path.exists())
+        for changed in (
+            list(reversed(rows)),
+            [dict(rows[0], evidence=["new:1"]), rows[1]],
+            [dict(rows[0], finding=dict(claim, title="Different claim")), rows[1]],
+        ):
+            with self.assertRaisesRegex(ValueError, "重新预览"):
+                self.record(*changed, decisions=[first], preview_key=key)
+        with self.assertRaisesRegex(ValueError, "重新预览"):
+            self.record(*rows, decisions=[first])
+        self.assertFalse(self.path.exists())
+        saved = self.record(*rows, decisions=[first, second], preview_key=key)
+        self.assertEqual(saved["state"]["revision"], 8)
+        self.assertEqual([r["decision"]["revision"] for r in saved["findings"]], [7, 8])
+
+    def test_deciding_on_a_resumed_receipt_replaces_only_the_affected_decision(self):
+        claim = dict(title="Retry", citation=1, impact="high", signal="confirmed")
+        first = dict(self.first, finding=claim)
+        preview = self.project.handle("preview-reviews", dict(self.options, records=[first]))
+        old = dict(finding="F3", verdict="now", reason="Two requests")
+        self.record(first, preview_key=preview["preview_key"], decisions=[old])
+        before = self.path.read_bytes()
+        unrelated = dict(self.second, finding=dict(claim, title="Other"))
+        opts = dict(self.options, revision=4, records=[unrelated])
+        preview = self.project.handle("preview-reviews", opts)
+        new = dict(finding="F3", verdict="skip", reason="Only one charge")
+        with self.assertRaisesRegex(ValueError, "本次复核"):
+            self.record(
+                unrelated, revision=4, decisions=[new], preview_key=preview["preview_key"]
+            )
+        second = dict(self.second, finding=dict(claim, signal="refuted"))
+        opts["records"] = [second]
+        preview = self.project.handle("preview-reviews", opts)
+        self.assertEqual(preview["findings"][0]["previous_decision"]["reason"], old["reason"])
+        self.assertEqual(before, self.path.read_bytes())
+        result = self.record(
+            second, revision=4, decisions=[new], preview_key=preview["preview_key"]
+        )
+        self.assertEqual(result["recorded"], ["map", "sample"])
+        self.assertEqual(result["findings"][0]["decision"]["reason"], new["reason"])
+        self.assertEqual(result["state"]["history"][3]["note"], old["reason"])
+        self.assertEqual(result["state"]["revision"], 8)
+
     def test_bad_assessment_cannot_commit_any_completions(self):
         good = dict(title="Missing test", citation=1, impact="high", signal="confirmed")
         for invalid in (
@@ -286,6 +382,18 @@ class RecordReviewsTests(unittest.TestCase):
         before = self.path.read_bytes()
         with self.assertRaisesRegex(ValueError, "状态版本冲突"):
             state.save_reviews(self.path, self.plan, original, [self.first, self.second])
+        row = dict(
+            self.first,
+            finding=dict(title="Retry", citation=1, impact="high", signal="confirmed"),
+        )
+        with self.assertRaisesRegex(ValueError, "状态版本冲突"):
+            state.save_reviews(
+                self.path,
+                self.plan,
+                original,
+                [row],
+                decisions=[dict(finding="F3", verdict="now", reason="Reproduced")],
+            )
         self.assertEqual(before, self.path.read_bytes())
         with self.assertRaises(ValueError):
             state.save(

@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
+import secrets
 import sys
 import subprocess
 from .messages import diagnostic
@@ -20,6 +21,7 @@ from . import (
     doctor,
     nextstep,
     catalog,
+    cli_hints,
     htmlreport,
     graph,
     findings,
@@ -66,7 +68,7 @@ def parser():
         "plans", help="Find the main plan and dashboard copies in this project"
     )
     plans.add_argument("--root", type=_project_root, default=Path.cwd())
-    plans.add_argument("--language", "--lang", choices=("en", "zh"), default="en")
+    plans.add_argument("--language", "--lang", choices=("en", "zh"))
     plans.add_argument("--json", action="store_true")
     diag = sub.add_parser("doctor", help="Check local setup and project readiness offline")
     diag.add_argument("--root", type=_project_root, default=Path.cwd())
@@ -132,7 +134,8 @@ def parser():
     fmt.add_argument("--json", action="store_true", help="Include all six wave schedules")
     fmt.add_argument("--format", choices=("text", "json", "html"), help="Output format")
     limits.add_argument("--out", type=Path, help="New file (defaults to HTML with --out)")
-    project("status", "Show ready tasks, waits and state revision")
+    status = project("status", "Show ready tasks, waits and state revision")
+    status.add_argument("--language", "--lang", choices=("en", "zh"))
     recommendation = project("next", "Show what to do next without changing any tasks")
     recommendation.add_argument("--language", "--lang", choices=["en", "zh"])
     recommendation.add_argument("--json", action="store_true")
@@ -169,6 +172,7 @@ def parser():
     ]:
         c = project(verb, desc)
         c.add_argument("id")
+        c.add_argument("--language", "--lang", choices=("en", "zh"))
         c.add_argument("--note", required=verb in ("finish", "block", "reopen"), default="")
         if verb == "finish":
             c.add_argument(
@@ -209,6 +213,9 @@ def parser():
         cmd.add_argument("--language", "--lang", choices=("en", "zh"))
         cmd.add_argument("--json", action="store_true")
     report = project("report", "Export a Markdown or standalone HTML handoff")
+    report.add_argument(
+        "--revision", type=int, help="Export only if this revision is still current"
+    )
     report.add_argument("--out", type=Path, help="New file (default: stdout)")
     report.add_argument("--format", choices=("markdown", "html"), default="markdown")
     report.add_argument("--language", "--lang", choices=("en", "zh"))
@@ -245,7 +252,7 @@ def parser():
     record.add_argument(
         "--triage",
         action="store_true",
-        help="Optionally assess one issue per review and preview merged suggestions before saving",
+        help="Assess one issue per review. At preview, type an issue ID to add a decision and reason before saving",
     )
     record.add_argument(
         "--handoff",
@@ -352,6 +359,42 @@ def _dispatch_tasks(plan, snapshot, requested, *, language=None, display=None):
     return requested or available
 
 
+def _init_conflict(args, exc):
+    """Give a non-destructive route to a new, board-discoverable review."""
+    zh = args.language == "zh"
+    name = Path(exc.filename or str(exc)).name
+    if name == args.output.with_suffix(".state.json.lock").name:
+        return (
+            "进度文件已锁定。请检查是否另有写入操作，结束后重试。"
+            if zh
+            else "Progress is locked. Check for an active writer and retry when it finishes."
+        )
+    text = (
+        "计划或进度文件已存在，原文件未改动。"
+        if zh
+        else "A plan or saved progress already exists. Existing files were left intact."
+    )
+    resume = cli_hints.command("plans", root=args.root, language=args.language)
+    action = "init --changed" if args.changed else "init"
+    if args.max_parallel != 3:
+        action += f" --max-parallel {args.max_parallel}"
+    action += f" --output .workbench/plans/{secrets.token_hex(8)}.json"
+    fresh = cli_hints.command(action, root=args.root, language=args.language)
+    if not fresh:
+        return text + (
+            " 请沿用原来的 --root，用 --output 指定新计划文件。"
+            if zh
+            else " Keep the same --root and choose a new filename with --output."
+        )
+    return "\n".join(
+        [
+            text,
+            ("查看已有计划" if zh else "List project plans") + f"\n  {resume}",
+            ("另开一次审查" if zh else "Start a separate review") + f"\n  {fresh}",
+        ]
+    )
+
+
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     a = parser().parse_args(args or ["serve", "--port", "0", "--open"])
@@ -368,8 +411,8 @@ def main(argv=None):
     if a.cmd == "serve":
         a.setup_root = a.root if a.plan is None and a.state is None else None
     if a.cmd == "plans":
-        result = catalog.list_plans(a.root, language=a.language)
-        output(result if a.json else catalog.render(result, language=a.language))
+        result = catalog.list_plans(a.root, language=a.language or "en")
+        output(result if a.json else catalog.render(result, language=a.language, root=a.root))
         return 0
     if a.cmd == "doctor":
         result = doctor.diagnose(a.root, require_dispatch=a.require_dispatch)
@@ -429,7 +472,10 @@ def main(argv=None):
         if a.preview:
             output(bootstrap.generate(a.root, **opts))
         else:
-            plan = bootstrap.init_plan(a.root, a.output, **opts)
+            try:
+                plan = bootstrap.init_plan(a.root, a.output, **opts)
+            except FileExistsError as exc:
+                raise FileExistsError(_init_conflict(a, exc)) from exc
             summary = dict(
                 plan=str(a.root / a.output),
                 tasks=len(plan["tasks"]),
@@ -437,6 +483,11 @@ def main(argv=None):
             )
             if a.changed:
                 summary["goal"] = plan["goal"]
+            if a.root.absolute() != Path.cwd() or a.output != Path(".workbench/plan.json"):
+                path = a.root / a.output if a.root.absolute() != Path.cwd() else a.output
+                command = cli_hints.command("next", root=a.root, plan=path)
+                if command:
+                    summary["next_command"] = command
             output(summary)
     elif a.cmd == "serve":
         from .server import serve
@@ -484,7 +535,18 @@ def main(argv=None):
             }
         )
     else:
-        plan = core.read_plan(a.plan)
+        try:
+            plan = core.read_plan(a.plan)
+        except FileNotFoundError as exc:
+            if a.plan.is_absolute() or a.root.absolute() == Path.cwd():
+                raise
+            raise FileNotFoundError(
+                "未找到计划。--plan 和 --state 的相对路径从当前工作目录解析。"
+                "请使用完整路径，或省略 --plan 以选择 --root 下的默认计划。"
+                if getattr(a, "language", None) == "zh"
+                else "Plan not found. Relative --plan and --state paths start in the current "
+                "working directory. Use absolute paths or omit --plan for the default plan in --root."
+            ) from exc
         if a.cmd == "check":
             output(planner.analyze(plan))
             return 0
@@ -520,9 +582,29 @@ def main(argv=None):
             return 0
         path = a.state or core.default_state(a.plan, a.root)
         s = state.load(path, plan)
+        if (
+            a.cmd in ("finding", "decide", "report")
+            and a.revision is not None
+            and a.revision != s["revision"]
+        ):
+            raise ValueError("状态版本冲突")
         display = plan
         if (
-            a.cmd in ("next", "brief", "dispatch", "bundle", "report", "record")
+            a.cmd
+            in (
+                "next",
+                "brief",
+                "dispatch",
+                "bundle",
+                "report",
+                "record",
+                "status",
+                "start",
+                "finish",
+                "block",
+                "retry",
+                "reopen",
+            )
             and a.language == "en"
             and a.plan.resolve() == core.DEFAULT
         ):
@@ -576,8 +658,6 @@ def main(argv=None):
             output(str(a.out))
         elif a.cmd in ("finding", "decide", "findings"):
             if a.cmd != "findings":
-                if a.revision is not None and a.revision != s["revision"]:
-                    raise ValueError("状态版本冲突")
                 if a.cmd == "finding":
                     if a.id not in s["tasks"]:
                         raise ValueError("任务不存在")
@@ -685,7 +765,8 @@ def main(argv=None):
                 )
                 state.save(path, plan, updated, s["revision"])
                 s = updated
-            output(dict(revision=s["revision"], **core.schedule(plan, s)))
+            schedule = core.schedule(plan, s, language=a.language, display=display)
+            output(dict(revision=s["revision"], **schedule))
     return 0
 
 

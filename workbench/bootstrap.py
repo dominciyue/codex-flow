@@ -29,6 +29,15 @@ _SOURCE = set(
     hpp hh cs rb php swift kt kts scala dart lua ex exs fs clj erl hs sh
 """.split()
 )
+_WEB_SOURCE = {".css", ".scss", ".sass", ".less"}
+_GENERATED = re.compile(r"\.(min|bundle|generated|gen|g|pb|d)\.")
+_LOCAL_JSON = re.compile(
+    r"(^|[-._ /])(lock|state|receipts?|sessions?|cookies?|review|replies|reply|"
+    r"answers?|login|accounts?|oauth2|keyring|kubeconfig|keystore)([-._ /]|$)"
+)
+_OUTPUT_JSON = re.compile(
+    r"(?:outputs?|reports?|results?|test-results?|coverage(?:-final|-summary)?)\.json"
+)
 _CONFIG = set(
     """
     pyproject.toml setup.py setup.cfg requirements.txt pipfile tox.ini pytest.ini
@@ -134,13 +143,21 @@ def _open_root(stack: ExitStack, root: Path) -> int | None:
     return fd
 
 
-def _category(path: Path) -> str | None:
+def _category(path: Path, *, changed: bool = False) -> str | None:
     name = path.name.casefold()
     if name in _CONFIG or name.endswith((".csproj", ".fsproj")):
         return "config"
-    if path.suffix[1:].casefold() not in _SOURCE:
+    suffix = path.suffix.casefold()
+    if changed and suffix in {".md", ".mdx", ".rst"}:
+        return "config"
+    if _GENERATED.search(name):
         return None
-    if re.search(r"\.(min|bundle|generated|gen|g|pb|d)\.", name):
+    if changed and suffix == ".json":
+        # Skip common lockfiles, session data and review outputs at any depth.
+        if _LOCAL_JSON.search(path.as_posix().casefold()) or _OUTPUT_JSON.fullmatch(name):
+            return None
+        return "config"
+    if suffix[1:] not in _SOURCE and not (changed and suffix in _WEB_SOURCE):
         return None
     if re.fullmatch(r"(vite|webpack|jest|vitest|eslint|rollup|playwright)\.config\.\w+", name):
         return "config"
@@ -200,9 +217,7 @@ def _files(root: Path, selected: set[str] | None = None) -> Iterator[tuple[str, 
                     continue
                 if selected is not None and rel.as_posix() not in selected:
                     continue
-                kind = _category(rel)
-                if selected is not None and rel.suffix.casefold() in {".md", ".mdx", ".rst"}:
-                    kind = "config"
+                kind = _category(rel, changed=selected is not None)
                 if not kind:
                     continue
                 info = os.stat(
@@ -490,15 +505,15 @@ def init_plan(
                 raise ValueError("destination parent must be a real directory") from exc
         name = parent / dest.name if fd is None else dest.name
         flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-        if expected_plan is not None or changed:
-            # Serialize with state.save, including writers in another process.
-            state_name = dest.with_suffix(".state.json").name
-            lock_name = state_name + ".lock"
-            lock = parent / lock_name if fd is None else lock_name
-            _require_absent(parent, fd, lock_name)
-            os.close(os.open(lock, flags, 0o600, dir_fd=fd))
-            stack.callback(os.unlink, lock, dir_fd=fd)
-            _require_absent(parent, fd, state_name)
+        # A matching plan fingerprint can otherwise silently adopt orphaned evidence.
+        # Serialize every initialization with state.save, including ordinary CLI init.
+        state_name = dest.with_suffix(".state.json").name
+        lock_name = state_name + ".lock"
+        lock = parent / lock_name if fd is None else lock_name
+        _require_absent(parent, fd, lock_name)
+        os.close(os.open(lock, flags, 0o600, dir_fd=fd))
+        stack.callback(os.unlink, lock, dir_fd=fd)
+        _require_absent(parent, fd, state_name)
         # The Windows CRT may follow a dangling final symlink even with O_EXCL.
         _require_absent(parent, fd, dest.name)
         output = os.open(name, flags, 0o600, dir_fd=fd)

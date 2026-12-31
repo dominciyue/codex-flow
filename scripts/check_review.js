@@ -185,6 +185,14 @@ async (board) => {
       if (await page.locator("[data-unreviewed]").count()) throw Error("Timeout shown as reviewable");
       if (await page.locator("#confirmReviews").count() || await page.locator(".review-entry").count() !== 2)
         throw Error("Practice must be preview-only");
+      const decision = merged.locator("[data-review-decision]");
+      if (await decision.inputValue() !== "") throw Error("A decision was preselected");
+      await decision.selectOption("verify");
+      await merged.locator("[data-review-reason]").fill("Compare both traces");
+      await checkWidth();
+      await decision.selectOption("");
+      if (await merged.locator("[data-review-reason]").isVisible())
+        throw Error("Clearing a decision left its reason visible");
       if (await page.locator(".review-entry strong").count() || await page.locator(".review-entry li").count() !== 3)
         throw Error("Incorrect evidence or unsafe preview");
       await checkWidth();
@@ -238,6 +246,9 @@ async (board) => {
         throw Error("A language switch changed this review");
       await control("preview-notes").click();
       await page.locator(".review-proposal").filter({hasText:locale === "zh" ? "证据不足" : "Evidence incomplete"}).waitFor({timeout:5000});
+      if (await page.locator("[data-review-decision] option").count() !== 3 ||
+          await page.locator('[data-review-decision] option:is([value=now],[value=later])').count())
+        throw Error("Uncertain evidence offered a fix");
       await page.keyboard.press("Escape");
     }
     const refreshWith = async json => {

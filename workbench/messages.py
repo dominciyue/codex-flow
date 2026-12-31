@@ -35,6 +35,8 @@ _EN = {
     "状态任务与计划不匹配": "The task IDs in the state and plan differ.",
     "状态版本冲突": "The state has changed. Refresh and retry.",
     "复核记录无效": "Choose distinct answered tasks and supply your own summary and evidence.",
+    "请为本次复核涉及的每个问题至多提交一个决定": "Choose at most one decision per issue in this review.",
+    "复核内容已变化，请重新预览后再决定": "Review details changed. Preview the evidence again before deciding.",
     "回执已过期，无法批量验收": "This receipt is outdated. Check the latest progress on the board.",
     "该计划已更新，请刷新后检查最新状态": "The plan has changed. Refresh before trying again.",
     "工作台已更换，请刷新并核对当前计划": "The workspace changed. Refresh and check the current plan before continuing.",

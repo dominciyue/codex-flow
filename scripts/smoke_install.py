@@ -130,6 +130,23 @@ def smoke(wheel: Path, folder: Path):
     assert f"{first} · done" in cli("graph")
     assert "app.py:1" not in cli("graph")
 
+    # The first exported handoff must already contain the decision, without a
+    # second CLI invocation to update the issue or regenerate the HTML.
+    selected = ["--plan", str(plan), "--state", "trial.state.json", "--lang", "en"]
+    reason = "The test covers the existing behavior."
+    result = run(
+        "codex-flow",
+        "record",
+        "--triage",
+        "--handoff",
+        "trial.html",
+        *selected,
+        data="Checked\napp.py:1\n3\n2\nCoverage gap\n\nF3\n4\n" + reason + "\nsave\n",
+    )
+    assert "Decisions saved" in result
+    assert reason in (project / "trial.html").read_text(encoding="utf-8")
+    assert json.loads(cli("findings", "--json", *selected))["revision"] == 4
+
     requests = [
         dict(id=1, method="initialize", params={"protocolVersion": "2025-11-25"}),
         dict(method="notifications/initialized"),

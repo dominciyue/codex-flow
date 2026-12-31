@@ -4,8 +4,9 @@ import io
 import json
 import tempfile
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
+from contextlib import chdir, redirect_stderr, redirect_stdout
 from pathlib import Path
+import shlex
 from unittest.mock import patch
 
 from workbench import core, findings, htmlreport, record, state, storage
@@ -167,6 +168,79 @@ class RecordCliTests(unittest.TestCase):
         saved = state.load(self.path, self.plan)
         self.assertEqual(saved["revision"], 6)
         self.assertEqual(saved["tasks"]["sample"]["note"], "Unique entry")
+
+    def test_triage_decide_merged_issue_and_export_exactly_once(self):
+        handoff = self.root / "review.html"
+        args = (str(self.file), "--triage", "--handoff", str(handoff), "--lang", "zh")
+        rows = ["两次请求", "a:1", "1", "1", "重复扣款", "只有一笔", "b:2", "3", "2", "@1"]
+        reason = "两次请求只产生了一笔扣款"
+        with patch("workbench.state._write_snapshot", wraps=state._write_snapshot) as write:
+            out = self.run_session(
+                [*rows, "F99", "f5", "3", "临时理由", "F5", "4", "x" * 501, reason, "保存"],
+                *args,
+            )
+            write.assert_called_once()
+        self.assertIn("请选择上方列出的问题编号", out)
+        self.assertIn("不超过 500", out)
+        self.assertIn("已记录决定 · F5", out)
+        self.assertIn("人工决定 · 无需修改 · " + reason, out)
+        saved = state.load(self.path, self.plan)
+        self.assertEqual(saved["revision"], 7)
+        (issue,) = findings.current(saved)
+        self.assertEqual((issue["basis"], issue["verdict"]), ("conflict", "skip"))
+        html = handoff.read_text("utf-8")
+        self.assertEqual(html, htmlreport.render(self.plan, saved, "zh"))
+        self.assertIn(reason, html)
+        self.assertNotIn("临时理由", html)
+
+    def test_triage_decision_cancel_eof_and_removal_leave_no_decision(self):
+        args = (str(self.file), "--triage", "--lang", "en")
+        rows = ["Retry", "a:1", "2", "1", "", "", "F3"]
+        for tail in [["3", "Compare traces", ""], ["3", EOFError()], ["", ""]]:
+            with self.subTest(tail=tail):
+                self.run_session([*rows, *tail], *args, result=1)
+                self.assertFalse(self.path.exists())
+        out = self.run_session(
+            [*rows, "1", "3", "", "F3", "4", "One charge", "F3", "0", "save"], *args
+        )
+        self.assertIn("A fix requires a confirmed source", out)
+        self.assertIn("Choose a listed number", out)
+        self.assertNotIn("Decisions saved", out)
+        saved = state.load(self.path, self.plan)
+        self.assertEqual(saved["revision"], 3)
+        self.assertIsNone(findings.current(saved)[0]["decision"])
+
+    def test_revising_a_claim_drops_the_decision_even_if_the_id_is_reused(self):
+        out = self.run_session(
+            [
+                "Retry",
+                "a:1",
+                "1",
+                "1",
+                "",
+                "",
+                "F3",
+                "1",
+                "Two charges",
+                "1",
+                "Rounding",
+                "b:2",
+                "1",
+                "2",
+                "",
+                "save",
+            ],
+            str(self.file),
+            "--triage",
+            "--lang",
+            "en",
+        )
+        self.assertIn("Revising a review clears draft decisions", out)
+        saved = state.load(self.path, self.plan)
+        (issue,) = findings.current(saved)
+        self.assertEqual((issue["id"], issue["title"]), ("F3", "Rounding"))
+        self.assertIsNone(issue["decision"])
+        self.assertNotIn("Two charges", str(saved))
 
     def test_triage_reuses_draft_title_only_and_prints_the_saved_issue_id(self):
         out = self.run_session(
@@ -417,6 +491,7 @@ class RecordCliTests(unittest.TestCase):
         saved = state.load(self.path, self.plan)
         self.assertIn("new output name", out)
         self.assertIn("Handoff ·", out)
+        self.assertNotIn("codex-flow finding ", out)
         self.assertEqual(saved["revision"], 2)
         html = handoff.read_bytes().decode()
         self.assertEqual(html, htmlreport.render(self.plan, saved, "en"))
@@ -444,6 +519,44 @@ class RecordCliTests(unittest.TestCase):
         self.assertIn("report --format html", err.getvalue())
         self.assertEqual(state.load(self.path, self.plan)["revision"], 2)
         self.assertEqual(handoff.read_bytes(), b"other")
+
+    def test_failed_export_preserves_decision_and_retry_refuses_newer_evidence(self):
+        handoff = self.root / "review.html"
+        with (
+            patch("workbench.storage.create_new", side_effect=OSError("Disk full")),
+            redirect_stderr(io.StringIO()) as err,
+        ):
+            self.run_session(
+                ["Retry", "a:1", "1", "1", "", "", "F3", "3", "Compare traces", "save"],
+                str(self.file),
+                "--triage",
+                "--lang",
+                "en",
+                "--handoff",
+                str(handoff),
+                result=2,
+            )
+        self.assertFalse(handoff.exists())
+        self.assertIn("saved at revision 4", err.getvalue())
+        self.assertIn("Disk full", err.getvalue())
+        saved = state.load(self.path, self.plan)
+        self.assertEqual(saved["history"][-1]["note"], "Compare traces")
+        program, *args = shlex.split(err.getvalue().splitlines()[-1])
+        self.assertEqual(program, "codex-flow")
+        with (
+            tempfile.TemporaryDirectory() as other,
+            chdir(other),
+            redirect_stdout(io.StringIO()),
+        ):
+            self.assertEqual(main(args), 0)
+            self.assertIn("Compare traces", Path("NEW.html").read_text("utf-8"))
+            self.assertEqual(state.load(self.path, self.plan), saved)
+            changed = state.transition(self.plan, saved, "map", "reopen", "New trace")
+            state.save(self.path, self.plan, changed, 4)
+            args[args.index("NEW.html")] = "another.html"
+            with self.assertRaisesRegex(ValueError, "版本冲突"):
+                main(args)
+            self.assertFalse(Path("another.html").exists())
 
     def test_handoff_preflight_and_manual_evidence(self):
         dest = self.root / "new.html"

@@ -257,6 +257,7 @@ function markChanges(replaced) {
   notice.innerHTML = changeActions();
   notice.hidden = false;
   markOutdatedBrief();
+  markOutdatedReview();
 }
 async function checkRevision() {
   if (!data || checkingRevision || document.hidden || outdated) return;
@@ -317,6 +318,7 @@ function accept(result, reset = false) {
   outdated = false;
   workspaceChanged = false;
   data = result;
+  if (!first) markOutdatedReview();
   showVersion();
   tasksById = new Map(data.plan.tasks.map((item) => [item.id, item]));
   key = data.key;
@@ -1090,6 +1092,16 @@ async function importReceipt(file) {
     if (current()) error(err);
   }
 }
+function markOutdatedReview() {
+  const preview = $("#modal[open] #reviewProposals");
+  if (!preview || $("#modal").hasAttribute("aria-busy")) return;
+  const confirm = $("#confirmReviews");
+  if (confirm) confirm.disabled = true;
+  if (!preview.children.length) preview.textContent = "";
+  for (const select of preview.querySelectorAll("select")) select.disabled = true;
+  for (const input of preview.querySelectorAll("input")) input.readOnly = true;
+  $("#reviewPreviewWarning").hidden = false;
+}
 async function previewReviews(records, showAnswer) {
   const request = ++reviewRequest;
   const receipt = loadedReceipt,
@@ -1135,7 +1147,12 @@ async function previewReviews(records, showAnswer) {
     t("Check your findings", "核对验收记录") +
       " · " +
       count(records.length, "task", "项"),
-    `<p class="handoff-reminder">${notice}</p>${reviewLinks}<div id="reviewProposals" role="status"></div>${entries}
+    `<p class="handoff-reminder">${notice}</p>
+    <p id="reviewPreviewWarning" role="alert" hidden>${t(
+      "This preview is out of date. Copy any reasons you need, then close and refresh.",
+      "预览已过期。请先复制需要保留的理由，再关闭预览并刷新状态。",
+    )}</p>
+    ${reviewLinks}<div id="reviewProposals" role="status"></div>${entries}
     <div class="actions review-confirm">${btn("close", t("Back to editing", "返回编辑"))}
     ${receipt.example ? "" : `<button type="button" class="primary" id="confirmReviews">${t("Save and mark complete", "保存并标记完成")}</button>`}</div>`,
   );
@@ -1147,11 +1164,13 @@ async function previewReviews(records, showAnswer) {
     };
   }
   const confirm = $("#confirmReviews");
+  let readDecisions = () => [];
+  let previewKey;
   if (records.some(row => row.finding)) {
     const proposals = $("#reviewProposals");
     if (confirm) confirm.disabled = true;
     proposals.textContent = t("Comparing evidence…", "正在对照证据…");
-    const active = () => request === reviewRequest && snapshot === data &&
+    const active = () => !outdated && request === reviewRequest && snapshot === data &&
       loadedReceipt === receipt && proposals.isConnected && $("#modal").open;
     try {
       const preview = await api("preview-reviews", {
@@ -1159,16 +1178,10 @@ async function previewReviews(records, showAnswer) {
         ...(receipt.example ? { example: true, language: receipt.language } : {}),
       });
       if (!active()) return;
-      const w = window.FlowFindings.wording(t);
-      proposals.innerHTML = preview.findings.map(issue => {
-        const prior = issue.previous_decision;
-        return `<section class="review-proposal">
-          <h3>${esc(issue.title)}</h3>
-          <p><b>${t("Suggested", "建议")} · ${w[issue.suggestion]}</b> · ${w[issue.basis]}</p>
-          ${issue.sources.map(source => `<p><code>${esc(source.task)}</code> · ${w[source.impact]} · ${w[source.signal]} · ${esc(source.evidence)}</p>`).join("")}
-          ${prior ? `<p class="retire">${t("Saving retires the previous decision", "保存后原决定将失效")} · ${w[prior.verdict]} · ${esc(prior.reason)}</p>` : ""}
-        </section>`;
-      }).join("");
+      previewKey = preview.preview_key;
+      readDecisions = window.FlowFindings.preview(proposals, {
+        issues: preview.findings, t, esc, confirm,
+      });
       if (confirm) confirm.disabled = false;
     } catch (err) {
       if (active()) {
@@ -1189,6 +1202,8 @@ async function previewReviews(records, showAnswer) {
       );
       return;
     }
+    const decisions = readDecisions();
+    if (!decisions) return;
     const dialog = $("#modal");
     const unlock = lockDialog(dialog);
     try {
@@ -1197,6 +1212,7 @@ async function previewReviews(records, showAnswer) {
         content: receipt.content,
         receipt_key: receipt.receipt_key,
         records,
+        ...(decisions.length ? { decisions, preview_key: previewKey } : {}),
       });
       if (loadedReceipt !== receipt || data !== snapshot) return;
       receipt.drafts.clear();
@@ -1213,6 +1229,7 @@ async function previewReviews(records, showAnswer) {
       error(err);
     } finally {
       unlock();
+      if (outdated || snapshot !== data) markOutdatedReview();
     }
   };
 }

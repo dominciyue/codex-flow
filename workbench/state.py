@@ -374,6 +374,7 @@ def propose_reviews(
     records: list[dict],
     *,
     receipt_fingerprint: str | None = None,
+    decisions: list[dict] | None = None,
 ) -> dict:
     """Build the exact event sequence for preview or save, without writing anything."""
     if not isinstance(records, list) or not 1 <= len(records) <= 6:
@@ -424,6 +425,21 @@ def propose_reviews(
         updated = findings.append(updated, "finding", dict(assessment, task=item["id"]))
     if any("finding" in item for item in records):
         _check(plan, updated)
+    if decisions is not None and (
+        not isinstance(decisions, list) or len(decisions) > len(records)
+    ):
+        raise ValueError("请为本次复核涉及的每个问题至多提交一个决定")
+    if decisions:
+        # Only the merged issue has a stable ID. A new source retires a prior
+        # decision, so append explicit replacements after ALL assessments.
+        available = {row["id"] for row in findings.changes(snapshot, updated)}
+        for decision in decisions:
+            fid = decision.get("finding") if isinstance(decision, dict) else None
+            if not isinstance(fid, str) or fid not in available:
+                raise ValueError("请为本次复核涉及的每个问题至多提交一个决定")
+            available.remove(fid)
+            updated = findings.append(updated, "decide", decision)
+        _check(plan, updated)
     return updated
 
 
@@ -434,9 +450,12 @@ def save_reviews(
     records: list[dict],
     *,
     receipt_fingerprint: str | None = None,
+    decisions: list[dict] | None = None,
 ) -> dict:
-    """Publish verified reviews and their optional assessments in a single write."""
-    updated = propose_reviews(plan, snapshot, records, receipt_fingerprint=receipt_fingerprint)
+    """Publish reviews, assessments and explicit human decisions in one write."""
+    updated = propose_reviews(
+        plan, snapshot, records, receipt_fingerprint=receipt_fingerprint, decisions=decisions
+    )
     # No intermediate revision can escape, even if another process updated a
     # different task while the reviewer was checking the last entry.
     with _write_lock(path):

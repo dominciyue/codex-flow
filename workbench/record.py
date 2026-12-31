@@ -8,6 +8,7 @@ from pathlib import Path
 import sys
 
 from . import (
+    cli_hints,
     contextpack,
     core,
     findings,
@@ -237,17 +238,18 @@ def _assess(row, tr, choices, saved):
     )
 
 
-def _preview(plan, snapshot, rows, tr):
+def _preview(plan, snapshot, rows, decisions, tr):
     if not any("finding" in row for row in rows):
-        return
-    proposed = state.propose_reviews(plan, snapshot, rows)
+        return {}
+    proposed = state.propose_reviews(plan, snapshot, rows, decisions=list(decisions.values()))
     en = tr(True, False)
-    print(tr("Proposed findings · no decisions saved", "问题预览 · 不会代替你做决定"))
-    for issue in findings.changes(snapshot, proposed):
+    print(tr("Review preview · nothing saved yet", "问题预览 · 尚未保存"))
+    issues = {issue["id"]: issue for issue in findings.changes(snapshot, proposed)}
+    for issue in issues.values():
         print(
             issue["id"],
             "·",
-            findings.label(issue["suggestion"], en),
+            findings.label(issue["verdict"], en),
             "·",
             _literal(issue["title"]),
         )
@@ -261,11 +263,61 @@ def _preview(plan, snapshot, rows, tr):
                 "·",
                 _literal(prior["reason"]),
             )
+    example = next(iter(issues))
+    print(
+        tr(
+            f"Optional · type an issue ID such as {example} to add or edit a decision.",
+            f"可选 · 输入问题编号（如 {example}）填写或修改决定。",
+        )
+    )
+    if decisions:
+        print(
+            tr("Revising a review clears draft decisions.", "重填复核条目将清除本批决定草稿。")
+        )
+    return issues
+
+
+def _draft_decision(issue, decisions, tr):
+    fid = issue["id"]
+    print(fid, "·", _literal(issue["title"]))
+    can_fix = any(source["signal"] == "confirmed" for source in issue["sources"])
+    options = {
+        str(i): code
+        for i, code in enumerate(findings.VERDICTS, 1)
+        if can_fix or code in ("verify", "skip")
+    }
+    if not can_fix:
+        print(tr("A fix requires a confirmed source.", "至少确认一条来源后才能建议修复。"))
+    labels = [f"{n} {findings.label(code, tr(True, False))}" for n, code in options.items()]
+    if fid in decisions:
+        labels.append(tr("0 remove draft", "0 清除决定草稿"))
+    labels.append(tr("Enter to go back", "回车返回"))
+    while True:
+        value = input(" / ".join(labels) + " > ").strip()
+        if not value:
+            return
+        if value == "0" and fid in decisions:
+            del decisions[fid]
+            return
+        if value in options:
+            break
+        print(tr("Choose a listed number.", "请选择已列出的编号。"))
+    while True:
+        reason = input(tr("Reason (Enter to go back) > ", "决定理由（回车返回）> ")).strip()
+        if not reason:
+            return
+        if reason.isprintable() and len(reason) <= 500:
+            decisions[fid] = dict(finding=fid, verdict=options[value], reason=reason)
+            return
+        print(
+            tr("Use one line of up to 500 characters.", "请填写不超过 500 个字符的单行理由。")
+        )
 
 
 def _decide(tasks, answers, snapshot, tr, root, checked, plan, triage):
     saved = {"@" + r["id"]: r["title"] for r in findings.current(snapshot)} if triage else {}
     choices = []
+    decisions = {}
 
     def ask(i):
         task = tasks[i]
@@ -287,7 +339,7 @@ def _decide(tasks, answers, snapshot, tr, root, checked, plan, triage):
             if row:
                 print("   ", row["evidence"][0])
         rows = [row for row in choices if row]
-        _preview(plan, snapshot, rows, tr)
+        issues = _preview(plan, snapshot, rows, decisions, tr)
         reply = (
             input(
                 tr(
@@ -299,13 +351,23 @@ def _decide(tasks, answers, snapshot, tr, root, checked, plan, triage):
             .casefold()
         )
         if reply in ("save", "保存"):
-            return rows
+            return rows, list(decisions.values())
         if not reply:
             break
-        if reply in {str(n) for n in range(1, len(tasks) + 1)}:
+        if reply.upper() in issues:
+            _draft_decision(issues[reply.upper()], decisions, tr)
+        elif reply in {str(n) for n in range(1, len(tasks) + 1)}:
             i = int(reply) - 1
+            decisions.clear()
             choices[i] = ask(i)
-    return []
+        elif issues:
+            print(
+                tr(
+                    "Choose an issue or row shown above.",
+                    "请选择上方列出的问题编号或条目序号。",
+                )
+            )
+    return [], []
 
 
 def collect(
@@ -327,6 +389,19 @@ def collect(
     def tr(en, cn):
         return cn if zh else en
 
+    def follow_up(action):
+        command = cli_hints.command(
+            action, root=root, plan=plan_option, state=state_option, language=language
+        )
+        return command or tr(
+            f"Reuse the original project options for the {action} subcommand.",
+            f"请沿用原项目参数执行 {action} 子命令。",
+        )
+
+    # Capture the selected scope before writing. Do not re-discover it after a save.
+    default_plan = root / ".workbench" / "plan.json"
+    plan_option = None if plan_path.absolute() == default_plan.absolute() else plan_path
+    state_option = None if path == core.default_state(plan_path, root) else path
     current = core.schedule(plan, snapshot)
     answers = {}
     receipt = None
@@ -392,7 +467,7 @@ def collect(
     tasks = [core.get_task(display, tid) for tid in ids]
     checked = {}
     try:
-        records = _decide(tasks, answers, snapshot, tr, root, checked, plan, triage)
+        records, decisions = _decide(tasks, answers, snapshot, tr, root, checked, plan, triage)
     except EOFError:
         records = []
     if not records:
@@ -430,8 +505,13 @@ def collect(
         snapshot,
         records,
         receipt_fingerprint=receipts.fingerprint(receipt) if receipt is not None else None,
+        decisions=decisions,
     )
     print(tr("Saved", "已保存"), "·", ", ".join(row["id"] for row in records))
+    if decisions:
+        print(
+            tr("Decisions saved", "已记录决定"), "·", ", ".join(d["finding"] for d in decisions)
+        )
     if any("finding" in row for row in records):
         changed = findings.changes(snapshot, saved)
         print(
@@ -440,19 +520,19 @@ def collect(
                 "沿用同一计划与进度查看本次问题",
             ),
             "·",
-            "codex-flow findings",
-            *(issue["id"] for issue in changed),
+            follow_up("findings " + " ".join(issue["id"] for issue in changed)),
         )
-    else:
+    elif not triage and handoff is None:
         print(
             tr(
-                "Assess an issue with the same plan and state",
-                "沿用同一计划与进度，逐条判断问题",
+                "Optional example for adding a finding. Check impact and evidence first",
+                "可选示例，仅在需要登记问题时核对影响和证据后运行",
             ),
             "·",
-            "codex-flow finding",
-            records[0]["id"],
-            "--impact medium --signal uncertain",
+            follow_up(
+                f"finding {records[0]['id']} --impact medium --signal uncertain"
+                f" --revision {saved['revision']}"
+            ),
         )
     if handoff is not None:
         try:
@@ -462,13 +542,16 @@ def collect(
             rev = saved["revision"]
             print(
                 tr(
-                    f"Review saved at revision {rev}. HTML export failed. Use the same plan and "
-                    "state with codex-flow report --format html --out NEW.html",
-                    f"审查已保存到版本 {rev}，HTML 导出失败。请使用同一计划和进度文件运行 "
-                    "codex-flow report --format html --out NEW.html",
+                    f"Review saved at revision {rev}. HTML export failed.",
+                    f"审查已保存到版本 {rev}，HTML 导出失败。",
                 ),
-                "·",
                 _literal(str(exc)),
+                file=sys.stderr,
+            )
+            print(
+                tr("Retry export with a new filename", "请用新文件名重试导出"),
+                follow_up(f"report --format html --out NEW.html --revision {rev}"),
+                sep="\n",
                 file=sys.stderr,
             )
             return 2
@@ -495,19 +578,9 @@ def collect(
     if progress["batch"]:
         print(tr("Next batch", "下一批"), "·", ", ".join(progress["batch"]))
     elif all(status == "done" for status in progress["statuses"].values()):
-        print(
-            tr("All tasks complete.", "全部任务已完成。")
-            if handoff
-            else tr(
-                "All tasks complete. Run codex-flow report.",
-                "全部任务已完成。运行 codex-flow report 查看交接。",
-            )
-        )
+        print(tr("All tasks complete.", "全部任务已完成。"))
+        if not handoff:
+            print(tr("View handoff", "查看交接"), "·", follow_up("report"))
     else:
-        print(
-            tr(
-                "Check remaining work with codex-flow next.",
-                "运行 codex-flow next 查看剩余任务。",
-            )
-        )
+        print(tr("Check remaining work", "查看剩余任务"), "·", follow_up("next"))
     return 0

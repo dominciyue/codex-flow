@@ -17,10 +17,21 @@ main · Review the workflow planner · Completed 1/4 · Running 1 · Blocked 0 �
   codex-flow next --plan .workbench/plans/0123456789abcdef.json
 ```
 
-Run the printed commands from the selected project directory. If you used
-`--root` from another directory, change to that project first. Use
-`--lang zh` for Simplified Chinese labels. Plan titles keep their original
-language.
+Run the printed command in the **same working directory** where you ran
+`plans`. It carries the selected project, plan and any explicit `--lang`
+option. Plan titles keep their original language. Review local paths before
+sharing terminal output.
+
+When writing commands by hand, resolve relative `--plan` and `--state`
+paths from your working directory. The `init --output` command creates a
+file inside the project selected by `--root`. For another project or a
+custom output path, use the `next_command` in the initialization result
+when available.
+
+If a plan or its adjacent progress file already exists, `init` leaves both
+alone. The suggested command for a separate review picks a fresh name
+under `.workbench/plans/` so you can find it here and on the local board.
+If progress is locked, wait for the writer to finish and retry.
 
 ## Reopen a copy on the board
 

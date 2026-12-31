@@ -38,7 +38,7 @@ codex-flow next --plan examples/review.en.json --state review.state.json --lang 
 codex-flow brief --plan examples/review.en.json --state review.state.json --lang zh
 ```
 
-`--lang zh` selects Simplified Chinese. For example, the first line becomes `已完成 0/4 · 状态版本 0`. Set the same language on `next`, `brief`, `bundle` and `dispatch` for consistent headings. Your project's task text stays as written. The built-in demo has both English and Chinese text and shares progress across languages. Without an override, the plan's language applies, with the plan title as a fallback.
+`--lang zh` selects Simplified Chinese. For example, the first line becomes `已完成 0/4 · 状态版本 0`. Set the same language on `next`, `brief`, `bundle` and `dispatch` for consistent headings. You can also pass it to `status`, `start`, `finish`, `block`, `retry` and `reopen` to translate the reasons in `wait`. Your project's task text stays as written. The built-in demo has both English and Chinese text and shares progress across languages. Without an override, the plan's language applies, with the plan title as a fallback.
 
 ## How to read the result
 

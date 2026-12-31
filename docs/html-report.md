@@ -13,7 +13,7 @@ To [review and export in one session](receipts.md#record-in-the-terminal), run `
 ## Command
 
 ```text
-codex-flow report --format html [--plan PATH] [--state PATH] [--out PATH] [--lang en|zh]
+codex-flow report --format html [--plan PATH] [--state PATH] [--out PATH] [--lang en|zh] [--revision N]
 ```
 
 Use `--plan` to select a [plan](plan-format.md) and `--state` for its saved state. Omit `--out` to write HTML to standard output. The usual `codex-flow report` command still produces Markdown.
@@ -24,6 +24,8 @@ codex-flow report --format html --lang zh --out handoff.zh.html
 ```
 
 The language option controls report headings and scheduling messages. Custom plan text, notes, and evidence keep their original language.
+
+Use `--revision 7` to export only when the loaded progress is still at revision 7. This check works with Markdown and HTML. It cannot restore older revisions or detect edits to source files.
 
 ## Reading and printing
 

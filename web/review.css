@@ -376,6 +376,37 @@
 .review-proposal { padding: 12px 14px; background: #f5f8f6; border-radius: 8px; overflow-wrap: anywhere; margin: 12px 0; }
 .review-proposal p { margin-top: 6px; font-size: 14px; }
 .review-proposal .retire { color: #844514; }
+.review-decision {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  gap: 12px;
+  grid-template-columns: minmax(0, 180px) minmax(0, 1fr);
+}
+.review-decision label:not([hidden]) {
+  display: grid;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.review-decision :is(label, select, input) { width: 100%; min-width: 0; }
+.review-decision :is(select, input) { font-size: 14px; font-weight: 400; }
+.review-proposal small { display: block; margin-top: 6px; color: #52665e; }
+.review-decision-warning { font-size: 13px; color: #844514; }
+#reviewPreviewWarning {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 10px 12px;
+  border-radius: 6px;
+  background: #fff4d8;
+  color: #7b4d0e;
+}
+@media (max-width: 600px) {
+  .review-decision { grid-template-columns: minmax(0, 1fr); }
+  .review-confirm button { white-space: normal; }
+}
 .review-draft-state {
   font-size: 12px;
   color: var(--green);

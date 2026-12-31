@@ -71,28 +71,26 @@ def review_examples(dest, scratch, timestamp):
         )
         batch = dict(options, content=content, records=records)
         preview = project.handle("preview-reviews", batch)
+        issue = preview["findings"][0]
+        if issue["suggestion"] != "skip" or issue["decision"] is not None:
+            raise ValueError("Expected a no-change suggestion awaiting a decision.")
+        decision = dict(
+            finding=issue["id"],
+            verdict="skip",
+            reason="另一份测试已经检查这两个目录可以并行，无需重复添加。"
+            if zh
+            else "The plan format suite already checks that these paths can run together. Keep the existing test.",
+        )
+        batch.update(preview_key=preview["preview_key"], decisions=[decision])
+        proposed = project.handle("preview-reviews", batch)
         saved = project.handle("record-reviews", batch)
         if (
-            saved["state"]["revision"] != 5
+            saved["state"]["revision"] != 6
             or saved["statuses"]["sources"] != "ready"
-            or preview["findings"] != [dict(saved["findings"][0], previous_decision=None)]
-            or saved["findings"][0]["suggestion"] != "skip"
+            or proposed["findings"] != [dict(saved["findings"][0], previous_decision=None)]
+            or saved["findings"][0]["decision"]["reason"] != decision["reason"]
         ):
-            raise ValueError("Expected the same no-change suggestion at preview and save.")
-        saved = project.handle(
-            "decide",
-            dict(
-                options,
-                revision=saved["state"]["revision"],
-                fields=dict(
-                    finding=saved["findings"][0]["id"],
-                    verdict="skip",
-                    reason="另一份测试已经检查这两个目录可以并行，无需重复添加。"
-                    if zh
-                    else "The plan format suite already checks that these paths can run together. Keep the existing test.",
-                ),
-            ),
-        )
+            raise ValueError("Expected one confirmed decision in the exported review.")
         # The release examples use the commit time, never the maintainer's clock.
         for event in saved["state"]["history"]:
             event["at"] = timestamp

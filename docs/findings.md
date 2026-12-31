@@ -12,6 +12,8 @@ Run `codex-flow findings --example` to see a decision before and after a reopen.
 
 When reviewing a receipt, select **Track an issue with this review** to attach one issue before saving. Pick a title from another draft or saved issue, or write your own. Choose a line of evidence and assess it. **Preview findings** shows the combined suggestion and warns if a previous decision will be retired. Back out to edit, or save the batch once. The practice example has no save button.
 
+In the preview, **Leave undecided** keeps the suggestion. You can choose a decision and give a reason for each merged issue. Only a confirmed source enables **Fix now** or **Plan a fix**. Closing the preview clears the decision fields. Save to record all selected reviews and decisions in one write.
+
 After saving, **Issues from this receipt** shows each related issue once. **Open in handoff** takes you to its sources and decision. Return to **Review** to continue an unfinished answer in the same tab. Changing the claim or citation resets the assessment to **Uncertain** so you can check it again.
 
 ![Preview with a test citation that refutes a missing-test claim](images/triage.en.png)
@@ -58,7 +60,7 @@ Expect one issue, two sources, `basis: conflict`, and a human decision of `verif
 
 ## CLI reference
 
-For new reviews, start with `codex-flow record --triage`. To check saved answers and export the same revision, use `codex-flow record review.json --triage --handoff review.html`. [See prompt choices and cancellation](receipts.md#record-in-the-terminal). For additional issues on an already completed review, use the commands below.
+For new reviews, start with `codex-flow record --triage`. To check saved answers and export the same revision, use `codex-flow record review.json --triage --handoff review.html`. Type an issue ID such as `F5` during preview to include a decision and its reason before saving. [See prompt choices and cancellation](receipts.md#record-in-the-terminal). For additional issues on an already completed review, use the commands below.
 
 ```text
 codex-flow finding TASK --impact high|medium|low --signal confirmed|uncertain|refuted [--title TEXT | --issue ID] [--citation N] [--revision R]
@@ -77,7 +79,7 @@ Markdown, HTML and the read-only MCP handoff include decisions and reasons. Insp
 
 ## 中文指南
 
-导入回执后，在「结果复核」勾选「同时登记一个问题」。同一问题可从其他草稿或已存问题中选用标题。选择证据、影响和判断，点「预览验收记录」，先看合并建议和哪些旧决定会失效。可以返回修改，或一次保存。试用示例只允许预览。
+导入回执后，在「结果复核」勾选「同时登记一个问题」。同一问题可从其他草稿或已存问题中选用标题。选择证据、影响和判断，点「预览验收记录」，先看合并建议和哪些旧决定会失效。每个合并问题默认「暂不决定」。也可以直接选择处理方式，写明理由，随复核记录一起保存。离开预览会清除决定草稿。试用示例只允许预览。
 
 保存后，「这份回执涉及的问题」会列出关联问题。点「在交接中查看」直接定位到对应证据和决定，切回「结果复核」可以继续处理同一标签页里的草稿。更换问题或证据时，判断会重置为「待证实」，需要重新核对。
 

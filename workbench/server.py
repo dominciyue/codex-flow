@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 import base64
+import hashlib
 import json
 import stat
 from copy import deepcopy
@@ -357,6 +358,10 @@ class Project:
                 # displayed answer nor a client-provided result status is trusted.
                 records = data.pop("records", None)
                 expected_key = data.pop("receipt_key", None)
+                decisions = data.pop("decisions", [])
+                preview_key = data.pop("preview_key", None)
+                if not isinstance(decisions, list):
+                    raise ValueError("请为本次复核涉及的每个问题至多提交一个决定")
                 if op == "preview-reviews" and data.pop("example", False) is True:
                     receipt = self._example_receipt(demo, lang, plan, s)
                 else:
@@ -369,12 +374,24 @@ class Project:
                         else "回执已更改，请重新导入。"
                     )
                 receipts.check_records(receipt, records)
+                # A preview ID alone can be reused for a different claim after edits.
+                # Bind the decision form to these exact drafts and prior evidence.
+                if op == "preview-reviews" or decisions:
+                    raw = json.dumps([key, s, receipt_key, records], sort_keys=True)
+                    expected_preview = hashlib.sha256(raw.encode()).hexdigest()
+                    if decisions and preview_key != expected_preview:
+                        raise ValueError("复核内容已变化，请重新预览后再决定")
                 if op == "preview-reviews":
                     proposed = state.propose_reviews(
-                        plan, s, records, receipt_fingerprint=receipt_key
+                        plan, s, records, receipt_fingerprint=receipt_key, decisions=decisions
                     )
-                    return {"findings": findings.changes(s, proposed)}
-                s = state.save_reviews(dest, plan, s, records, receipt_fingerprint=receipt_key)
+                    return {
+                        "findings": findings.changes(s, proposed),
+                        "preview_key": expected_preview,
+                    }
+                s = state.save_reviews(
+                    dest, plan, s, records, receipt_fingerprint=receipt_key, decisions=decisions
+                )
             elif op in findings.ACTIONS:
                 if dest is None:
                     raise ValueError("状态文件无效")

@@ -37,7 +37,9 @@ Copy each brief to a reviewer. A change to `README.md`, `main.py` and `tests/tes
 
 ## Decide what needs fixing
 
-In **Review**, select **Track an issue with this review**. If another reviewer raised the same issue, pick its title and assess the new evidence independently. Conflicting evidence goes to **Verify first**. Save once, then select **Open in handoff** beside the issue to record your decision and why. [See the rules and CLI example](docs/findings.md).
+In **Review**, select **Track an issue with this review**. If another reviewer raised the same issue, pick its title and assess the new evidence independently. Conflicting evidence goes to **Verify first**.
+
+In the current checkout, choose a decision and give a reason in the preview, or leave it undecided. With `record --triage`, type the issue ID shown in the preview. Save once to include your decision in the first handoff. You can still decide later with **Open in handoff**. [See the rules and CLI example](docs/findings.md).
 
 Try `codex-flow findings --example` anywhere. It replays a sample decision without opening your project.
 
@@ -116,6 +118,8 @@ codex-flow brief
 ```
 
 The preview inspects filenames and metadata, writes nothing and runs no project code. Initialization creates `.workbench/plan.json` once. It samples configuration, tests and up to four source areas. It skips hidden entries, common dependencies, links and likely credential names. Check what it found before sharing anything. Use `--lang zh` to generate a Chinese plan or `--max-parallel 2` to lower the default limit of three.
+
+Already have a plan or saved progress? Follow the commands printed by `init` to [find the existing review](docs/plans.md) or start a separate one without losing any evidence.
 
 [`next`](docs/next.md) suggests a batch or explains why work is waiting. `brief` prints instructions for the first suggested task. `brief --batch` prints every currently suggested brief, separated by a line containing `---`. Review each brief before sharing it. It may include upstream notes and evidence. Use a single task for `--pack`. These commands leave progress unchanged.
 

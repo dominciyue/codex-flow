@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- [Decide during review](docs/findings.md). In the board preview or at the `record --triage` prompt, choose a decision for a merged issue and give a reason. Save once to include it in the first handoff. Leaving it undecided preserves the existing workflow.
+- If progress changes in another window, the preview becomes read-only so you can copy your reasons. After an HTML export failure, the suggested `report --revision` command checks the saved revision before retrying.
+- Changed-file reviews now cover stylesheets and JSON files such as translations. [Check the selected paths](playbooks/changes.md) before sharing a brief.
+- Commands printed by `plans` and `record` keep the selected project, plan and language. Recording also preserves custom progress paths and guards the suggested assessment against stale revisions.
+- Use the same `--lang` option when reopening work or checking progress to read why tasks are waiting.
+- Initialization refuses to reuse orphaned progress. [Find a saved review or start a new one](docs/plans.md) without overwriting previous evidence.
+
 ## 1.20.0
 
 - [Follow a single issue across replies](docs/receipts.md#record-in-the-terminal). In `record --triage`, pick another draft’s title with `@1` or a saved title with `@F3`. Assess each source separately. The save confirmation prints a command for just the issues you touched.

@@ -4,12 +4,13 @@ from contextlib import chdir, redirect_stdout
 import io
 import json
 from pathlib import Path
+import shlex
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
-from workbench import core
+from workbench import cli_hints, core
 from workbench.__main__ import main
 
 
@@ -25,6 +26,123 @@ class FirstRunTests(unittest.TestCase):
         temp = self.enterContext(TemporaryDirectory())
         self.root = Path(temp).resolve()
         self.enterContext(chdir(self.root))
+
+    def follow(self, command, *extra):
+        program, *args = shlex.split(command)
+        self.assertEqual(program, "codex-flow")
+        return output(*args, *extra)
+
+    def test_printed_commands_stay_in_the_selected_project_with_colliding_ids(self):
+        project = Path("审查 B")
+        project.mkdir()
+        for folder, note in [(Path.cwd(), "Wrong workspace"), (project, "Right workspace")]:
+            (folder / "main.py").touch()
+            args = ["--root", str(folder)]
+            output("init", *args)
+            responses = [note, "main.py:1", "1", "2", "", "save"]
+            with patch("builtins.input", side_effect=responses):
+                saved = output("record", "--triage", *args)
+        for action in ("findings F3", "report"):
+            line = next(line for line in saved.splitlines() if f"codex-flow {action}" in line)
+            report = self.follow(line.split(" · ")[-1])
+            self.assertIn("Right workspace", report)
+            self.assertNotIn("Wrong workspace", report)
+        output("reopen", "source-1", "--root", str(project), "--note", "Check again")
+        listing = output("plans", "--root", str(project))
+        self.assertNotIn("--lang", listing.splitlines()[1])
+        result = json.loads(self.follow(listing.splitlines()[1], "--json"))
+        self.assertEqual((result["revision"], result["batch"]), (4, ["source-1"]))
+        listing = output("plans", "--root", str(project), "--lang", "zh")
+        self.assertIn("--lang zh", listing.splitlines()[1])
+        self.assertIn("已完成 0/1", self.follow(listing.splitlines()[1]))
+        self.assertEqual(json.loads(output("next", "--json"))["revision"], 3)
+        with patch("builtins.input", side_effect=["Rechecked", "main.py:2", "", "save"]):
+            saved = output("record", "--triage", "--root", str(project))
+        self.assertNotIn("codex-flow finding ", saved)
+        self.assertIn("codex-flow report", saved)
+
+    def test_reopen_and_progress_accept_the_same_language_as_record(self):
+        Path("main.py").touch()
+        Path("test_main.py").touch()
+        output("init")
+        args = ["--lang", "zh"]
+
+        def progress(*command):
+            result = json.loads(output(*command, *args))
+            self.assertIn("等待", result["wait"]["synthesis"])
+            return result
+
+        progress("start", "source-1")
+        progress("block", "source-1", "--note", "等待复核")
+        progress("retry", "source-1")
+        progress("start", "source-1")
+        progress("finish", "source-1", "--note", "核对入口", "--evidence", "main.py:1")
+        reopened = progress("reopen", "source-1", "--note", "入口有改动")
+        self.assertEqual(reopened, progress("status"))
+        self.assertEqual(reopened["revision"], 6)
+        self.assertIn("source-1", reopened["batch"])
+        english = json.loads(output("status"))
+        self.assertIn("Waiting for", english["wait"]["synthesis"])
+        self.assertEqual(english["statuses"], reopened["statuses"])
+
+    def test_initialized_plan_and_custom_state_follow_the_caller_paths(self):
+        project = Path("repo B")
+        project.mkdir()
+        (project / "main.py").touch()
+        args = ["--root", str(project)]
+        name = "plans/another plan.json"
+        new = json.loads(output("init", "--output", name, *args))
+        self.assertEqual(
+            json.loads(self.follow(new["next_command"], "--json"))["batch"], ["source-1"]
+        )
+        with self.assertRaisesRegex(FileNotFoundError, "current working directory"):
+            output("next", "--plan", name, *args)
+        target = Path("custom progress.json")
+        with patch("builtins.input", side_effect=["Checked", "main.py:2", "save"]):
+            saved = output("record", "--plan", new["plan"], "--state", str(target), *args)
+        command = next(line for line in saved.splitlines() if "codex-flow finding " in line)
+        command = command.split(" · ")[-1]
+        self.assertIn("--revision 2", command)
+        self.follow(command)
+        with self.assertRaisesRegex(ValueError, "版本冲突"):
+            self.follow(command)
+        self.assertEqual(json.loads(target.read_text(encoding="utf-8"))["revision"], 3)
+        self.assertFalse((project / target).exists())
+        self.assertFalse((project / "plans/another plan.state.json").exists())
+
+    def test_init_refuses_to_adopt_orphaned_evidence_and_respects_a_writer_lock(self):
+        Path("main.py").touch()
+        output("init")
+        output("start", "source-1")
+        output("finish", "source-1", "--note", "Prior project", "--evidence", "main.py:9")
+        orphan = Path(".workbench/plan.state.json")
+        original = orphan.read_bytes()
+        Path(".workbench/plan.json").unlink()
+        with self.assertRaisesRegex(FileExistsError, "原文件未改动") as failure:
+            output("init", "--lang", "zh")
+        self.assertFalse(Path(".workbench/plan.json").exists())
+        self.assertEqual(orphan.read_bytes(), original)
+        lock = Path(".workbench/plan.state.json.lock")
+        self.assertFalse(lock.exists())
+        lock.write_bytes(b"active")
+        with self.assertRaisesRegex(FileExistsError, "locked"):
+            output("init")
+        self.assertEqual(lock.read_bytes(), b"active")
+        self.assertIn("另开一次审查", str(failure.exception))
+        created = json.loads(self.follow(str(failure.exception).splitlines()[-1]))
+        listing = json.loads(output("plans", "--json"))
+        self.assertEqual(len(listing["plans"]), 1)
+        self.assertEqual(listing["plans"][0]["revision"], 0)
+        self.assertEqual(
+            json.loads(self.follow(created["next_command"], "--json"))["completed"], 0
+        )
+        self.assertEqual(orphan.read_bytes(), original)
+
+    def test_control_characters_never_form_a_runnable_hint(self):
+        for name in ("line\nbreak", "bad\x1b", "path\u202e"):
+            self.assertIsNone(cli_hints.command("next", root=Path(name)))
+        for name in ("$HOME", "a%tmp%b", "x!y", "a&b", "p`q"):
+            self.assertIsNone(cli_hints._argument(Path(name), windows=True))
 
     def test_no_arguments_opens_local_board_on_a_free_port(self):
         with patch("workbench.server.serve") as serve:

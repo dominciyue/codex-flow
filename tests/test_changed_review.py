@@ -1,10 +1,11 @@
 """Plan-free briefs against real local repositories. No model or network required."""
 
 import json
+import shlex
 import shutil
 import subprocess
 import unittest
-from contextlib import redirect_stdout
+from contextlib import chdir, redirect_stdout
 from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -84,6 +85,103 @@ class ChangedReviewTests(unittest.TestCase):
         self.assertFalse((self.flow / "plan.state.json").exists())
         with self.assertRaises(FileExistsError):
             self.cli(*opts)
+
+    def test_changed_styles_and_json_with_generated_and_private_neighbors(self):
+        included = [
+            "web/layout.css",
+            "web/theme.scss",
+            "web/grid.less",
+            "web/app.sass",
+            "i18n/中文.json",
+            "i18n/reporting.json",
+            "web/output.schema.json",
+        ]
+        omitted = [
+            "web/layout.min.css",
+            "web/bundle.generated.scss",
+            "node_modules/style.css",
+            "login.json",
+            "nested/auth.json",
+            "service-account.json",
+            "access_token.json",
+            "private/settings.json",
+            ".env.json",
+            "package-lock.json",
+            "plan.state.json",
+            "review-01.json",
+            "receipts/latest.json",
+            "output.json",
+            "reports/report.json",
+            "results.json",
+            "coverage-final.json",
+            "coverage-summary.json",
+            "web/test-results.json",
+            "data/cookies.json",
+            "data/session.json",
+        ]
+        for name in included + omitted:
+            self.put(name)
+        self.git("add", "-f", *included, *omitted)
+        index = self.root / ".git/index"
+        before = index.read_bytes()
+        result = json.loads(self.cli("brief", "--changed", "--json"))
+        self.assertCountEqual([f for b in result["briefs"] for f in b["reads"]], included)
+        self.assertEqual(
+            result["coverage"], {"included": len(included), "total": len(included + omitted)}
+        )
+        plan = json.loads(self.cli("init", "--changed", "--preview"))
+        self.assertCountEqual([f for t in plan["tasks"] for f in t["reads"]], included)
+        self.assertNotIn("DO_NOT_INCLUDE_FILE_CONTENT", str(result))
+        self.assertEqual(index.read_bytes(), before)
+        self.assertFalse(self.flow.exists())
+
+    def test_mixed_style_and_json_edits_include_only_current_paths(self):
+        tracked = ["web/base.css", "locale/en.json", "locale/old.json", "web/old.scss"]
+        for name in tracked:
+            self.put(name, f"original {name}")
+        self.git("add", "-f", *tracked)
+        self.git("-c", "commit.gpgsign=false", "commit", "-qm", "styles and locales")
+        self.put("web/base.css")
+        self.put("locale/en.json")
+        (self.root / "locale/old.json").unlink()
+        self.git("mv", "web/old.scss", "web/new.scss")
+        self.put("web/new.less")
+        current = ["web/base.css", "locale/en.json", "web/new.scss", "web/new.less"]
+        index = self.root / ".git/index"
+        before = index.read_bytes()
+        result = json.loads(self.cli("brief", "--changed", "--json"))
+        self.assertCountEqual([f for b in result["briefs"] for f in b["reads"]], current)
+        self.assertEqual(result["coverage"], {"included": 4, "total": 6})
+        plan = json.loads(self.cli("init", "--changed", "--preview"))
+        self.assertCountEqual([f for t in plan["tasks"] for f in t["reads"]], current)
+        self.assertEqual(index.read_bytes(), before)
+        self.assertFalse(self.flow.exists())
+
+    def test_duplicate_init_offers_a_new_catalogued_review_without_overwriting(self):
+        self.put("src/main.py")
+        opts = ["init", "--changed", "--lang", "zh", "--max-parallel", "2"]
+        self.cli(*opts)
+        self.cli("start", "source-1")
+        before = {p.name: p.read_bytes() for p in self.flow.iterdir()}
+        self.put("web/theme.css")
+        with self.assertRaisesRegex(FileExistsError, "另开一次审查") as failure:
+            self.cli(*opts)
+        command = str(failure.exception).splitlines()[-1]
+        program, *args = shlex.split(command)
+        self.assertEqual(program, "codex-flow")
+        self.assertIn("--changed", args)
+        with TemporaryDirectory() as other, chdir(other), redirect_stdout(StringIO()) as stream:
+            self.assertEqual(main(args), 0)
+            self.assertFalse(Path(".workbench").exists())
+        new = Path(json.loads(stream.getvalue())["plan"])
+        plan = json.loads(new.read_text(encoding="utf-8"))
+        self.assertEqual((plan["language"], plan["max_parallel"]), ("zh", 2))
+        self.assertIn("web/theme.css", str(plan))
+        entries = json.loads(self.cli("plans", "--json"))["plans"]
+        self.assertEqual([p["revision"] for p in entries], [1, 0])
+        self.assertEqual(self.root / entries[-1]["path"], new)
+        for name, content in before.items():
+            self.assertEqual((self.flow / name).read_bytes(), content)
 
     def test_rename_deletion_and_excluded_names_report_incomplete_scope(self):
         self.git("mv", "src/old.py", "src/new.py")

@@ -17,6 +17,65 @@ window.FlowFindings = (() => {
     return "";
   }
 
+  const verdicts = row => row.sources.some(s => s.signal === "confirmed")
+    ? ["now", "later", "verify", "skip"] : ["verify", "skip"];
+
+  // Draft decisions live only in this preview. Editing a review can reuse an
+  // issue ID for different evidence, so never restore them by ID alone.
+  function preview(root, { issues, t, esc, confirm }) {
+    const w = wording(t);
+    root.removeAttribute("role");
+    root.innerHTML = issues.map(issue => {
+      const prior = issue.previous_decision;
+      const choices = verdicts(issue);
+      return `<section class="review-proposal" aria-labelledby="preview-${issue.id}">
+        <h3 id="preview-${issue.id}"><code>${issue.id}</code> · ${esc(issue.title)}</h3>
+        <p><b>${t("Suggested", "建议")} · ${w[issue.suggestion]}</b> · ${w[issue.basis]}</p>
+        ${issue.sources.map(source => `<p><code>${esc(source.task)}</code> · ${w[source.impact]} · ${w[source.signal]} · ${esc(source.evidence)}</p>`).join("")}
+        ${prior ? `<p class="retire">${t("Saving retires the previous decision", "保存后原决定将失效")} · ${w[prior.verdict]} · ${esc(prior.reason)}</p>` : ""}
+        <div class="review-decision">
+          <label>${t("Your decision (optional)", "处理决定（可选）")}
+            <select data-review-decision="${issue.id}" autocomplete="off">
+              <option value="">${t("Leave undecided", "暂不决定")}</option>
+              ${choices.map(k => `<option value="${k}">${w[k]}</option>`).join("")}
+            </select>
+          </label>
+          <label hidden>${t("Reason", "决定理由")}
+            <input data-review-reason required disabled maxlength="500" autocomplete="off">
+          </label>
+        </div>
+        ${choices.includes("now") ? "" : `<small>${t("A fix requires a confirmed source.", "至少确认一条来源后才能建议修复。")}</small>`}
+      </section>`;
+    }).join("") + `<p class="review-decision-warning" hidden>${t(
+      "Closing this preview clears draft decisions.", "离开预览将清除决定草稿。")}</p>`;
+    const initial = confirm?.textContent;
+    const fields = Array.from(root.querySelectorAll("[data-review-decision]"), select => {
+      const reason = select.closest(".review-decision").querySelector("input");
+      select.onchange = () => {
+        reason.value = "";
+        reason.setCustomValidity("");
+        reason.disabled = reason.parentElement.hidden = !select.value;
+        const n = fields.filter(field => field.select.value).length;
+        root.querySelector(".review-decision-warning").hidden = !n;
+        if (confirm) confirm.textContent = n
+          ? t(`Save reviews and ${n} decision${n === 1 ? "" : "s"}`, `保存验收和 ${n} 项决定`) : initial;
+      };
+      reason.oninput = () => reason.setCustomValidity("");
+      return { select, reason };
+    });
+    return () => {
+      const decisions = [];
+      for (const { select, reason } of fields) {
+        if (!select.value) continue;
+        const text = reason.value.trim();
+        reason.setCustomValidity(text ? "" : t("Give a reason for this decision.", "请填写决定理由。"));
+        if (!reason.reportValidity()) return null;
+        decisions.push({ finding: select.dataset.reviewDecision, verdict: select.value, reason: text });
+      }
+      return decisions;
+    };
+  }
+
   function mount(root, { data, t, esc, modal, submit, showReport, compact }) {
     const rows = data.findings;
     if (!rows) return;
@@ -132,12 +191,12 @@ window.FlowFindings = (() => {
     }
 
     function choose(row) {
-      const canFix = row.sources.some(s => s.signal === "confirmed");
+      const choices = verdicts(row);
       modal(decide + " · " + row.id, `
         <form id="findingForm">
           <div><h3>${esc(row.title)}</h3><p>${t("Current choice", "当前处理方式")} · ${w[row.verdict]}</p>${details(row)}</div>
-          ${canFix ? "" : `<p class="hint">${t("Confirm a source before recommending a fix.", "至少确认一条来源后才能建议修复。")}</p>`}
-          <label>${t("Decision","处理方式")}<select name="verdict">${options(canFix ? ["now","later","verify","skip"] : ["verify","skip"], row.verdict)}</select></label>
+          ${choices.includes("now") ? "" : `<p class="hint">${t("Confirm a source before recommending a fix.", "至少确认一条来源后才能建议修复。")}</p>`}
+          <label>${t("Decision","处理方式")}<select name="verdict">${options(choices, row.verdict)}</select></label>
           <label>${t("Why?", "决定理由")}<input name="reason" required maxlength="500"></label>
           <div class="actions"><button type="submit" class="primary">${t("Save decision", "保存决定")}</button></div>
         </form>`);
@@ -149,5 +208,5 @@ window.FlowFindings = (() => {
     for (const button of root.querySelectorAll("[data-source]"))
       button.onclick = () => assess(rows.find(r => r.id === button.dataset.source));
   }
-  return { mount, eventText, wording };
+  return { mount, eventText, wording, preview };
 })();

@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import stat
 
-from . import bootstrap, core, nextstep, planner, state
+from . import bootstrap, cli_hints, core, nextstep, planner, state
 
 _MAX_ENTRIES = 16_384
 _MAX_PLANS = 256
@@ -132,11 +132,12 @@ def list_plans(root: Path, language="en") -> dict:
     return result
 
 
-def render(result: dict, language="en") -> str:
-    """Show a progress line and a copyable, project-relative command per plan."""
-    if language not in ("en", "zh"):
+def render(result: dict, language=None, *, root: Path | None = None) -> str:
+    """Show a progress line and a command usable from the invoking directory."""
+    if language not in (None, "en", "zh"):
         raise ValueError("Expected language en or zh.")
     zh = language == "zh"
+    base = root if root and root.absolute() != Path.cwd() else Path(".")
     lines = []
     for row in result["plans"]:
         progress = f"{row['completed']}/{row['total']}"
@@ -147,7 +148,16 @@ def render(result: dict, language="en") -> str:
             else f"Completed {progress} · Running {running} · Blocked {blocked} · Revision {revision}"
         )
         lines.append(f"{row['key']} · {_title(row['title'])} · {summary}")
-        lines.append(f"  codex-flow next --plan {row['path']}")
+        command = cli_hints.command(
+            "next", root=base, plan=base / row["path"], language=language
+        )
+        if command is None:
+            command = (
+                "请进入目标项目目录，再用 plans 查看命令。"
+                if zh
+                else "Run plans from the target project directory for a copyable command."
+            )
+        lines.append(f"  {command}")
     if not lines:
         lines.append("未找到可用的本地计划。" if zh else "No local plans found.")
     if skipped := result["skipped"]:
