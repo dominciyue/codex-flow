@@ -16,6 +16,10 @@
   scroll-margin-top: 90px;
 }
 .finding-item:last-child { padding-bottom: 0; }
+.finding-item:focus {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
 .finding-item small { display: block; margin-top: 6px; }
 .finding-item .actions { display: grid; gap: 6px; }
 .finding-verdict {

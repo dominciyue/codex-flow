@@ -10,11 +10,13 @@ Run `codex-flow findings --example` to see a decision before and after a reopen.
 
 ## On the board
 
-When reviewing a receipt, select **Track an issue with this review** to attach one issue before saving. Choose a line of evidence, assess it and reuse a precise title to compare the same claim across reviews. **Preview findings** shows the combined suggestion and warns if a previous decision will be retired. Back out to edit, or save the batch once. The practice example has no save button.
+When reviewing a receipt, select **Track an issue with this review** to attach one issue before saving. Pick a title from another draft or saved issue, or write your own. Choose a line of evidence and assess it. **Preview findings** shows the combined suggestion and warns if a previous decision will be retired. Back out to edit, or save the batch once. The practice example has no save button.
+
+After saving, **Issues from this receipt** shows each related issue once. **Open in handoff** takes you to its sources and decision. Return to **Review** to continue an unfinished answer in the same tab. Changing the claim or citation resets the assessment to **Uncertain** so you can check it again.
 
 ![Preview with a test citation that refutes a missing-test claim](images/triage.en.png)
 
-One real example is in the [sample handoff](https://github.com/dominciyue/codex-flow/releases/download/v1.19.0/handoff.en.html). A simulated reviewer spotted missing coverage in [one test file](../tests/test_planner.py#L49-L65). A check of the [wider suite](../tests/test_plan_format.py#L103) found the exact assertion elsewhere. The handoff explains why adding a duplicate test would do little good.
+One real example is in the [sample handoff](https://github.com/dominciyue/codex-flow/releases/download/v1.20.0/handoff.en.html). A simulated reviewer spotted missing coverage in [one test file](../tests/test_planner.py#L49-L65). A check of the [wider suite](../tests/test_plan_format.py#L103) found the exact assertion elsewhere. The handoff explains why adding a duplicate test would do little good.
 
 1. [Save a review](receipts.md#record-verified-findings) or finish a task with evidence. In **Review** or **Handoff**, choose **Add finding**.
 2. Pick the completed review, one piece of evidence and a short issue title. Include the location when two symptoms look alike. Choose the impact if the claim is true, then assess whether the citation confirms or refutes it. Leave it uncertain if the check is incomplete.
@@ -45,7 +47,8 @@ codex-flow finish map --note "Retry may charge twice" --evidence "Trace A shows 
 codex-flow finding map --impact high --signal confirmed --plan examples/plan.json --state trial.state.json --lang en
 codex-flow start sample --plan examples/plan.json --state trial.state.json
 codex-flow finish sample --note "Retry may charge twice" --evidence "Trace B shows one charge" --plan examples/plan.json --state trial.state.json
-codex-flow finding sample --impact high --signal refuted --plan examples/plan.json --state trial.state.json --lang en
+codex-flow finding sample --issue F3 --impact high --signal refuted --plan examples/plan.json --state trial.state.json --lang en
+codex-flow findings F3 --plan examples/plan.json --state trial.state.json --lang en
 codex-flow decide F3 verify --reason "Replay both request keys before changing retries" --revision 6 --plan examples/plan.json --state trial.state.json
 codex-flow findings --json --plan examples/plan.json --state trial.state.json
 codex-flow report --format html --out trial.html --lang en --plan examples/plan.json --state trial.state.json
@@ -58,12 +61,15 @@ Expect one issue, two sources, `basis: conflict`, and a human decision of `verif
 For new reviews, start with `codex-flow record --triage`. To check saved answers and export the same revision, use `codex-flow record review.json --triage --handoff review.html`. [See prompt choices and cancellation](receipts.md#record-in-the-terminal). For additional issues on an already completed review, use the commands below.
 
 ```text
-codex-flow finding TASK --impact high|medium|low --signal confirmed|uncertain|refuted [--title TEXT] [--citation N] [--revision R]
+codex-flow finding TASK --impact high|medium|low --signal confirmed|uncertain|refuted [--title TEXT | --issue ID] [--citation N] [--revision R]
 codex-flow decide ID now|later|verify|skip --reason TEXT [--revision R]
-codex-flow findings [--example]
+codex-flow findings [ID ...]
+codex-flow findings --example
 ```
 
-All three support `--lang en|zh` and `--json`. The first two append one event. The last reads current findings only. Use `--revision` to reject a change since your last read. A finding defaults to the completed review note and evidence number 1. Specify `--title` for each distinct issue and `--citation 2` to use the second evidence entry. Titles and decision reasons must fit on one line, with limits of 240 and 500 characters respectively.
+All three commands support `--lang en|zh` and `--json`. The first two append one event. The last reads current findings only. Use `--revision` to reject a change since your last read. A finding defaults to the completed review note and evidence number 1. Specify `--title` for a distinct issue or `--issue F3` to use the current title of F3. Use `--citation 2` for the second evidence entry. Titles and decision reasons must fit on one line, with limits of 240 and 500 characters respectively.
+
+`codex-flow findings F3 F8` shows just those issues in priority order. An unknown or retired ID stops the command so a missing issue cannot slip through. Run `codex-flow findings` to see current IDs. IDs belong to a specific plan and state. Pass the same project options each time.
 
 One task contributes one current assessment per issue. Updating it or adding a source invalidates any earlier human decision on that issue. Reopening a task retires its assessments and those from reset downstream tasks. Independent sources remain. A new completion needs a fresh assessment. Source edits outside Codex Flow do not trigger a reopen automatically.
 
@@ -71,13 +77,15 @@ Markdown, HTML and the read-only MCP handoff include decisions and reasons. Insp
 
 ## 中文指南
 
-导入回执后，在「结果复核」勾选「同时登记一个问题」。选择证据、影响和判断，同一问题的不同来源沿用相同标题。点「预览验收记录」，先看合并建议和哪些旧决定会失效。可以返回修改，或一次保存。试用示例只允许预览。
+导入回执后，在「结果复核」勾选「同时登记一个问题」。同一问题可从其他草稿或已存问题中选用标题。选择证据、影响和判断，点「预览验收记录」，先看合并建议和哪些旧决定会失效。可以返回修改，或一次保存。试用示例只允许预览。
+
+保存后，「这份回执涉及的问题」会列出关联问题。点「在交接中查看」直接定位到对应证据和决定，切回「结果复核」可以继续处理同一标签页里的草稿。更换问题或证据时，判断会重置为「待证实」，需要重新核对。
 
 ![验收预览，另一份测试里的断言反驳了缺少测试的说法](images/triage.zh-CN.png)
 
 终端可运行 `codex-flow record --triage --lang zh`。如果有回执，还可用 `codex-flow record review.json --triage --lang zh --handoff review.html` 完成复核并导出同一版本。[查看交互命令说明](receipts.md#在终端登记)。
 
-[示例交接页](https://github.com/dominciyue/codex-flow/releases/download/v1.19.0/handoff.zh-CN.html)里有一个本项目的例子。模拟审查者指出[一个测试文件](../tests/test_planner.py#L49-L65)没有覆盖两个相似目录名。[另一份测试](../tests/test_plan_format.py#L103)已经包含相同断言，维护者据此决定不再重复添加。
+[示例交接页](https://github.com/dominciyue/codex-flow/releases/download/v1.20.0/handoff.zh-CN.html)里有一个本项目的例子。模拟审查者指出[一个测试文件](../tests/test_planner.py#L49-L65)没有覆盖两个相似目录名。[另一份测试](../tests/test_plan_format.py#L103)已经包含相同断言，维护者据此决定不再重复添加。
 
 [在线体验](https://dominciyue.github.io/codex-flow/zh/#case) 或运行 `codex-flow findings --example --lang zh`，对比重开前后的样例。案例使用真实回归测试结果和模拟的审查判断。
 
@@ -97,5 +105,7 @@ codex-flow finding tests --title "中断写入缺少回归测试" --impact mediu
 codex-flow findings --lang zh
 codex-flow decide F3 later --reason "下一版补上中断写入测试" --lang zh
 ```
+
+给已有问题补充来源时，可用 `--issue F3` 代替 `--title`。运行 `codex-flow findings F3 F8` 可按优先级只看指定问题。编号只在对应的计划和进度中有效。任一编号不存在或已失效，命令都会停止，请先运行 `codex-flow findings` 查看当前编号。
 
 判断只依据人工标记的证据和影响，不调用模型，也不修改源码。分享前请核对报告和历史中的私有信息。已有进度可以直接打开，写入新类型事件后请用 1.16 或更高版本继续处理。

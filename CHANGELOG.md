@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.20.0
+
+- [Follow a single issue across replies](docs/receipts.md#record-in-the-terminal). In `record --triage`, pick another draft’s title with `@1` or a saved title with `@F3`. Assess each source separately. The save confirmation prints a command for just the issues you touched.
+- On the local board, reuse a title and open its evidence directly from the saved receipt. Switching the claim or citation resets the assessment to **Uncertain**. Returning to Review preserves unfinished answers in the same tab.
+- Use `codex-flow finding TASK --issue F3` with an impact and assessment to add a source. Inspect selected issues with `codex-flow findings F3 F8`. An inactive ID prevents a partial result. Existing state files need no migration.
+
 ## 1.19.0
 
 - [Assess an issue as you review a reply](docs/findings.md). Preview matching claims together, compare counterexamples and see which prior decisions would expire. Save selected reviews and assessments in a single write.

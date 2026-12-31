@@ -84,9 +84,11 @@ window.FlowFindings = (() => {
       const form = bind("finding", fd => ({...Object.fromEntries(fd), citation: Number(fd.get("citation"))}));
       const field = name => form.elements.namedItem(name);
       const task = field("task"), title = field("title"), citation = field("citation");
-      let initial = "";
+      let initial = "", claim = "";
+      const normalizedTitle = () => title.value.trim().replace(/\s+/g, " ");
       const hint = () => {
-        const match = rows.find(r => r.title === title.value.trim().replace(/\s+/g," "));
+        claim = normalizedTitle();
+        const match = rows.find(r => r.title === claim);
         const same = match?.sources.find(s => s.task === task.value);
         form.querySelector("#matchHint").textContent = same
           ? t("Updates this task’s assessment for ", "将更新此任务对该问题的判断 ") + match.id + t(" and reset any decision.", "，已有决定会失效。")
@@ -118,8 +120,14 @@ window.FlowFindings = (() => {
         ? (tasks.find(x => !row.sources.some(s => s.task === x.id)) || tasks[0]).id
         : recent?.task || tasks[0].id;
       task.onchange = source;
-      title.oninput = hint;
-      citation.onchange = showEvidence;
+      title.oninput = () => {
+        if (normalizedTitle() !== claim) field("signal").value = "uncertain";
+        hint();
+      };
+      citation.onchange = () => {
+        field("signal").value = "uncertain";
+        showEvidence();
+      };
       source();
     }
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from itertools import islice
 from pathlib import Path
 import sys
 
@@ -156,7 +157,57 @@ def _prompt(task, answer, upstream, tr, root, checked):
     return {"id": task["id"], "note": note, "evidence": [evidence]}
 
 
-def _assess(row, tr):
+def _issue_title(row, choices, saved, tr):
+    # Draft numbers follow the review list, even when a task is skipped or revised.
+    titles = {
+        f"@{number}": " ".join(other["finding"]["title"].split())
+        for number, other in enumerate(choices, 1)
+        if other and other["id"] != row["id"] and "finding" in other
+    }
+    titles.update(saved)
+
+    def show(items):
+        for key, title in items:
+            print("  ", key, "·", _literal(title))
+
+    if titles:
+        print(tr("Reuse a title · drafts then saved issues", "可复用标题 · 本批草稿和已存问题"))
+        show(islice(titles.items(), 6))
+        if len(titles) > 6:
+            print(tr("Type @? to list all titles.", "输入 @? 查看全部标题。"))
+    while True:
+        value = input(
+            tr(
+                "Issue title (Enter for summary, @code to reuse) > ",
+                "问题标题（回车沿用总结，输入 @编号 复用标题）> ",
+            )
+        ).strip()
+        if value == "@?":
+            show(titles.items())
+            continue
+        if value.startswith("@@"):
+            value = value[1:]
+        elif value.startswith("@") and value[1:].upper().removeprefix("F").isdigit():
+            key = value.upper()
+            if key not in titles:
+                print(
+                    tr(
+                        "Unknown code. Use @@ for a literal @.",
+                        "编号无效。输入 @@ 可保留字面上的 @。",
+                    )
+                )
+                continue
+            print(tr("Using", "已选用"), key, "·", _literal(titles[key]))
+            return titles[key]
+        title = value or row["note"]
+        if title.isprintable() and len(title) <= 240:
+            return title
+        print(
+            tr("Use one line of up to 240 characters.", "请填写不超过 240 个字符的单行标题。")
+        )
+
+
+def _assess(row, tr, choices, saved):
     """One opt-in issue per review. Never turn a note into an assessment by default."""
     while True:
         signal = input(
@@ -178,23 +229,8 @@ def _assess(row, tr):
         ).strip()
         if impact in ("1", "2", "3"):
             break
-    while True:
-        title = (
-            input(
-                tr(
-                    "Issue title (Enter uses summary, matching titles merge) > ",
-                    "问题标题（回车沿用总结，同名合并）> ",
-                )
-            ).strip()
-            or row["note"]
-        )
-        if title.isprintable() and len(title) <= 240:
-            break
-        print(
-            tr("Use one line of up to 240 characters.", "请填写不超过 240 个字符的单行标题。")
-        )
     row["finding"] = dict(
-        title=title,
+        title=_issue_title(row, choices, saved, tr),
         citation=1,
         impact=findings.IMPACTS[int(impact) - 1],
         signal=findings.SIGNALS[int(signal) - 1],
@@ -228,6 +264,9 @@ def _preview(plan, snapshot, rows, tr):
 
 
 def _decide(tasks, answers, snapshot, tr, root, checked, plan, triage):
+    saved = {"@" + r["id"]: r["title"] for r in findings.current(snapshot)} if triage else {}
+    choices = []
+
     def ask(i):
         task = tasks[i]
         checked[task["id"]] = {}
@@ -235,10 +274,11 @@ def _decide(tasks, answers, snapshot, tr, root, checked, plan, triage):
             task, answers.get(task["id"]), snapshot["tasks"], tr, root, checked[task["id"]]
         )
         if row and triage:
-            _assess(row, tr)
+            _assess(row, tr, choices, saved)
         return row
 
-    choices = [ask(i) for i in range(len(tasks))]
+    for i in range(len(tasks)):
+        choices.append(ask(i))
     while any(choices):
         print("\n" + tr("Mark complete after confirmation", "确认后将标为完成"))
         for index, (task, row) in enumerate(zip(tasks, choices), 1):
@@ -393,10 +433,15 @@ def collect(
     )
     print(tr("Saved", "已保存"), "·", ", ".join(row["id"] for row in records))
     if any("finding" in row for row in records):
+        changed = findings.changes(snapshot, saved)
         print(
-            tr("Review suggestions with the same plan and state", "沿用同一计划与进度查看建议"),
+            tr(
+                "Review these issues with the same plan and state",
+                "沿用同一计划与进度查看本次问题",
+            ),
             "·",
             "codex-flow findings",
+            *(issue["id"] for issue in changed),
         )
     else:
         print(

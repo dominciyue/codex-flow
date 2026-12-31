@@ -28,7 +28,10 @@ async (board) => {
     const reload = async () => {
       page.once("dialog", (dialog) => dialog.accept());
       await page.reload();
-      await page.locator("#draftRecovery").waitFor({ timeout: 5000 });
+      // The board and the recovery banner render together after /api/data resolves.
+      await page.locator('#nav [data-val="edit"]').waitFor();
+      if (!(await page.locator("#draftRecovery").isVisible()))
+        throw Error("The board loaded without the saved draft");
     };
     await page.locator('#nav [data-val="edit"]').click();
     const original = await title.inputValue();

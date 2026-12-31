@@ -162,7 +162,18 @@ async (board) => {
         throw Error("Jump did not preserve the other draft or focus its missing summary");
       await control("note").fill("Verified totals");
       await control("track").check();
+      await control("reuse").selectOption("Double count <em>total</em>");
+      if (await control("title").inputValue() !== "Double count <em>total</em>" ||
+          await control("signal").inputValue() !== "uncertain" || await control("reuse").locator("em").count())
+        throw Error("Title picker copied an assessment or rendered HTML");
+      await control("signal").selectOption("refuted");
       await control("title").fill("Double   count <em>total</em>");
+      if (await control("signal").inputValue() !== "refuted")
+        throw Error("Whitespace changed the claim");
+      await control("title").fill("Different issue");
+      if (await control("signal").inputValue() !== "uncertain")
+        throw Error("A different issue inherited the assessment");
+      await control("reuse").selectOption("Double count <em>total</em>");
       await control("signal").selectOption("refuted");
       if (await control("missing").isVisible()) throw Error("Complete drafts still show a warning");
       await control("preview-notes").click();

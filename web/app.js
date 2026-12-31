@@ -1234,6 +1234,9 @@ function mountReview() {
     onBriefs: () => action("briefs").catch(error),
     onBoard: () => action("page", "board").catch(error),
     onReport: () => action("page", "report").catch(error),
+    onIssue: (id) => action("page", "report")
+      .then(() => focusIssue(id))
+      .catch(error),
     onExport: () => action("saveHtml").catch(error),
     onClear: () => {
       if (!confirmReviewDiscard()) return;
@@ -1241,6 +1244,11 @@ function mountReview() {
       render();
     },
   });
+}
+function focusIssue(id) {
+  const issue = $(`[data-issue="${id}"]`);
+  issue?.focus({ preventScroll: true });
+  issue?.scrollIntoView({ block: "center" });
 }
 function mountFindings() {
   const snapshot = data;
@@ -1264,7 +1272,7 @@ function mountFindings() {
         accept(result);
         const updated = data.findings.find(r => r.decision?.revision === data.state.revision ||
           r.sources.some(s => s.revision === data.state.revision));
-        if (updated) $(`[data-issue="${updated.id}"]`)?.focus();
+        if (updated) focusIssue(updated.id);
         alertUser(op === "finding" ? t("Assessment saved", "判断已保存") : t("Decision saved", "决定已保存"));
       } catch (err) {
         error(err);

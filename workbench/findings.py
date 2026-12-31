@@ -185,6 +185,18 @@ def current(snapshot):
     return ledger.rows()
 
 
+def select(rows, ids):
+    """Keep priority order and refuse a partial result if an issue has expired."""
+    requested = set(ids)
+    selected = [r for r in rows if r["id"] in requested]
+    if len(selected) != len(requested):
+        raise ValueError(
+            "Unknown or inactive finding. Run codex-flow findings to list current IDs. "
+            "问题编号不存在或已失效，请运行 codex-flow findings 查看当前编号。"
+        )
+    return selected
+
+
 def changes(before, proposed):
     """Show only issues touched by this batch, including any displaced decision."""
     previous = {r["id"]: r["decision"] for r in current(before)}

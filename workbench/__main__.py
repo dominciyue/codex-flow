@@ -179,9 +179,11 @@ def parser():
             )
     add = project("finding", "Assess one issue against evidence from a completed task")
     add.add_argument("id", help="Completed task ID")
-    add.add_argument(
+    target = add.add_mutually_exclusive_group()
+    target.add_argument(
         "--title", help="Use the same issue title to group sources (default: task note)"
     )
+    target.add_argument("--issue", help="Use an existing finding ID, e.g. F3")
     add.add_argument("--impact", choices=findings.IMPACTS, required=True)
     add.add_argument("--signal", choices=findings.SIGNALS, required=True)
     add.add_argument("--citation", type=int, default=1, help="Evidence number, starting at 1")
@@ -197,6 +199,7 @@ def parser():
         "findings",
         "Show the prioritized fix list and findings needing verification or no change",
     )
+    queue.add_argument("ids", metavar="ID", nargs="*", help="Show only these current findings")
     queue.add_argument(
         "--example",
         action="store_true",
@@ -377,6 +380,8 @@ def main(argv=None):
     if a.cmd == "findings" and a.example:
         from .walkthrough import example
 
+        if a.ids:
+            raise ValueError("Use --example without finding IDs.")
         if a.plan or a.state:
             raise ValueError("Use --example without --plan or --state.")
         demo = example(a.language or "en")
@@ -576,11 +581,12 @@ def main(argv=None):
                 if a.cmd == "finding":
                     if a.id not in s["tasks"]:
                         raise ValueError("任务不存在")
-                    title = (
-                        a.title
-                        if a.title is not None
-                        else " ".join(s["tasks"][a.id]["note"].split())
-                    )
+                    title = a.title
+                    if a.issue is not None:
+                        (issue,) = findings.select(findings.current(s), [a.issue])
+                        title = issue["title"]
+                    elif title is None:
+                        title = " ".join(s["tasks"][a.id]["note"].split())
                     fields = dict(
                         task=a.id,
                         title=title,
@@ -594,6 +600,8 @@ def main(argv=None):
                 state.save(path, plan, updated, s["revision"])
                 s = updated
             rows = findings.current(s)
+            if a.cmd == "findings" and a.ids:
+                rows = findings.select(rows, a.ids)
             if a.json:
                 output(dict(revision=s["revision"], findings=rows))
             else:

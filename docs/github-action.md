@@ -22,7 +22,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - uses: dominciyue/codex-flow@v1.19.0
+      - uses: dominciyue/codex-flow@v1.20.0
         id: flow
         with:
           plan: plans/review.json
@@ -35,7 +35,7 @@ A valid plan passes even if two independent tasks have overlapping file scopes. 
 Set `fetch-depth: 0` on the checkout step, then replace the final step with the following block.
 
 ```yaml
-      - uses: dominciyue/codex-flow@v1.19.0
+      - uses: dominciyue/codex-flow@v1.20.0
         id: flow
         with:
           plan: plans/review.json

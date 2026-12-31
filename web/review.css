@@ -369,6 +369,10 @@
 .review-assessment { background: #f5f8f6; border-radius: 8px; padding: 12px; }
 .review-assessment :is(label,input,select) { min-width: 0; width: 100%; }
 .review-assessment :is(input,select) { font-size: 14px; font-weight: 400; }
+.review-reuse {
+  grid-column: 1 / -1;
+  color: var(--green);
+}
 .review-proposal { padding: 12px 14px; background: #f5f8f6; border-radius: 8px; overflow-wrap: anywhere; margin: 12px 0; }
 .review-proposal p { margin-top: 6px; font-size: 14px; }
 .review-proposal .retire { color: #844514; }
@@ -390,6 +394,29 @@
   background: var(--mint);
   border-radius: 9px;
   justify-content: space-between;
+}
+.review-issues {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.review-open-issue {
+  display: flex;
+  gap: 6px 14px;
+  align-items: baseline;
+  flex-wrap: wrap;
+  padding: 10px 14px;
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.review-open-issue span:first-child {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+.review-open-issue span:last-child {
+  color: var(--green);
+  font-size: 13px;
 }
 .review-overview {
   flex: 1 1 168px;

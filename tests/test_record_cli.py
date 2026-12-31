@@ -8,7 +8,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from workbench import core, htmlreport, record, state, storage
+from workbench import core, findings, htmlreport, record, state, storage
 from workbench.__main__ import main
 
 
@@ -167,6 +167,106 @@ class RecordCliTests(unittest.TestCase):
         saved = state.load(self.path, self.plan)
         self.assertEqual(saved["revision"], 6)
         self.assertEqual(saved["tasks"]["sample"]["note"], "Unique entry")
+
+    def test_triage_reuses_draft_title_only_and_prints_the_saved_issue_id(self):
+        out = self.run_session(
+            [
+                "Seen twice",
+                "a:1",
+                "1",
+                "1",
+                "Duplicate   payment",
+                "Only one",
+                "b:2",
+                "3",
+                "3",
+                "@9",
+                "@1",
+                "save",
+            ],
+            str(self.file),
+            "--triage",
+            "--lang",
+            "en",
+        )
+        self.assertIn("Unknown code", out)
+        self.assertIn("Using @1 · Duplicate payment", out)
+        self.assertIn("codex-flow findings F5", out)
+        (issue,) = findings.current(state.load(self.path, self.plan))
+        self.assertEqual(issue["basis"], "conflict")
+        self.assertEqual(
+            [(s["impact"], s["signal"], s["evidence"]) for s in issue["sources"]],
+            [("high", "confirmed", "a:1"), ("low", "refuted", "b:2")],
+        )
+
+    def test_resume_by_saved_id_previews_retirement_without_changing_the_decision_on_cancel(
+        self,
+    ):
+        args = (str(self.file), "--triage", "--lang", "zh")
+        self.run_session(["扣款两次", "a:1", "1", "1", "", "", "保存"], *args)
+        before = state.load(self.path, self.plan)
+        decided = findings.append(
+            before, "decide", dict(finding="F3", verdict="now", reason="已复现")
+        )
+        state.save(self.path, self.plan, decided, before["revision"])
+        replies = ["只有一笔账", "b:2", "3", "2", "@F99", "@f3"]
+        out = self.run_session([*replies, ""], *args, result=1)
+        self.assertIn("编号无效", out)
+        self.assertIn("已选用 @F3 · 扣款两次", out)
+        self.assertIn("原决定将失效 · 立即修复 · 已复现", out)
+        self.assertEqual(state.load(self.path, self.plan), decided)
+        out = self.run_session([*replies, "保存"], *args)
+        self.assertIn("codex-flow findings F3", out)
+        (issue,) = findings.current(state.load(self.path, self.plan))
+        self.assertIsNone(issue["decision"])
+        self.assertEqual(issue["basis"], "conflict")
+
+    def test_revising_an_earlier_row_can_use_a_later_title_but_never_its_own(self):
+        out = self.run_session(
+            [
+                "Old",
+                "a:1",
+                "1",
+                "1",
+                "",
+                "Other",
+                "b:2",
+                "3",
+                "3",
+                "@@F9",
+                "1",
+                "Revised",
+                "a:3",
+                "2",
+                "1",
+                "@1",
+                "@2",
+                "save",
+            ],
+            str(self.file),
+            "--triage",
+            "--lang",
+            "en",
+        )
+        self.assertIn("Unknown code", out)
+        self.assertIn("Using @2 · @F9", out)
+        (issue,) = findings.current(state.load(self.path, self.plan))
+        self.assertEqual(issue["title"], "@F9")
+        self.assertEqual(issue["sources"][0]["evidence"], "a:3")
+
+    def test_title_menu_can_expand_beyond_the_first_six_saved_issues(self):
+        choices = [None, {"id": "sample", "finding": {"title": "Draft"}}]
+        saved = {f"@F{i}": f"Title {i}" for i in range(3, 10)}
+        with (
+            redirect_stdout(io.StringIO()) as out,
+            patch("builtins.input", side_effect=["@?", "@F9"]),
+        ):
+            title = record._issue_title({"id": "map"}, choices, saved, lambda en, zh: en)
+        brief, expanded = out.getvalue().split("Type @? to list all titles.")
+        self.assertIn("@2 · Draft", brief)
+        self.assertNotIn("Title 9", brief)
+        self.assertIn("@F9 · Title 9", expanded.split("Using")[0])
+        self.assertEqual(title, "Title 9")
 
     def test_triage_revision_replaces_the_assessment_without_affecting_other_drafts(self):
         args = (str(self.file), "--triage", "--lang", "zh")

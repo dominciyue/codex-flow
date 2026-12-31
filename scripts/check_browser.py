@@ -84,7 +84,7 @@ def main():
             "decide",
             "reopen",
         ]
-        assert snapshot["history"][1]["evidence"] == ["planner.py:42"]
+        assert snapshot["history"][1]["evidence"] == ["planner.py:42", "planner.py:49"]
         assert snapshot["tasks"]["map"]["evidence"] == []
         assert snapshot["tasks"]["map"]["status"] == "pending"
         assert snapshot["tasks"]["sample"]["note"] == "Verified totals"

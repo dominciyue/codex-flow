@@ -28,6 +28,11 @@ window.FlowReview = (() => {
       evidence: "Evidence · one item per line",
       track: "Track an issue with this review",
       issue: "Issue title · matching titles merge",
+      reuse: "Use a title from another review…",
+      related: "Issues from this receipt",
+      openIssue: "Open in handoff",
+      decided: "Decided",
+      suggested: "Suggested",
       useSummary: "Uses the review summary",
       chooseTitle: "Shorten the issue title",
       cite: "Evidence for this issue",
@@ -105,6 +110,11 @@ window.FlowReview = (() => {
       evidence: "证据（每行一条）",
       track: "同时登记一个问题",
       issue: "问题标题 · 相同标题将合并",
+      reuse: "选用其他复核记录的问题标题…",
+      related: "这份回执涉及的问题",
+      openIssue: "在交接中查看",
+      decided: "已决定",
+      suggested: "建议",
       useSummary: "留空沿用验收总结",
       chooseTitle: "请缩短问题标题",
       cite: "这个问题的依据",
@@ -283,7 +293,29 @@ window.FlowReview = (() => {
     return badge;
   }
 
-  function summary(root, labels, receipt, choose, { onClear, onReport, onExport }) {
+  function receiptIssues(root, labels, ids, { data, t, onIssue }) {
+    const issues = (data.findings || []).filter(issue =>
+      issue.sources.some(source => ids.includes(source.task)),
+    );
+    if (!issues.length) return;
+    const w = window.FlowFindings.wording(t);
+    const panel = element("section", "review-issues");
+    panel.append(element("h3", "", labels.related + " · " + issues.length));
+    for (const issue of issues) {
+      const link = button("open-issue", "", () => onIssue(issue.id));
+      link.dataset.finding = issue.id;
+      link.append(
+        element("span", "", issue.id + " · " + issue.title),
+        element("small", "", (issue.decision ? labels.decided : labels.suggested) + " · " + w[issue.verdict]),
+        element("span", "", labels.openIssue + " →"),
+      );
+      panel.append(link);
+    }
+    root.append(panel);
+  }
+
+  function summary(root, labels, receipt, choose, options) {
+    const { onClear, onReport, onExport } = options;
     const bar = element("div", "review-summary");
     const totals = element("div", "review-totals");
     totals.append(
@@ -325,6 +357,7 @@ window.FlowReview = (() => {
         element("small", "", labels.historyHint),
       );
       root.append(saved);
+      receiptIssues(root, labels, receipt.recorded, options);
     } else if (receipt.stale) {
       const warning = element("div", "review-stale");
       warning.dataset.review = "stale";
@@ -546,7 +579,11 @@ window.FlowReview = (() => {
         const draft = { note: summary.value, evidence: proof.value };
         controls.hidden = !track.checked;
         if (track.checked) {
-          if (event?.target === citation) signal.value = "uncertain";
+          const prior = drafts.get(row.id);
+          const claim = (titleInput.value.trim() || summary.value.trim()).replace(/\s+/g, " ");
+          if (event?.target === citation ||
+              (prior?.finding && claim !== issueTitle(prior).replace(/\s+/g, " ")))
+            signal.value = "uncertain";
           const lines = proofLines(proof.value);
           if (lines.join("\n") !== previousLines.join("\n")) {
             const chosen = previousLines[Number(citation.value) - 1];
@@ -600,15 +637,27 @@ window.FlowReview = (() => {
       }
       const titleInput = field("title", labels.issue, "input");
       titleInput.placeholder = labels.useSummary;
-      const titles = element("datalist", "");
-      titles.id = "review-issue-titles";
-      const names = new Set((data.findings || []).map(issue => issue.title));
+      const names = new Map((data.findings || []).map(issue => [issue.title, issue.id]));
       for (const [id, draft] of drafts) {
-        if (id !== row.id && draft.finding) names.add(issueTitle(draft));
+        if (id === row.id || !draft.finding) continue;
+        const name = issueTitle(draft).replace(/\s+/g, " ");
+        if (name && Array.from(name).length <= 240 && !names.has(name)) names.set(name, id);
       }
-      for (const name of names) if (name) titles.append(new Option(name, name));
-      titleInput.setAttribute("list", titles.id);
-      titleInput.after(titles);
+      if (names.size && !receipt.stale) {
+        const reuse = element("select", "review-reuse");
+        reuse.dataset.review = "reuse";
+        reuse.setAttribute("aria-label", labels.reuse);
+        reuse.add(new Option(labels.reuse, ""));
+        for (const [name, id] of names) reuse.add(new Option(id + " · " + name, name));
+        reuse.onchange = () => {
+          if (!reuse.value) return;
+          titleInput.value = reuse.value;
+          reuse.value = "";
+          update();
+          titleInput.focus({ preventScroll: true });
+        };
+        controls.prepend(reuse);
+      }
       const citation = field("citation-number", labels.cite, "select");
       const impact = field("impact", labels.impact, "select", ["high", "medium", "low"]);
       const signal = field("signal", labels.signal, "select", ["uncertain", "confirmed", "refuted"]);

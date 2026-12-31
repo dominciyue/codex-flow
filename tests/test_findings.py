@@ -5,7 +5,7 @@ import io
 import json
 import tempfile
 import unittest
-from contextlib import redirect_stdout
+from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from workbench import core, findings, htmlreport, receipts, state
@@ -279,6 +279,57 @@ class FindingsTests(unittest.TestCase):
         self.assertIn("&lt;script&gt;", html)
         self.assertNotIn('id="queue"', html)
         self.assertIn('id="other"', html)
+
+    def test_cli_uses_current_id_to_group_and_inspect_sources(self):
+        self.save(self.first, self.second)
+        self.add("Missing   coverage")
+        self.add("Unrelated", impact="low")
+        self.cli(
+            "finding", "sample", "--issue", "F5", "--impact", "high", "--signal", "refuted"
+        )
+        text = self.cli("findings", "F5", "--lang", "en")
+        self.assertIn("Conflicting evidence", text)
+        self.assertIn("Missing coverage", text)
+        self.assertNotIn("Unrelated", text)
+        rows = json.loads(self.cli("findings", "F5", "F6", "F5", "--json"))["findings"]
+        self.assertEqual([r["id"] for r in rows], ["F6", "F5"])
+        self.assertEqual(len(rows[1]["sources"]), 2)
+        self.assertEqual(json.loads(self.cli("findings", "F5", "--json"))["findings"], rows[1:])
+
+    def test_cli_rejects_an_explicit_title_with_an_issue_id(self):
+        with redirect_stderr(io.StringIO()) as errors, self.assertRaises(SystemExit) as exit:
+            self.cli(
+                "finding",
+                "map",
+                "--issue",
+                "F3",
+                "--title",
+                "New",
+                "--impact",
+                "high",
+                "--signal",
+                "confirmed",
+            )
+        self.assertEqual(exit.exception.code, 2)
+        self.assertIn("--issue", errors.getvalue())
+        self.assertIn("--title", errors.getvalue())
+        self.assertFalse(self.path.exists())
+
+    def test_cli_rejects_expired_ids_and_partial_selections(self):
+        self.save(self.first, self.second)
+        self.add("Old")
+        saved = self.add("Keep", "sample")["state"]
+        updated = state.transition(self.plan, saved, "map", "reopen", "New evidence")
+        state.save(self.path, self.plan, updated, saved["revision"])
+        for args in (
+            ["findings", "F6", "F5", "--json"],
+            ["finding", "sample", "--issue", "F5", "--impact", "low", "--signal", "refuted"],
+        ):
+            with self.assertRaisesRegex(ValueError, "inactive finding"):
+                self.cli(*args)
+        with self.assertRaisesRegex(ValueError, "without finding IDs"):
+            main(["findings", "F5", "--example"])
+        self.assertEqual(state.load(self.path, self.plan), updated)
 
     def test_no_implicit_demo_progress_and_stale_edits(self):
         for args in (
