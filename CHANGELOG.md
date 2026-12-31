@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.17.0
+
+- [Ask Codex Flow inside your agent](docs/skill.md). The portable skill checks the diff against tests and documented behavior, then reports what to fix or verify.
+- Run `codex-flow skill install` and `codex-flow skill check`. Add `--project .` for project scope. Existing edits are never replaced. The standalone ZIP works with host Git tools without a Python installation.
+- Use `brief --changed --json` for read-only review prompts and explicit path counts without touching saved progress.
+
 ## 1.16.0
 
 - [Decide which findings warrant a change](docs/findings.md). Attach multiple issues to a completed review, combine matching titles across sources and see the evidence behind each suggestion.

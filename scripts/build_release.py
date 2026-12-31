@@ -17,10 +17,11 @@ from zipfile import ZipFile
 
 def review_examples(dest, scratch, timestamp):
     from scripts import build_site
-    from workbench import core, htmlreport, server
+    from workbench import core, htmlreport, server, skill
 
     site = scratch / "site"
     build_site.build(site)
+    skill.archive(dest / "codex-flow-skill.zip")
     for lang, suffix in (("en", "en"), ("zh", "zh-CN")):
         zh = lang == "zh"
         shutil.copyfile(
@@ -107,6 +108,7 @@ def review_examples(dest, scratch, timestamp):
 def checksums(dest, version):
     expected = {
         "Codex-Flow.zip",
+        "codex-flow-skill.zip",
         f"codex_flow_workbench-{version}.tar.gz",
         f"codex_flow_workbench-{version}-py3-none-any.whl",
     }

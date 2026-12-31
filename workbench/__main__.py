@@ -53,6 +53,15 @@ def parser():
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="cmd", required=True)
+    from . import skill
+
+    native = sub.add_parser("skill", help="Install or check the bundled review skill offline")
+    native.add_argument("operation", choices=("install", "check"))
+    native.add_argument("--target", choices=tuple(skill.TARGETS), default="codex")
+    native.add_argument(
+        "--project", type=_project_root, help="Use this folder instead of your home directory"
+    )
+    native.add_argument("--json", action="store_true")
     plans = sub.add_parser(
         "plans", help="Find the main plan and dashboard copies in this project"
     )
@@ -128,6 +137,11 @@ def parser():
     recommendation.add_argument("--language", "--lang", choices=["en", "zh"])
     recommendation.add_argument("--json", action="store_true")
     b = project("brief", "Print one task brief or the next batch")
+    b.add_argument(
+        "--json",
+        action="store_true",
+        help="With --changed, print read-only scopes, prompts and path counts",
+    )
     b.add_argument("id", nargs="?", help="Task ID (default: first task in the next batch)")
     mode = b.add_mutually_exclusive_group()
     mode.add_argument(
@@ -333,6 +347,14 @@ def _dispatch_tasks(plan, snapshot, requested, *, language=None, display=None):
 def main(argv=None):
     args = sys.argv[1:] if argv is None else argv
     a = parser().parse_args(args or ["serve", "--port", "0", "--open"])
+    if a.cmd == "skill":
+        from . import skill
+
+        result = skill.manage(a.target, a.project, install=a.operation == "install")
+        output(result if a.json else f"{result['status']} · {result['directory']}")
+        return 0 if result["status"] == "installed" else 1
+    if a.cmd == "brief" and a.json and not a.changed:
+        raise ValueError("Use brief --json with --changed.")
     if hasattr(a, "plan") and not a.root.is_dir():
         raise ValueError("Choose an existing project directory with --root.")
     if a.cmd == "serve":
@@ -366,12 +388,21 @@ def main(argv=None):
     if a.cmd == "brief" and a.changed:
         if a.id is not None or a.plan or a.state or a.pack or a.keyword or a.budget is not None:
             raise ValueError("Use brief --changed by itself with optional --root and --lang.")
-        plan = bootstrap.generate(
-            a.root, language=a.language or "en", max_parallel=6, changed=True
-        )
+        plan, coverage = bootstrap.changed_preview(a.root, a.language or "en")
         snapshot = state.initial(plan)
         batch = nextstep.suggest(plan, snapshot)["batch"]
-        output("\n\n---\n\n".join(core.task_prompt(plan, snapshot, tid) for tid in batch))
+        briefs = [
+            dict(
+                id=tid,
+                reads=core.get_task(plan, tid)["reads"],
+                prompt=core.task_prompt(plan, snapshot, tid),
+            )
+            for tid in batch
+        ]
+        if a.json:
+            output(dict(version=1, language=plan["language"], coverage=coverage, briefs=briefs))
+        else:
+            output("\n\n---\n\n".join(b["prompt"] for b in briefs))
         return 0
     if hasattr(a, "plan") and a.plan is None:
         a.plan = core.project_plan(a.root)

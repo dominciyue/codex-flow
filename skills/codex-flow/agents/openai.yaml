@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex Flow"
+  short_description: "Review local changes and prioritize evidence-backed fixes"
+  default_prompt: "Use $codex-flow to review my local changes and tell me what needs fixing, with evidence."

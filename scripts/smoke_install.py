@@ -27,6 +27,7 @@ def smoke(wheel: Path, folder: Path):
         ), "Private files in wheel"
         assert any(name.endswith(".dist-info/licenses/LICENSE") for name in members)
         assert "workbench/assets/schema/plan.schema.json" in members
+        assert "workbench/assets/skills/codex-flow/SKILL.md" in members
 
     env = dict(os.environ, PYTHONUTF8="1", PYTHONNOUSERSITE="1", PIP_CONFIG_FILE=os.devnull)
     for key in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV", "PIP_TARGET", "PIP_PREFIX"):
@@ -58,6 +59,12 @@ def smoke(wheel: Path, folder: Path):
 
     version = cli("--version").strip()
     assert "codex-flow " in version
+    isolated = folder.resolve() / "isolated skill"
+    isolated.mkdir()
+    cli("skill", "install", "--project", str(isolated))
+    result = json.loads(cli("skill", "check", "--project", str(isolated), "--json"))
+    assert result["status"] == "installed"
+    assert (isolated / ".agents/skills/codex-flow/SKILL.md").is_file()
     before = json.loads(cli("doctor", "--json"))
     assert before["ok"] and any(
         c["id"] == "plan" and c["status"] == "warn" for c in before["checks"]

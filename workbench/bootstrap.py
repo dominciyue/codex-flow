@@ -351,6 +351,15 @@ def generate(
     root: Path, *, language: str = "en", max_parallel: int = 3, changed: bool = False
 ) -> dict:
     """Return a validated plan based solely on bounded filename discovery."""
+    return _generate(root, language, max_parallel, changed)[0]
+
+
+def changed_preview(root: Path, language: str):
+    """Return the review plan and counts from one bounded Git discovery."""
+    return _generate(root, language, 6, True)
+
+
+def _generate(root, language, max_parallel, changed):
     if language not in ("en", "zh"):
         raise ValueError("language must be 'en' or 'zh'")
     if type(max_parallel) is not int or not 1 <= max_parallel <= 6:
@@ -417,7 +426,8 @@ def generate(
         "tasks": tasks,
     }
     validate(plan)
-    return plan
+    coverage = dict(included=included, total=len(selected)) if selected is not None else None
+    return plan, coverage
 
 
 def _require_absent(parent: Path, fd: int | None, name: str) -> None:

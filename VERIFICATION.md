@@ -28,7 +28,7 @@ The build command creates a source distribution and builds the wheel from that d
 
 From a trusted checkout of the release commit, run `python scripts/build_release.py --out build/release`. Choose a new directory each time. The script prints the commit it archives and builds from tracked files at `HEAD`. Commit any changes you want to include first. The default build may download build tools. With `build` and the required version of `hatchling` already installed, add `--no-isolation` to use them offline.
 
-The output contains the portable source ZIP, source distribution, tested wheel, four examples in each language and `SHA256SUMS.txt`. The handoffs use the checked-in synthetic receipts and the commit timestamp. Check that `map` and `sample` have evidence and `sources` still needs review. The script never publishes files, creates tags or runs Codex.
+The output contains the portable source ZIP, [standalone skill](docs/skill.md), source distribution, tested wheel, four examples in each language and `SHA256SUMS.txt`. The handoffs use the checked-in synthetic receipts and the commit timestamp. Check that `map` and `sample` have evidence and `sources` still needs review. The script never publishes files, creates tags or runs Codex.
 
 ## What to look for
 

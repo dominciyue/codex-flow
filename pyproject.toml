@@ -48,6 +48,7 @@ exclude = ["**/__pycache__", "*.pyc", "*.state.json", "*.lock"]
 "web" = "workbench/assets/web"
 "library" = "workbench/assets/library"
 "recipes" = "workbench/assets/recipes"
+"skills/codex-flow" = "workbench/assets/skills/codex-flow"
 "examples/plan.json" = "workbench/assets/examples/plan.json"
 "examples/plan.en.json" = "workbench/assets/examples/plan.en.json"
 "examples/review.en.json" = "workbench/assets/examples/review.en.json"
@@ -63,7 +64,7 @@ exclude = ["**/__pycache__", "*.pyc", "*.state.json", "*.lock"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "/workbench/*.py", "/flow_mcp.py", "/web", "/library", "/recipes",
+    "/workbench/*.py", "/flow_mcp.py", "/web", "/library", "/recipes", "/skills/codex-flow",
     "/examples/plan.json", "/examples/plan.en.json", "/examples/review.en.json",
     "/examples/receipt.json", "/examples/receipt.en.json",
     "/examples/usage-demo.jsonl", "/schema", "/experiments", "/tests/*.py",

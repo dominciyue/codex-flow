@@ -14,12 +14,18 @@ Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT �
 
 无需安装、登录或连接仓库。测试结果来自实际复现，审查过程为模拟演练。已安装的用户可以在没有计划的目录运行 `codex-flow`，点击 **一分钟复核**。
 
+## 直接在代理里使用
+
+[下载独立 Skill](https://github.com/dominciyue/codex-flow/releases/download/v1.17.0/codex-flow-skill.zip)，或安装 CLI 后运行 `codex-flow skill install`。在 Codex 输入 `$` 并选择 `codex-flow`。[项目内安装和其他客户端](docs/skill.md#中文指南)。
+
+> $codex-flow 请并行审查当前改动。哪些问题值得在合并前修复？列出依据，保持文件不变。
+
 ## 先审查手头的改动
 
-进入有未提交改动的可信 Git 仓库根目录，激活 Python 虚拟环境。运行下面两条命令，安装 [1.16.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.16.0) 并生成简报。
+进入有未提交改动的可信 Git 仓库根目录，激活 Python 虚拟环境。运行下面两条命令，安装 [1.17.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.17.0) 并生成简报。
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.16.0/codex_flow_workbench-1.16.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.17.0/codex_flow_workbench-1.17.0-py3-none-any.whl
 codex-flow brief --changed --lang zh
 ```
 
@@ -92,7 +98,7 @@ python -m workbench
 - **编辑时误刷新**，在同一标签页点 **恢复草稿**。草稿由浏览器临时保存，只适用于当前服务和计划。关闭标签页或停止服务前，请另存计划或导出 JSON。
 - **另存了好几份计划**，点看板顶部的计划名，选前面带「·」的副本。点 **复制终端命令**，在项目根目录运行即可查看这份副本的下一批任务。[`codex-flow plans --lang zh`](docs/plans.md) 可以列出所有计划及其进度。
 - **想快速找到任务**，在看板按 **Ctrl+K** 或 **⌘K**，输入任务名或编号。
-- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.16.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
+- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.17.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
 
 ## 在终端里工作
 
@@ -153,7 +159,7 @@ codex-flow record --lang zh --handoff handoff.html
 检出仓库并配置 Python 后，将下面的步骤加入只读 GitHub Actions 作业，替换成仓库中已提交的计划路径。
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.16.0
+- uses: dominciyue/codex-flow@v1.17.0
   with:
     plan: plans/review.json
 ```

@@ -19,7 +19,12 @@ class ReleaseExampleTests(unittest.TestCase):
             dest.mkdir(parents=True)
             build_release.review_examples(dest, scratch, "2026-01-01T00:00:00+00:00")
             samples.append({p.name: p.read_bytes() for p in dest.iterdir()})
-        self.assertEqual(len(samples[0]), 8)
+        self.assertEqual(len(samples[0]), 9)
+        with ZipFile(dest / "codex-flow-skill.zip") as z:
+            self.assertEqual(
+                set(z.namelist()), {"SKILL.md", "references/record.md", "agents/openai.yaml"}
+            )
+            self.assertIn(b"name: codex-flow", z.read("SKILL.md"))
         self.assertEqual(samples[0], samples[1])
         for lang in ("en", "zh-CN"):
             with ZipFile(dest / f"briefs.{lang}.zip") as archive:
@@ -45,7 +50,7 @@ class ReleaseExampleTests(unittest.TestCase):
             (dest / filename).write_bytes(b"fixture")
         build_release.checksums(dest, "1.0.0")
         lines = (dest / "SHA256SUMS.txt").read_text(encoding="ascii").splitlines()
-        self.assertEqual(len(lines), 11)
+        self.assertEqual(len(lines), 12)
         for line in lines:
             digest, filename = line.split("  ")
             self.assertEqual(digest, hashlib.sha256((dest / filename).read_bytes()).hexdigest())
