@@ -97,6 +97,12 @@ class DemoSiteTests(unittest.TestCase):
                 self.assertIn('id="fixtures"', html)
                 self.assertIn('id="batch"', html)
                 self.assertIn(f'href="{build_site.REPO}/discussions/1"', html)
+                self.assertIn(f'href="{build_site.REPO}/discussions/3"', html)
+                self.assertIn(f"/download/v{__version__}/codex-flow-skill.zip", html)
+                self.assertIn(f"/blob/v{__version__}/docs/click-review.md", html)
+                self.assertIn('id="skill-prompt">$codex-flow ', html)
+                self.assertIn('id="copy-trial" disabled', html)
+                self.assertNotIn("<form", html)
                 suffix = " --lang zh" if filename.startswith("zh/") else ""
                 self.assertIn(f"<code>codex-flow brief --changed{suffix}</code>", html)
                 self.assertIn("codex-flow brief --batch --plan flow-demo.json", html)

@@ -159,6 +159,20 @@ li + li { margin-top:4px }
 .install-option code { display:block; line-height:1.9; font-size:14px }
 .terminal p { font-size:14px; margin:10px 0 }
 .terminal-bottom { border-top:1px solid var(--line); color:var(--muted); font:12px var(--mono) }
+.terminal-bottom a { white-space:nowrap }
+#install > div:first-child code { display:block; margin-top:5px; color:var(--ink) }
+.install-links { display:grid; gap:12px }
+#skill bdi { display:block; font:13px var(--mono); color:var(--ink); margin-bottom:13px; overflow-wrap:anywhere }
+.skill-client { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px }
+.skill-client select { color:var(--ink); background:var(--paper); border:1px solid var(--edge); border-radius:5px; padding:6px; font-family:inherit }
+#skill .text-link,#trial .text-link { color:var(--accent) }
+.trial-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:16px; align-items:end }
+.trial-fields label { font-size:13px; font-weight:650; min-width:0 }
+.trial-fields select { display:block; margin-top:8px; width:100%; min-height:42px; padding:4px 8px; color:var(--ink); background:var(--paper); border:1px solid var(--edge); border-radius:6px; font-size:14px; font-family:inherit }
+#trial-privacy { margin-block:16px; font-size:14px }
+#trial-summary { width:100%; font:14px/1.65 var(--mono); overflow-wrap:anywhere }
+#trial-summary:empty { display:none }
+#trial :disabled { opacity:.55; cursor:default }
 summary { list-style:none; display:flex; align-items:center; justify-content:space-between; gap:12px }
 summary::-webkit-details-marker { display:none }
 summary::after { content:"+"; color:var(--subtle); font:18px var(--mono) }

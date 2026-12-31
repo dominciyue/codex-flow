@@ -22,9 +22,13 @@ class ReleaseExampleTests(unittest.TestCase):
         self.assertEqual(len(samples[0]), 9)
         with ZipFile(dest / "codex-flow-skill.zip") as z:
             self.assertEqual(
-                set(z.namelist()), {"SKILL.md", "references/record.md", "agents/openai.yaml"}
+                set(z.namelist()),
+                {"SKILL.md", "references/record.md", "agents/openai.yaml", "LICENSE"},
             )
             self.assertIn(b"name: codex-flow", z.read("SKILL.md"))
+            self.assertIn(b"MIT License", z.read("LICENSE"))
+            for name in z.namelist():
+                self.assertNotIn(b"\r\n", z.read(name))
         self.assertEqual(samples[0], samples[1])
         for lang in ("en", "zh-CN"):
             with ZipFile(dest / f"briefs.{lang}.zip") as archive:

@@ -16,13 +16,15 @@ NAME = "codex-flow"
 
 def resources():
     folder = core.BASE / "skills" / NAME
-    return {name: (folder / name).read_bytes() for name in FILES}
+    return {name: (folder / name).read_bytes().replace(b"\r\n", b"\n") for name in FILES}
 
 
-def archive(path: Path):
+def archive(path: Path, license_path: Path):
     """A standalone skill with SKILL.md at the archive root, no project files."""
+    files = resources()
+    files["LICENSE"] = license_path.read_bytes().replace(b"\r\n", b"\n")
     with ZipFile(path, "x") as bundle:
-        for name, content in resources().items():
+        for name, content in files.items():
             info = ZipInfo(name)
             info.create_system = 3
             info.external_attr = 0o100644 << 16
@@ -37,7 +39,10 @@ def inspect(folder: Path, files: dict) -> str:
         return "missing"
     try:
         if all(
-            storage.read_regular(folder / name, len(value)) == value
+            storage.read_regular(folder / name, len(value) + value.count(b"\n")).replace(
+                b"\r\n", b"\n"
+            )
+            == value
             for name, value in files.items()
         ):
             return "installed"

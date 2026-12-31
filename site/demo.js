@@ -196,10 +196,22 @@
     setTimeout(() => URL.revokeObjectURL(url), 10000);
   };
   const methods = [...el("methods").children];
-  methods.forEach((button, i) => button.onclick = () => {
-    methods.forEach(b => b.setAttribute("aria-pressed", String(b === button)));
-    el("zip").hidden = i === 0;
-    el("pip").hidden = i === 1;
+  const prompt = el("skill-prompt").textContent.slice(1);
+  function chooseClient() {
+    const client = el("skill-client").value;
+    const parent = {codex: ".agents", claude: ".claude", cursor: ".cursor"}[client];
+    el("skill-path").textContent = parent + "/skills/codex-flow/";
+    el("skill-prompt").textContent = (client === "codex" ? "$" : "/") + prompt;
+  }
+  el("skill-client").onchange = chooseClient;
+  chooseClient();
+  methods.forEach(button => button.onclick = () => {
+    for (const b of methods) {
+      b.setAttribute("aria-pressed", String(b === button));
+      el(b.getAttribute("aria-controls")).hidden = b !== button;
+    }
+    el("skill-cost").hidden = el("skill").hidden;
+    el("cli-cost").hidden = !el("skill").hidden;
   });
   let timer;
   function copy(id, content) {
@@ -236,6 +248,59 @@
     return el("feedback-state").textContent + "\n" + url.href;
   });
   copy("copy", () => document.querySelector(".install-option:not([hidden]) code").textContent);
+  // Only the fixed, visible choices can enter a trial summary.
+  function choices(id, entries) {
+    const field = el("trial-" + id);
+    field.add(new Option(t("Choose…", "请选择…"), ""));
+    for (const [value, en, zh] of entries) field.add(new Option(t(en, zh), value));
+    field.onchange = previewTrial;
+    return field;
+  }
+  const host = choices("host", [
+    ["practice", "Browser practice", "网页演练"],
+    ["codex", "Project · Codex", "项目 · Codex"],
+    ["claude", "Project · Claude Code", "项目 · Claude Code"],
+    ["cursor", "Project · Cursor", "项目 · Cursor"],
+    ["cli", "Project · CLI", "项目 · CLI"],
+  ]);
+  const outcome = choices("outcome", [
+    ["narrow", "Narrowed the claim", "收窄交接结论"],
+    ["reopen", "Rechecked a decision", "重开后重新判断"],
+    ["fix", "Made a fix", "采纳建议并修复"],
+    ["keep", "Kept the code", "决定保留原有代码"],
+    ["verify", "Chose a next check", "明确下一步验证"],
+    ["wrong", "Found a false positive", "发现误报"],
+    ["stuck", "Setup failed", "安装或启用失败"],
+    ["none", "No useful decision", "没有得到有用结论"],
+  ]);
+  const elapsed = choices("time", [
+    ["fast", "Under 1 min", "不到 1 分钟"],
+    ["mid", "1–5 min", "1 至 5 分钟"],
+    ["slow", "Over 5 min", "超过 5 分钟"],
+    ["unknown", "Didn’t time it", "未计时"],
+  ]);
+  function previewTrial() {
+    const practice = host.value === "practice";
+    outcome.disabled = !host.value;
+    for (const item of outcome.options) {
+      const example = ["narrow", "reopen"].includes(item.value);
+      item.hidden = item.disabled = !!item.value && item.value !== "none" && example !== practice;
+    }
+    if (outcome.selectedOptions[0]?.disabled) outcome.value = "";
+    elapsed.disabled = ["stuck", "none"].includes(outcome.value);
+    if (elapsed.disabled) elapsed.value = "";
+    const fields = elapsed.disabled ? [host, outcome] : [host, outcome, elapsed];
+    const ready = fields.every(field => field.value);
+    el("trial-summary").textContent = ready
+      ? fields.map(field => field.selectedOptions[0].text).join(" / ") : "";
+    el("copy-trial").disabled = !ready;
+  }
+  host.onchange = () => {
+    outcome.value = elapsed.value = "";
+    previewTrial();
+  };
+  previewTrial();
+  copy("copy-trial", () => el("trial-summary").textContent);
   copy("copy-local", () => el("reproduce").textContent);
   copy("copy-brief", () => current().briefs[selected]);
   copy("batch", () => schedule().waves[0].map(id => current().briefs[id]).join("\n\n---\n\n"));

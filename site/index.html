@@ -129,19 +129,59 @@ codex-flow brief --batch --plan flow-demo.json</code><button class="secondary" i
       <h2>$howTitle</h2>
       <p>$howCopy</p>
       <p>$changedIntro <code>$changedCommand</code></p>
-      <a class="text-link" href="$repo/blob/main/$readme">$guide <svg class="icon"><use href="#external"/></svg></a>
+      <div class="install-links">
+        <a class="text-link" href="$repo/blob/v$version/docs/skill.md$skillAnchor">$skillGuide ↗</a>
+        <a class="text-link" href="$repo/blob/main/$readme">$guide <svg class="icon"><use href="#external"/></svg></a>
+      </div>
     </div>
     <div class="terminal">
       <div class="bar">
-        <div id="methods" role="group" aria-label="$method"><button aria-pressed="true">pip</button><button aria-pressed="false">$portable</button></div>
+        <div id="methods" role="group" aria-label="$method">
+          <button aria-controls="skill" aria-pressed="true">Skill</button>
+          <button aria-controls="pip" aria-pressed="false">pip</button>
+          <button aria-controls="zip" aria-pressed="false">$portable</button>
+        </div>
         <button class="copy" id="copy"><svg class="icon"><use href="#duplicate"/></svg>$copy</button>
       </div>
-      <div id="pip" class="install-option"><code>python -m pip install $repo/releases/download/v$version/codex_flow_workbench-$version-py3-none-any.whl
+      <div id="skill" class="install-option">
+        <div class="skill-client">
+          <a id="download-skill" class="text-link" href="$repo/releases/download/v$version/codex-flow-skill.zip">codex-flow-skill.zip ↓</a>
+          <select id="skill-client" aria-label="$skillClient" autocomplete="off">
+            <option value="codex">Codex</option>
+            <option value="claude">Claude Code</option>
+            <option value="cursor">Cursor</option>
+          </select>
+        </div>
+        <p>$skillSetup</p>
+        <bdi id="skill-path">.agents/skills/codex-flow/</bdi>
+        <code id="skill-prompt">$skillPrompt</code>
+      </div>
+      <div id="pip" class="install-option" hidden><code>python -m pip install $repo/releases/download/v$version/codex_flow_workbench-$version-py3-none-any.whl
 codex-flow</code></div>
       <div class="install-option" id="zip" hidden><a class="text-link" href="$repo/releases/download/v$version/Codex-Flow.zip">Codex-Flow.zip ↓</a>
         <p>$zipIntro</p><code>python -m workbench</code>
       </div>
-      <div class="terminal-bottom"><span>Python 3.11+ · MIT</span><a href="$repo/releases/tag/v$version">v$version ↗</a></div>
+      <div class="terminal-bottom"><span id="skill-cost">$skillCost</span><span id="cli-cost" hidden>Python 3.11+ · MIT</span><a href="$repo/releases/tag/v$version">v$version ↗</a></div>
+    </div>
+  </section>
+  <section id="trial" class="split">
+    <div>
+      <h2>$trialTitle</h2>
+      <p>$trialIntro</p>
+      <a class="text-link" href="$repo/blob/v$version/docs/click-review.md$caseAnchor">$clickReview ↗</a>
+    </div>
+    <div>
+      <div class="trial-fields">
+        <label>$trialHost<select autocomplete="off" id="trial-host"></select></label>
+        <label>$trialOutcome<select autocomplete="off" id="trial-outcome"></select></label>
+        <label>$trialTime<select autocomplete="off" id="trial-time"></select></label>
+      </div>
+      <p id="trial-privacy">$trialPrivacy</p>
+      <div class="snippet">
+        <output id="trial-summary" for="trial-host trial-outcome trial-time"></output>
+        <button class="secondary" id="copy-trial" disabled>$trialCopy</button>
+        <a id="trial-reply" class="text-link" href="$repo/discussions/3" target="_blank" rel="noopener noreferrer">$feedbackReply ↗</a>
+      </div>
     </div>
   </section>
   <section class="split faq">

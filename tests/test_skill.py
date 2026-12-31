@@ -61,6 +61,18 @@ class SkillTests(unittest.TestCase):
                 self.cli("skill", "install", *options)
             self.assertEqual((dest / "SKILL.md").read_bytes(), b"custom")
 
+    def test_windows_line_endings_survive_checks_and_repeated_install(self):
+        dest = Path(skill.manage("codex", self.root, install=True)["directory"])
+        entry = dest / "SKILL.md"
+        windows = entry.read_bytes().replace(b"\n", b"\r\n")
+        entry.write_bytes(windows)
+        for install in (False, True):
+            status = skill.manage("codex", self.root, install=install)["status"]
+            self.assertEqual(status, "installed")
+            self.assertEqual(entry.read_bytes(), windows)
+        entry.write_bytes(windows.replace(b"Codex Flow", b"Custom"))
+        self.assertEqual(skill.manage("codex", self.root, install=False)["status"], "different")
+
     def test_only_user_scope_when_project_is_omitted(self):
         with patch.object(Path, "home", return_value=self.root):
             result = json.loads(self.cli("skill", "install", "--json"))

@@ -21,7 +21,7 @@ def review_examples(dest, scratch, timestamp):
 
     site = scratch / "site"
     build_site.build(site)
-    skill.archive(dest / "codex-flow-skill.zip")
+    skill.archive(dest / "codex-flow-skill.zip", core.BASE / "LICENSE")
     for lang, suffix in (("en", "en"), ("zh", "zh-CN")):
         zh = lang == "zh"
         shutil.copyfile(

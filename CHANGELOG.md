@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.18.0
+
+- [Get the standalone skill](https://dominciyue.github.io/codex-flow/#install) and copy a first review prompt. The ZIP includes the MIT notice. Skill checks accept Windows and Unix line endings without rewriting an existing installation.
+- [Replay a real Click change](docs/click-review.md). Three review briefs cover six files and explain why splitting a long word would break the documented behavior.
+- [Share a first review](https://dominciyue.github.io/codex-flow/#trial) in English or Chinese. Preview and copy a short summary locally. Publishing it to the discussion is a separate, optional step.
+
 ## 1.17.0
 
 - [Ask Codex Flow inside your agent](docs/skill.md). The portable skill checks the diff against tests and documented behavior, then reports what to fix or verify.

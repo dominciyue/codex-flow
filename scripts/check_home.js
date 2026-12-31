@@ -69,6 +69,40 @@ async (home) => {
       await page.locator("#case-correct").click();
       await page.locator("#case-next").click();
       check(page.url().endsWith("#install"),"Missing route to local use");
+      check(await page.locator("#download-skill").isVisible(), "Missing standalone skill");
+      await page.locator(".terminal .copy").click();
+      check((await page.evaluate(() => navigator.clipboard.readText())).startsWith("$codex-flow "),
+        "Copy the prompt, not an install command");
+      for (const [id, folder] of [["claude",".claude"],["cursor",".cursor"],["codex",".agents"]]) {
+        await page.locator("#skill-client").selectOption(id);
+        check(await page.locator("#skill-path").textContent() === folder + "/skills/codex-flow/",
+          "Wrong installation path for " + id);
+        await page.locator(".terminal .copy").click();
+        check((await page.evaluate(() => navigator.clipboard.readText())).startsWith(
+          (id === "codex" ? "$" : "/") + "codex-flow "), "Wrong invocation for " + id);
+        await fits();
+      }
+      const trialCopy = page.locator("#copy-trial");
+      const host = page.locator("#trial-host");
+      const outcome = page.locator("#trial-outcome");
+      const time = page.locator("#trial-time");
+      check(await trialCopy.isDisabled(), "Unanswered trial");
+      await host.selectOption("codex");
+      await outcome.selectOption("stuck");
+      check(await time.isDisabled() && await trialCopy.isEnabled(), "Failed setup needs no timing");
+      await host.selectOption("practice");
+      check(await trialCopy.isDisabled() && await time.isEnabled(), "Browser cannot fail setup");
+      await outcome.selectOption("narrow");
+      await time.selectOption("fast");
+      await trialCopy.click();
+      const summary = lang ? "网页演练 / 收窄交接结论 / 不到 1 分钟"
+        : "Browser practice / Narrowed the claim / Under 1 min";
+      check(await page.evaluate(() => navigator.clipboard.readText()) === summary, "Unexpected trial data");
+      check((await page.locator("#trial-reply").getAttribute("href")).endsWith("/discussions/3"),
+        "No responses should appear in the discussion URL");
+      await fits();
+      await outcome.selectOption("none");
+      check(await time.isDisabled() && !await time.inputValue(), "Clear obsolete timing");
       await page.locator('.actions a[href="#workflow"]').click();
       check(page.url() === root + lang + "#workflow","Planner should open inline");
       await page.locator(".task").nth(3).click();
@@ -103,7 +137,7 @@ async (home) => {
       await page.locator("#zip").waitFor();
       await page.locator(".terminal .copy").click();
       await page.waitForFunction(async () => (await navigator.clipboard.readText()) === "python -m workbench");
-      await page.locator("#methods button").first().click();
+      await page.locator('#methods [aria-controls="pip"]').click();
       await page.locator(".terminal .copy").click();
       await page.waitForFunction(async () => (await navigator.clipboard.readText()).includes(".whl\ncodex-flow"));
       await page.locator("summary").last().click();
