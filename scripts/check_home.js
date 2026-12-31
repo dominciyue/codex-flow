@@ -51,15 +51,18 @@ async (home) => {
         for await (const chunk of stream) html += chunk;
         check(html.includes("<strong>" + progress + "</strong>") &&
           html.includes("tests/test_first_run.py:183-224") && !html.includes("<script") &&
-          (html.match(/class="badge superseded"/g) || []).length === (progress === "2/4" ? 2 : 0),
+          html.includes('id="other"') &&
+          (html.match(/class="badge superseded"/g) || []).length === (progress === "2/4" ? 4 : 0),
           "Downloaded handoff disagrees with the review");
       };
       await exportCase("review-complete.html", "4/4");
+      check(await page.locator('[data-verdict="skip"]').isVisible(), "Missing no-change decision");
       await fits();
       await page.locator("#reopen").click();
       const statuses = await page.locator(".walk-checks [data-review]").evaluateAll(rows => rows.map(row => row.dataset.status));
       check(statuses.join() === "ready,done,done,pending", "Wrong approvals after reopening");
       await exportCase("review-reopened.html", "2/4");
+      check(await page.locator('[data-verdict="verify"]').isVisible(), "Prior decision survived a source change");
       await page.locator("#reopen").press("Enter");
       check(await page.locator("#case-correct").isVisible() && !await page.locator("#case-download").count(),
         "Case failed to reset");

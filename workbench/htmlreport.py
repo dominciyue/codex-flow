@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from html import escape
 
-from . import core
+from . import core, findings
 
 _CONTROLS = re.compile(
     r"[\x00-\x08\x0b-\x1f\x7f-\x9f\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069\ud800-\udfff]"
@@ -193,6 +193,8 @@ def render(plan, snapshot, language=None, *, display=None) -> str:
         "block": tr("Blocked", "阻塞"),
         "retry": tr("Retried", "重试"),
         "reopen": tr("Reopened", "重开"),
+        "finding": tr("Finding", "发现"),
+        "decide": tr("Decision", "决定"),
     }
 
     def heading(name, count):
@@ -245,6 +247,8 @@ def render(plan, snapshot, language=None, *, display=None) -> str:
 {tr("Parallel limit", "最大并行")} · {plan["max_parallel"]}</div></div>
 <nav aria-label="{tr("Jump to section", "跳转到章节")}"><a href="#next">{next_batch}</a>"""
     ]
+    sections = list(findings.sections(findings.current(snapshot)))
+    parts.extend(f'<a href="#{key}">{findings.label(key, en)}</a>' for key, _ in sections)
     parts.extend(f'<a href="#{key}">{name}</a>' for key, name, _ in groups)
     parts.append(f'<a href="#history">{history}</a></nav>')
     parts.append(f'<section id="next"><h2>{heading(next_batch, len(batch))}</h2>')
@@ -264,6 +268,19 @@ def render(plan, snapshot, language=None, *, display=None) -> str:
         )
         parts.append(f'<p class="empty">{message}</p>')
     parts.append("</section>")
+    for key, rows in sections:
+        parts.append(
+            f'<section id="{key}"><h2>{heading(findings.label(key, en), len(rows))}</h2><div class="panel">'
+        )
+        for row in rows:
+            parts.append(
+                f'<article><div><div class="meta"><strong>{findings.label(row["verdict"], en)}</strong>'
+                f"<code>{row['id']} · {findings.label(row['impact'], en)}</code></div>"
+                f'<h3>{_text(row["title"])}</h3></div><div class="body">'
+            )
+            parts.extend(f"<p>{_text(line)}</p>" for line in findings.details(row, en))
+            parts.append("</div></article>")
+        parts.append("</div></section>")
     empty = tr("No tasks in this section.", "本组暂无任务。")
     for key, name, keys in groups:
         ids = [tid for status in keys for tid in by if statuses[tid] == status]
@@ -277,7 +294,7 @@ def render(plan, snapshot, language=None, *, display=None) -> str:
     parts.append(f'<details id="history"><summary>{heading(history, len(events))}</summary>')
     if events:
         parts.append('<ol class="events">')
-        for event, superseded in core.handoff_history(snapshot):
+        for rev, (event, superseded) in enumerate(core.handoff_history(snapshot), 1):
             tid = event["task"]
             marker = (
                 f'<span class="badge superseded">{tr("Superseded", "已失效")}</span>'
@@ -289,6 +306,8 @@ def render(plan, snapshot, language=None, *, display=None) -> str:
                 f'<a href="#{anchors[tid]}">{_text(tid)}</a>{marker}</strong>'
                 f'<span class="stamp">{_text(event["at"])}</span></div>'
             )
+            if event["action"] in findings.ACTIONS:
+                parts.append(f"<p>{_text(findings.history_label(event, en, rev))}</p>")
             if event["note"]:
                 parts.append(f"<p>{_text(event['note'])}</p>")
             parts.append(_items(evidence, event.get("evidence"), "evidence"))

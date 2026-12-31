@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from itertools import combinations
 from pathlib import Path
 
+from . import findings
 from .planner import conflict
 
 _STATUSES = {"pending", "running", "blocked", "done"}
@@ -118,12 +119,18 @@ def _check_history(history, by_id, tasks):
     children = None
     downstream = {}
     recorded = {}
-    for event in history:
+    ledger = findings.Ledger()
+    for rev, event in enumerate(history, 1):
         if not isinstance(event, dict) or not all(
             _text(event.get(k)) for k in ("task", "action", "at", "note")
         ):
             raise ValueError("事件记录无效")
         tid, action = event["task"], event["action"]
+        if action in findings.ACTIONS:
+            if tid not in by_id or not event["at"].strip():
+                raise ValueError("事件记录无效")
+            ledger.apply(rev, event)
+            continue
         if "receipt_fingerprint" in event and (
             action != "finish"
             or not isinstance(event["receipt_fingerprint"], str)
@@ -150,10 +157,14 @@ def _check_history(history, by_id, tasks):
             if tid not in downstream:
                 downstream[tid] = _descendants(children, tid)
             expected = downstream[tid]
+            if "reset" not in event and any(child in ledger.by_task for child in expected):
+                raise ValueError("事件记录无效")
             if "reset" in event and (len(reset) != len(expected) or set(reset) != expected):
                 raise ValueError("事件记录无效")
             for child in expected:
                 recorded[child] = ("pending", "", [])
+                ledger.reset(child)
+        ledger.apply(rev, event)
         old, new = _ACTIONS[action]
         previous = recorded.get(tid)
         if previous and previous[0] != old:

@@ -60,11 +60,13 @@ The command exits with 0 after saving, 1 for cancellation, end of input or no el
 
 Save the findings you have checked. Reopen the original receipt with `record FILE` or import it on the board. Either interface skips saved answers. A timeout stays open. You can switch between interfaces as long as they use the same plan and state.
 
-Since 1.13, a receipt-backed finish stores a SHA-256 fingerprint of the parsed receipt in local history. JSON indentation and object key order can change. Results, their order and all receipt fields must match. Every intervening event must belong to a start and finish pair for this receipt, and every remaining answer must still be in the suggested batch. A manual change, a reopen or an older save without a fingerprint leaves the earlier receipt read-only. Check the current files again before recording any finding manually.
+Since 1.13, a receipt-backed finish stores a SHA-256 fingerprint of the parsed receipt in local history. JSON indentation and object key order can change. Results, their order and all receipt fields must match. Every intervening task transition must belong to a start and finish pair for this receipt, and every remaining answer must still be in the suggested batch. You can [assess findings and record decisions](findings.md) between saves. A manual task change, a reopen or an older save without a fingerprint leaves the earlier receipt read-only. Check the current files again before recording any finding manually.
 
 The receipt fingerprint lets the tool compare inputs. It cannot authenticate the agent or detect source edits. Suggestions show up to six literal `path:line` or `path:start-end` references matching individual entries in the task’s read list. You decide whether the lines support the answer.
 
 **分次复核**　保存一部分后，在终端或看板用同一计划和进度重新打开原回执，即可跳过已登记项。自 1.13 起，工具会在对应的完成事件中记录回执内容指纹。回执字段和结果顺序必须一致，期间的进度变化只能来自这份回执，余下有回答的任务也必须仍在建议批次内。中途手动更改进度、重开任务或遇到没有指纹的旧记录，原回执都只能查看。指纹无法证明回答来源，也无法检测源码变化。
+
+分次验收之间可以[登记发现、记录决定](findings.md#中文指南)。这两种操作只改变判断，不改变任务进度。
 
 ## Review in the dashboard
 

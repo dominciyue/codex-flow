@@ -22,6 +22,7 @@ from . import (
     catalog,
     htmlreport,
     graph,
+    findings,
     receipts,
     bundle,
     capacity,
@@ -162,6 +163,34 @@ def parser():
                 required=True,
                 help="Verifiable evidence (repeatable)",
             )
+    add = project("finding", "Assess one issue against evidence from a completed task")
+    add.add_argument("id", help="Completed task ID")
+    add.add_argument(
+        "--title", help="Use the same issue title to group sources (default: task note)"
+    )
+    add.add_argument("--impact", choices=findings.IMPACTS, required=True)
+    add.add_argument("--signal", choices=findings.SIGNALS, required=True)
+    add.add_argument("--citation", type=int, default=1, help="Evidence number, starting at 1")
+    decide = project("decide", "Record or revise a human decision for a finding")
+    decide.add_argument("finding", help="Finding ID from findings, e.g. F3")
+    decide.add_argument("verdict", choices=findings.VERDICTS)
+    decide.add_argument("--reason", required=True, help="Why you made this decision")
+    for edit in (add, decide):
+        edit.add_argument(
+            "--revision", type=int, help="Refuse if progress has changed since this revision"
+        )
+    queue = project(
+        "findings",
+        "Show the prioritized fix list and findings needing verification or no change",
+    )
+    queue.add_argument(
+        "--example",
+        action="store_true",
+        help="Replay a decision before and after a reopen without loading a project",
+    )
+    for cmd in (add, decide, queue):
+        cmd.add_argument("--language", "--lang", choices=("en", "zh"))
+        cmd.add_argument("--json", action="store_true")
     report = project("report", "Export a Markdown or standalone HTML handoff")
     report.add_argument("--out", type=Path, help="New file (default: stdout)")
     report.add_argument("--format", choices=("markdown", "html"), default="markdown")
@@ -318,6 +347,22 @@ def main(argv=None):
         return 0 if result["ok"] else 1
     if a.cmd == "dispatch" and a.save and not a.execute:
         raise ValueError("--save requires --execute. Preview never writes a receipt.")
+    if a.cmd == "findings" and a.example:
+        from .walkthrough import example
+
+        if a.plan or a.state:
+            raise ValueError("Use --example without --plan or --state.")
+        demo = example(a.language or "en")
+        stages = {key: demo[key]["finding"] for key in ("accepted", "reopened")}
+        if a.json:
+            output(dict(example=True, **stages))
+        else:
+            en = a.language != "zh"
+            output("Practice review · 7e95c03" if en else "模拟复核 · 7e95c03")
+            output(findings.markdown([stages["accepted"]], en))
+            output("After reopening the implementation" if en else "重开实现审查后")
+            output(findings.markdown([stages["reopened"]], en))
+        return 0
     if a.cmd == "brief" and a.changed:
         if a.id is not None or a.plan or a.state or a.pack or a.keyword or a.budget is not None:
             raise ValueError("Use brief --changed by itself with optional --root and --lang.")
@@ -331,7 +376,7 @@ def main(argv=None):
     if hasattr(a, "plan") and a.plan is None:
         a.plan = core.project_plan(a.root)
         if a.plan == core.DEFAULT and (
-            a.cmd == "record"
+            a.cmd in ("record", "finding", "decide", "findings")
             or (a.cmd == "dispatch" and a.execute)
             or (a.cmd == "changes" and a.strict)
         ):
@@ -488,6 +533,41 @@ def main(argv=None):
             with a.out.open("xb") as output_file:
                 output_file.write(archive)
             output(str(a.out))
+        elif a.cmd in ("finding", "decide", "findings"):
+            if a.cmd != "findings":
+                if a.revision is not None and a.revision != s["revision"]:
+                    raise ValueError("状态版本冲突")
+                if a.cmd == "finding":
+                    if a.id not in s["tasks"]:
+                        raise ValueError("任务不存在")
+                    title = (
+                        a.title
+                        if a.title is not None
+                        else " ".join(s["tasks"][a.id]["note"].split())
+                    )
+                    fields = dict(
+                        task=a.id,
+                        title=title,
+                        impact=a.impact,
+                        signal=a.signal,
+                        citation=a.citation,
+                    )
+                else:
+                    fields = dict(finding=a.finding, verdict=a.verdict, reason=a.reason)
+                updated = findings.append(s, a.cmd, fields)
+                state.save(path, plan, updated, s["revision"])
+                s = updated
+            rows = findings.current(s)
+            if a.json:
+                output(dict(revision=s["revision"], findings=rows))
+            else:
+                en = core.locale_for(plan, a.language) == "en"
+                output(
+                    ("Revision " if en else "状态版本 ")
+                    + str(s["revision"])
+                    + "\n\n"
+                    + findings.markdown(rows, en)
+                )
         elif a.cmd == "review":
             receipt = receipts.load(a.file, plan, s)
             view = receipts.select(receipt, a.task, summary=a.summary)

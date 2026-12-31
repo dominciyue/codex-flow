@@ -1,0 +1,89 @@
+# Which findings need a change?
+
+[中文指南](#中文指南) · [Try the browser example](https://dominciyue.github.io/codex-flow/#case)
+
+Finishing a review records what you checked. A finding describes a specific problem. One review may raise several problems or none. The same problem may have several reviewers.
+
+Run `codex-flow findings --example` to see a decision before and after a reopen. This uses a replayed test result and illustrative judgments. It leaves your workspace untouched.
+
+![A sample order queue review with two proposed fixes, disputed evidence and a no-change decision](images/findings.en.png)
+
+## On the board
+
+One real example is in the [sample handoff](https://github.com/dominciyue/codex-flow/releases/download/v1.16.0/handoff.en.html). A simulated reviewer spotted missing coverage in [one test file](../tests/test_planner.py#L49-L65). A check of the [wider suite](../tests/test_plan_format.py#L103) found the exact assertion elsewhere. The handoff explains why adding a duplicate test would do little good.
+
+1. [Save a review](receipts.md#record-verified-findings) or finish a task with evidence. In **Review** or **Handoff**, choose **Add finding**.
+2. Pick the completed review, one piece of evidence and a short issue title. Include the location when two symptoms look alike. Choose the impact if the claim is true, then assess whether the citation confirms or refutes it. Leave it uncertain if the check is incomplete.
+3. Use **Assess source** to add another review of the same issue or correct a source. The board shows each source and its completion revision. A repeated title with different spacing joins the same group. Case and punctuation matter. The tool does no semantic matching.
+4. Read the suggestion, then **Record decision** with your reason. **Revise decision** keeps the previous reason in history. Export a new handoff to share the result. A task can be complete while an issue still needs verification.
+
+## How ranking works
+
+| Current sources | Default suggestion |
+| --- | --- |
+| Both confirmed and refuted | Verify first · conflicting evidence |
+| Any remaining uncertainty | Verify first · incomplete evidence |
+| All refuted | No change |
+| All confirmed, at least one high impact | Fix now |
+| All confirmed, medium or low impact | Plan a fix |
+
+A human decision overrides the suggestion. A fix requires at least one confirmed source, including when reviewers disagree. Explain how you resolved the discrepancy. If no source confirms the issue, you can keep investigating or decline the change. Only **Fix now** and **Plan a fix** enter the fix list. Each group sorts by highest reported impact, then the order the issue was first recorded.
+
+These rules use your assessments. No agent response is auto-approved. Codex Flow does not infer truth from a citation, run a model, or edit code during triage.
+
+## Try conflicting evidence in a checkout
+
+Run the following from a Codex Flow source checkout with the CLI installed. Use a fresh directory for the state file or a fresh filename instead of `trial.state.json`. This example writes synthetic progress. The sample reports disagree about whether a retry can duplicate a charge.
+
+```sh
+codex-flow start map --plan examples/plan.json --state trial.state.json
+codex-flow finish map --note "Retry may charge twice" --evidence "Trace A shows two charges" --plan examples/plan.json --state trial.state.json
+codex-flow finding map --impact high --signal confirmed --plan examples/plan.json --state trial.state.json --lang en
+codex-flow start sample --plan examples/plan.json --state trial.state.json
+codex-flow finish sample --note "Retry may charge twice" --evidence "Trace B shows one charge" --plan examples/plan.json --state trial.state.json
+codex-flow finding sample --impact high --signal refuted --plan examples/plan.json --state trial.state.json --lang en
+codex-flow decide F3 verify --reason "Replay both request keys before changing retries" --revision 6 --plan examples/plan.json --state trial.state.json
+codex-flow findings --json --plan examples/plan.json --state trial.state.json
+codex-flow report --format html --out trial.html --lang en --plan examples/plan.json --state trial.state.json
+```
+
+Expect one issue, two sources, `basis: conflict`, and a human decision of `verify`. Use the IDs printed by your own commands in an existing project. With the default project plan and state, omit `--plan` and `--state`.
+
+## CLI reference
+
+```text
+codex-flow finding TASK --impact high|medium|low --signal confirmed|uncertain|refuted [--title TEXT] [--citation N] [--revision R]
+codex-flow decide ID now|later|verify|skip --reason TEXT [--revision R]
+codex-flow findings [--example]
+```
+
+All three support `--lang en|zh` and `--json`. The first two append one event. The last reads current findings only. Use `--revision` to reject a change since your last read. A finding defaults to the completed review note and evidence number 1. Specify `--title` for each distinct issue and `--citation 2` to use the second evidence entry. Titles and decision reasons must fit on one line, with limits of 240 and 500 characters respectively.
+
+One task contributes one current assessment per issue. Updating it or adding a source invalidates any earlier human decision on that issue. Reopening a task retires its assessments and those from reset downstream tasks. Independent sources remain. A new completion needs a fresh assessment. Source edits outside Codex Flow do not trigger a reopen automatically.
+
+Markdown, HTML and the read-only MCP handoff include decisions and reasons. Inspect the history before sharing. Older state files open without migration. Once a `finding` or `decide` event is saved, use 1.16 or newer to open that file.
+
+## 中文指南
+
+[示例交接页](https://github.com/dominciyue/codex-flow/releases/download/v1.16.0/handoff.zh-CN.html)里有一个本项目的例子。模拟审查者指出[一个测试文件](../tests/test_planner.py#L49-L65)没有覆盖两个相似目录名。[另一份测试](../tests/test_plan_format.py#L103)已经包含相同断言，维护者据此决定不再重复添加。
+
+[在线体验](https://dominciyue.github.io/codex-flow/zh/#case) 或运行 `codex-flow findings --example --lang zh`，对比重开前后的样例。案例使用真实回归测试结果和模拟的审查判断。
+
+![模拟订单队列审查，两项建议修复，一项证据冲突，一项无需修改](images/findings.zh-CN.png)
+
+在「结果复核」保存回答，或手动完成一项任务。进入「交接记录」，点击「登记发现」，选取一条验收证据，填写具体的问题标题。影响程度按问题属实时的后果填写。证据判断由你选择，默认是待证实。
+
+- 一项任务可以登记多个不同标题的问题。相同标题会合并空白后匹配，区分大小写和标点。不同位置的相似问题请在标题里写明位置。措辞不同的同一问题可以通过「补充或更新来源」归入原问题。
+- 不同来源既有确认也有反驳时，标为证据冲突。存在待证实来源时也优先验证。全部反驳时建议无需修改。全部确认时，高影响建议立即修复，中低影响建议安排修复。
+- 人工决定需要理由。即使意见有分歧，也可以在有确认来源的前提下决定修复。只有「立即修复」和「建议修复」进入修复清单，按优先级、影响程度和首次登记顺序排列。
+- 同一问题每个任务保留一条当前判断。增加或更新来源会使原决定失效。重开任务后，相关来源和下游判断会退出当前清单，历史仍可查。项目文件改动后请主动重开受影响的审查。
+
+在已完成验收的项目里，下面第一条命令以 `tests` 为示例任务。默认使用第一条证据，选择其他证据可加 `--citation 2`。最后一条命令请把 `F3` 换成清单里的实际编号。
+
+```sh
+codex-flow finding tests --title "中断写入缺少回归测试" --impact medium --signal confirmed --lang zh
+codex-flow findings --lang zh
+codex-flow decide F3 later --reason "下一版补上中断写入测试" --lang zh
+```
+
+判断只依据人工标记的证据和影响，不调用模型，也不修改源码。分享前请核对报告和历史中的私有信息。已有进度可以直接打开，写入新类型事件后请用 1.16 或更高版本继续处理。

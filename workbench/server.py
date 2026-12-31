@@ -19,6 +19,7 @@ from . import (
     capacity,
     catalog,
     core,
+    findings,
     state,
     planner,
     schedule_report,
@@ -47,6 +48,8 @@ STATIC = {
     "/resume.css": "resume.css",
     "/review.js": "review.js",
     "/review.css": "review.css",
+    "/findings.js": "findings.js",
+    "/findings.css": "findings.css",
     "/walkthrough.js": "walkthrough.js",
     "/walkthrough.css": "walkthrough.css",
 }
@@ -302,6 +305,8 @@ class Project:
                 "review",
                 "review-example",
                 "record-reviews",
+                "finding",
+                "decide",
             ):
                 if (
                     type(data.get("revision")) is not int
@@ -360,6 +365,12 @@ class Project:
                     )
                 receipts.check_records(receipt, records)
                 s = state.save_reviews(dest, plan, s, records, receipt_fingerprint=receipt_key)
+            elif op in findings.ACTIONS:
+                if dest is None:
+                    raise ValueError("状态文件无效")
+                updated = findings.append(s, op, data.get("fields"))
+                state.save(dest, plan, updated, s["revision"])
+                s = updated
             elif op == "action":
                 if dest is None:
                     raise ValueError("状态文件无效")

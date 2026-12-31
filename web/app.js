@@ -383,7 +383,7 @@ function modal(title, body) {
   $("#modal").showModal();
 }
 function lockDialog(dialog) {
-  const controls = dialog.querySelectorAll("button:enabled, textarea:enabled, select:enabled");
+  const controls = dialog.querySelectorAll("button:enabled, textarea:enabled, select:enabled, input:enabled");
   const preventClose = (event) => event.preventDefault();
   dialog.addEventListener("cancel", preventClose);
   dialog.setAttribute("aria-busy", "true");
@@ -1032,6 +1032,7 @@ function review() {
         "Check each answer against the files. Write your findings, then review them together before saving.",
         "对照文件和验收条件逐项核查回答。写下自己的结论和证据，最后一起预览并保存。",
       ),
+      '<div id="findingTools"></div>',
     ) + '<div id="reviewPanel"></div>'
   );
 }
@@ -1209,6 +1210,38 @@ function mountReview() {
     },
   });
 }
+function mountFindings() {
+  const snapshot = data;
+  const showReport = () => action("page", "report").catch(error);
+  window.FlowFindings.mount($("#findingTools"), {
+    data, t, esc, modal, showReport, compact: page === "review",
+    async submit(op, fields) {
+      if (snapshot !== data || outdated) {
+        error(Error(t("Progress changed. Refresh the board.", "进度已变化，请刷新看板。")));
+        return;
+      }
+      const dialog = $("#modal");
+      const unlock = lockDialog(dialog);
+      try {
+        const result = await api(op, { ...snapshotFields(), fields });
+        if (snapshot !== data) return;
+        if (loadedReceipt?.recordedAt === data.state.revision)
+          loadedReceipt.recordedAt = result.state.revision;
+        dialog.close();
+        page = "report";
+        accept(result);
+        const updated = data.findings.find(r => r.decision?.revision === data.state.revision ||
+          r.sources.some(s => s.revision === data.state.revision));
+        if (updated) $(`[data-issue="${updated.id}"]`)?.focus();
+        alertUser(op === "finding" ? t("Assessment saved", "判断已保存") : t("Decision saved", "决定已保存"));
+      } catch (err) {
+        error(err);
+      } finally {
+        unlock();
+      }
+    },
+  });
+}
 function report() {
   const past = new Set(data.superseded_reviews);
   const actions = {
@@ -1217,6 +1250,8 @@ function report() {
     block: t("Blocked", "已阻塞"),
     retry: t("Requeued", "已重新排队"),
     reopen: t("Reopened", "已重开"),
+    finding: t("Finding", "发现"),
+    decide: t("Decision", "人工决定"),
   };
   const timeline = data.state.history.map((event, index) => {
     const label = past.has(index) ? t("Superseded", "已失效") : actions[event.action];
@@ -1230,6 +1265,7 @@ function report() {
       <h3>${esc(task(event.task).title)}</h3>
       <span class="badge${past.has(index) ? " blocked" : ""}">${esc(label)}</span></div>
       <small>${esc(new Date(event.at).toLocaleString(language))}</small>
+      <p>${esc(window.FlowFindings.eventText(event, t, index + 1))}</p>
       <p>${esc(event.note)}</p>${evidence}${reset}`;
   });
   return (
@@ -1244,6 +1280,7 @@ function report() {
         btn("saveHtml", t("Export HTML", "导出 HTML"), "down", "primary"),
     ) +
     `<p class="handoff-reminder">${t("Markdown lists current evidence. Offline HTML also includes earlier evidence. Check the full history before sharing.", "Markdown 只列出当前有效的证据。离线 HTML 还包含历史证据，分享前请检查完整记录。")}</p>` +
+    '<div id="findingTools"></div>' +
     `<div class="grid"><div class="card pad"><h2>${t("Event timeline", "事件时间线")}</h2>${
       timeline.reverse().join("") ||
       `<div class="empty">${t("Events appear here once you start a task.", "开始一项任务后，事件将在这里显示。")}</div>`
@@ -1397,6 +1434,7 @@ function render() {
     recoveryBanner() +
     { board, edit: editor, review, report, usage, library }[page]();
   if (page === "review") mountReview();
+  if (page === "review" || page === "report") mountFindings();
   if (page === "board") {
     window.FlowResume.mount($("#resume"), {
       data,

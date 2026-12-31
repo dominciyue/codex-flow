@@ -12,6 +12,8 @@ node --check web/plan-form.js
 node --check web/quick.js
 node --check web/resume.js
 node --check web/review.js
+node --check web/findings.js
+python -m workbench findings --example
 node --check site/demo.js
 python scripts/build_site.py
 node tests/browser_drafts.js
@@ -35,6 +37,7 @@ The output contains the portable source ZIP, source distribution, tested wheel, 
 | First run | `init --preview` must leave no project state. A second `init` must refuse to overwrite an existing plan. |
 | Scheduling | Independent reads can run together. Overlapping writes and unmet dependencies prevent a start. `tests/test_capacity.py` compares the indexed conflict list with pairwise checks on shuffled graphs, compares all six schedules and verifies that the dependency graph is built once. |
 | Evidence | Finish requires a summary and evidence. Reopening upstream work invalidates current downstream results while preserving event history. |
+| Decisions | [Compare contrary evidence](docs/findings.md) and confirm that a reopened source removes its old decision from the active list. The release example declines a duplicate regression test, citing the existing assertion. |
 | Local storage | Stale revisions and mismatched plan fingerprints are rejected. Simultaneous plan creation has a single winner. |
 | Localization | Language changes preserve the demo's state. Translated notes share source URLs. Custom plans retain their original text. |
 | Dispatch | Preview starts no subprocess. Tests simulate success, missing executables, empty answers and timeouts. They never spend model usage. |

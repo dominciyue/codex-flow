@@ -3,6 +3,14 @@
 import re
 
 _EN = {
+    "这条来源的判断没有变化": "This source already has the same assessment.",
+    "请选择有验收记录的已完成任务": "Choose a completed task with recorded evidence.",
+    "请输入不超过 240 个字符的单行问题标题": "Give the finding a one-line title of at most 240 characters.",
+    "请选择本次验收中的一条证据": "Choose an evidence number from this completion.",
+    "请选择影响程度与证据判断": "Select an impact and evidence assessment.",
+    "请输入不超过 500 个字符的单行决定理由": "Give a one-line decision reason of at most 500 characters.",
+    "请选择当前问题和处理方式": "Choose a current finding and a valid decision.",
+    "建议修复前至少需要一项已确认的来源": "At least one confirmed source is required to recommend a fix.",
     "Git 无法核实仓库所有权。请核对目录所有权和 Git 信任设置。": (
         "Git could not verify repository ownership. Check the owner and Git trust settings."
     ),

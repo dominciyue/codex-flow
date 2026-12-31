@@ -56,11 +56,45 @@ def review_examples(dest, scratch, timestamp):
             if row["status"] == "ok"
         ]
         (dest / f"briefs.{suffix}.zip").write_bytes(project.handle("bundle", options))
+        # The sample answer only searched test_planner.py. The wider suite
+        # already contains the proposed regression check in another module.
+        source = next(item for item in records if item["id"] == "map")
+        source["evidence"].append("tests/test_plan_format.py:103")
         saved = project.handle(
             "record-reviews", dict(options, content=content, records=records)
         )
         if saved["state"]["revision"] != 4 or saved["statuses"]["sources"] != "ready":
             raise ValueError("Expected two recorded reviews and one open source check.")
+        saved = project.handle(
+            "finding",
+            dict(
+                options,
+                revision=4,
+                fields=dict(
+                    task="map",
+                    citation=len(source["evidence"]),
+                    impact="medium",
+                    signal="refuted",
+                    title="没有测试区分 src 和 src-old"
+                    if zh
+                    else "No test distinguishes src from src-old",
+                ),
+            ),
+        )
+        saved = project.handle(
+            "decide",
+            dict(
+                options,
+                revision=saved["state"]["revision"],
+                fields=dict(
+                    finding=saved["findings"][0]["id"],
+                    verdict="skip",
+                    reason="另一份测试已经检查这两个目录可以并行，无需重复添加。"
+                    if zh
+                    else "The plan format suite already checks that these paths can run together. Keep the existing test.",
+                ),
+            ),
+        )
         # The release examples use the commit time, never the maintainer's clock.
         for event in saved["state"]["history"]:
             event["at"] = timestamp

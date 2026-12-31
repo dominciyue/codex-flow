@@ -303,6 +303,13 @@ def collect(
         receipt_fingerprint=receipts.fingerprint(receipt) if receipt is not None else None,
     )
     print(tr("Saved", "已保存"), "·", ", ".join(row["id"] for row in records))
+    print(
+        tr("Assess an issue with the same plan and state", "沿用同一计划与进度，逐条判断问题"),
+        "·",
+        "codex-flow finding",
+        records[0]["id"],
+        "--impact medium --signal uncertain",
+    )
     if handoff is not None:
         try:
             html = htmlreport.render(plan, saved, language, display=display)

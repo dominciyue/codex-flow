@@ -4,7 +4,7 @@
 
 [**项目官网**](https://dominciyue.github.io/codex-flow/zh/) · [在线演示](https://dominciyue.github.io/codex-flow/zh/demo/) · [English](README.md) · [下载最新版](https://github.com/dominciyue/codex-flow/releases/latest) · [工作流模板](recipes/README.md) · [贡献指南](CONTRIBUTING.md)
 
-**用 Codex 并行审查代码。** 把一次改动分给多位审查者，错开有冲突的编辑，记录你核实过的证据。如果重开一项审查，依赖它的汇总结论会失效，独立审查仍然有效。
+**用 Codex 并行审查代码，决定哪些问题值得改。** 把一次改动分给多位审查者，合并重复发现，对照有分歧的证据，按优先级列出修复清单。重开一项审查后，依赖它的决定和汇总会失效。
 
 Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT 许可
 
@@ -16,16 +16,24 @@ Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT �
 
 ## 先审查手头的改动
 
-进入有未提交改动的可信 Git 仓库根目录，激活 Python 虚拟环境。运行下面两条命令，安装 [1.15.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.15.0) 并生成简报。
+进入有未提交改动的可信 Git 仓库根目录，激活 Python 虚拟环境。运行下面两条命令，安装 [1.16.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.16.0) 并生成简报。
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.15.0/codex_flow_workbench-1.15.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.16.0/codex_flow_workbench-1.16.0-py3-none-any.whl
 codex-flow brief --changed --lang zh
 ```
 
 如果你改了 `README.md`、`main.py` 和 `tests/test_main.py`，会得到三份可分别交给审查者的简报。命令只输出路径和审查要求，不附源码、不保存计划，也不调用模型。[查看范围和限制](playbooks/changes.md#中文速览)。
 
 **需要交接？** 先运行 `codex-flow init --changed --lang zh`，按 `codex-flow brief --batch` 分发简报。核实回答后，运行 `codex-flow record --lang zh --handoff handoff.html`，一次登记并生成离线交接页。[复现三文件审查案例](docs/review-case.md#中文复现)。
+
+## 决定哪些问题值得改
+
+验收后，打开 **交接记录 → 登记发现**，选择引用、影响程度和证据判断。点 **补充或更新来源**，对照另一项审查的结论。有分歧的问题先归到 **继续验证**，你可以记录最终决定和理由。[查看规则与命令行示例](docs/findings.md#中文指南)。
+
+在任意目录运行 `codex-flow findings --example --lang zh` 即可演练，不会读取项目内容。
+
+[![模拟审查示例，涵盖发版前必须修复的问题、缺失测试、冲突证据和无需修改的决定](docs/images/findings.zh-CN.png)](docs/findings.md#中文指南)
 
 ## 在自己的项目里打开看板
 
@@ -84,7 +92,7 @@ python -m workbench
 - **编辑时误刷新**，在同一标签页点 **恢复草稿**。草稿由浏览器临时保存，只适用于当前服务和计划。关闭标签页或停止服务前，请另存计划或导出 JSON。
 - **另存了好几份计划**，点看板顶部的计划名，选前面带「·」的副本。点 **复制终端命令**，在项目根目录运行即可查看这份副本的下一批任务。[`codex-flow plans --lang zh`](docs/plans.md) 可以列出所有计划及其进度。
 - **想快速找到任务**，在看板按 **Ctrl+K** 或 **⌘K**，输入任务名或编号。
-- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.15.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
+- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.16.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
 
 ## 在终端里工作
 
@@ -145,7 +153,7 @@ codex-flow record --lang zh --handoff handoff.html
 检出仓库并配置 Python 后，将下面的步骤加入只读 GitHub Actions 作业，替换成仓库中已提交的计划路径。
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.15.0
+- uses: dominciyue/codex-flow@v1.16.0
   with:
     plan: plans/review.json
 ```

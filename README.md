@@ -4,7 +4,7 @@
 
 [**Website**](https://dominciyue.github.io/codex-flow/) · [Live demo](https://dominciyue.github.io/codex-flow/demo/) · [简体中文](README.zh-CN.md) · [Download](https://github.com/dominciyue/codex-flow/releases/latest) · [Templates](recipes/README.md) · [Contributing](CONTRIBUTING.md)
 
-**Run a parallel code review with Codex.** Split a change across reviewers, keep conflicting edits apart and record the evidence you checked. When you reopen a finding, the summaries that depend on it lose approval. Independent reviews keep theirs.
+**Run a parallel code review with Codex and decide what to fix.** Split the change across reviewers. Group repeated findings, see where the evidence conflicts and keep a prioritized fix list. Reopening a review invalidates decisions and summaries that rely on it.
 
 Python 3.11+ · No runtime dependencies · English and Chinese · MIT
 
@@ -16,16 +16,24 @@ No install, account or repository access. The example uses recorded test results
 
 ## Review your changes
 
-Install [1.15.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.15.0) in a Python virtual environment. From the root of a trusted Git repo with uncommitted changes, run these two commands.
+Install [1.16.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.16.0) in a Python virtual environment. From the root of a trusted Git repo with uncommitted changes, run these two commands.
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.15.0/codex_flow_workbench-1.15.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.16.0/codex_flow_workbench-1.16.0-py3-none-any.whl
 codex-flow brief --changed
 ```
 
 Copy each brief to a reviewer. A change to `README.md`, `main.py` and `tests/test_main.py` produces three independent checks. The command prints paths and instructions without including source excerpts, saving a plan or calling a model. [Check which changes are covered](playbooks/changes.md#review-local-changes).
 
 **Need a handoff?** Start with `codex-flow init --changed` and send the briefs from `codex-flow brief --batch`. Check the replies, then use `codex-flow record --handoff handoff.html` to save your findings and create an offline handoff in one session. [Replay a three-file review](docs/review-case.md).
+
+## Decide what needs fixing
+
+Open **Handoff → Add finding** after saving a review. Choose a citation, impact and evidence assessment. Use **Assess source** to compare a second review of the same issue. When reviewers disagree, the issue moves to **Verify first**. Record your decision and why you made it. [See the rules and CLI example](docs/findings.md).
+
+Try `codex-flow findings --example` anywhere. It replays a sample decision without opening your project.
+
+[![Sample fix list with a release blocker, a missing test, conflicting evidence and a declined change](docs/images/findings.en.png)](docs/findings.md)
 
 ## Open a board in your project
 
@@ -84,7 +92,7 @@ Open a project with recorded progress to see [the last activity and a shortcut b
 - **Reloaded while editing?** Choose **Resume draft** in the same tab. Recovery uses browser session storage tied to the running server and plan. Save a copy or export JSON before closing the tab or stopping the server.
 - **Several copies?** Open the plan menu at the top of the board. Saved copies start with a dot (·). Select one and choose **Copy CLI command** to see its next batch from the project folder. [`codex-flow plans`](docs/plans.md) lists all saved plans and their progress.
 - **Looking for a task?** Press **Ctrl+K** or **⌘K** on the board to jump to it.
-- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.15.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
+- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.16.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
 
 ## Work from the terminal
 
@@ -145,7 +153,7 @@ To keep a result for later review, add `--save .workbench/review-01.json` to an 
 After checkout and Python setup, add this step to a read-only GitHub Actions job. Replace the path with a plan committed to your repository.
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.15.0
+- uses: dominciyue/codex-flow@v1.16.0
   with:
     plan: plans/review.json
 ```

@@ -72,7 +72,17 @@ def main():
         # Demo evidence, the saved copy and the newly created plan are separate.
         workspace = sample / ".workbench"
         snapshot = state.load(workspace / "demo.state.json", core.read_plan(core.DEFAULT))
-        assert snapshot["revision"] == 5
+        assert snapshot["revision"] == 8
+        assert [event["action"] for event in snapshot["history"]] == [
+            "start",
+            "finish",
+            "finding",
+            "start",
+            "finish",
+            "finding",
+            "decide",
+            "reopen",
+        ]
         assert snapshot["history"][1]["evidence"] == ["planner.py:42"]
         assert snapshot["tasks"]["map"]["evidence"] == []
         assert snapshot["tasks"]["map"]["status"] == "pending"

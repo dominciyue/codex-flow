@@ -28,6 +28,11 @@ class ReleaseExampleTests(unittest.TestCase):
             html = (dest / f"handoff.{lang}.html").read_text(encoding="utf-8")
             self.assertIn("workbench/planner.py:", html)
             self.assertIn("examples/usage-demo.jsonl:3-4", html)
+            self.assertIn("tests/test_plan_format.py:103", html)
+            self.assertIn("No change" if lang == "en" else "无需修改", html)
+            self.assertIn('id="other"', html)
+            case = Path(__file__).with_name("test_plan_format.py").read_text(encoding="utf8")
+            self.assertIn('["src-old"]', case.splitlines()[102])
             self.assertIn("sources", html)
             self.assertNotIn(str(base), html)
         with self.assertRaises(ValueError):

@@ -97,7 +97,13 @@ window.FlowWalkthrough = (() => {
         reopened ? t("Try again", "重新演练") : t("Reopen implementation", "重开实现审查"),
         () => reopened ? question(true) : result(true)));
       if (next) actions.append(button("case-next", next.label, next.run));
-      panel.replaceChildren(title, conclusion, rows, actions);
+      const finding = state.finding;
+      const decision = node("p", finding.decision
+        ? t("No code change · ", "无需改代码 · ") + finding.decision.reason
+        : t("Verify first · The earlier decision expired. Check the implementation before changing how ../tool/.. works.",
+          "继续验证 · 此前的决定已失效，先核实实现，再判断是否需要放行 ../tool/..。"), "walk-explain");
+      decision.dataset.verdict = finding.verdict;
+      panel.replaceChildren(title, conclusion, rows, decision, actions);
       title.focus({preventScroll:true});
     }
     question(false);

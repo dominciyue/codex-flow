@@ -3,7 +3,7 @@
 from __future__ import annotations
 import json
 from pathlib import Path
-from . import planner, state
+from . import findings, planner, state
 
 _PACKAGE = Path(__file__).resolve().parent
 BASE = _PACKAGE / "assets" if (_PACKAGE / "assets").is_dir() else _PACKAGE.parent
@@ -131,6 +131,7 @@ def task_prompt(plan, s, tid, language=None):
             [
                 "",
                 "Report findings, file:line references, any commands with exit codes, and unverified assumptions. Omit credentials.",
+                "For each issue, give a short title, the affected behavior, impact (high, medium or low), and whether the evidence confirms, refutes or leaves it uncertain. Explain what would resolve uncertainty.",
             ]
         )
         return "\n".join(lines)
@@ -163,6 +164,7 @@ def task_prompt(plan, s, tid, language=None):
         [
             "",
             "逐项报告结论、文件与行号、未验证项。运行过的命令请附退出码和关键结果。不要包含凭据。",
+            "每个问题给出简短标题、受影响的行为、影响程度（高、中、低）和证据判断（已确认、已反驳、待证实）。若仍存疑，说明如何验证。",
         ]
     )
     return "\n".join(parts)
@@ -206,8 +208,13 @@ def handoff_history(snapshot):
         for index, event in enumerate(events)
         if event["action"] == "finish" and snapshot["tasks"][event["task"]]["status"] == "done"
     }
+    old = findings.superseded(findings.current(snapshot), events)
     for index, event in enumerate(events):
-        yield event, event["action"] == "finish" and current.get(event["task"]) != index
+        yield (
+            event,
+            index + 1 in old
+            or (event["action"] == "finish" and current.get(event["task"]) != index),
+        )
 
 
 def report(plan, s, language=None, *, info=None, current=None):
@@ -234,6 +241,9 @@ def report(plan, s, language=None, *, info=None, current=None):
         ("\nSuggested next batch: " if en else "\n建议下一批：") + names(current["batch"]),
         "",
     ]
+    rows = findings.current(s)
+    if rows:
+        result.append(findings.markdown(rows, en))
     for title, keys in (
         ("Blocked and in progress" if en else "阻塞与进行中", ("blocked", "running")),
         ("To do" if en else "待办", ("ready", "pending")),
@@ -268,8 +278,10 @@ def report(plan, s, language=None, *, info=None, current=None):
                 result.extend("- " + x for x in r["evidence"])
             result.append("")
     result.append("## History\n" if en else "## 事件记录\n")
-    for e, superseded in handoff_history(s):
+    for rev, (e, superseded) in enumerate(handoff_history(s), 1):
         marker = (" [Superseded]" if en else " [已失效]") if superseded else ""
+        if e["action"] in findings.ACTIONS:
+            marker += " · " + findings.history_label(e, en, rev) + " ·"
         result.append(f"- {e['at']} {e['task']} / {e['action']}{marker} {e['note']}")
         if superseded and e.get("evidence"):
             count = len(e["evidence"])
@@ -291,6 +303,7 @@ def dashboard(plan, s, language=None, display=None):
     return dict(
         plan=display or plan,
         state=s,
+        findings=findings.current(s),
         analysis=info,
         **current,
         superseded_reviews=[i for i, (_, old) in enumerate(handoff_history(s)) if old],

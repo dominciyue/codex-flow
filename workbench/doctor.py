@@ -64,6 +64,8 @@ def _assets() -> dict:
             "web/resume.css",
             "web/review.js",
             "web/review.css",
+            "web/findings.js",
+            "web/findings.css",
             "examples/receipt.json",
             "examples/receipt.en.json",
             "web/drafts.js",

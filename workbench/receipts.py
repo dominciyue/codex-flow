@@ -112,14 +112,18 @@ def fingerprint(receipt: dict) -> str:
 
 
 def recorded_tasks(receipt: dict, snapshot: dict, batch: list[str]) -> list[str]:
-    """Allow only uninterrupted start/finish pairs produced by this exact set of answers."""
+    """Only this receipt's start/finish pairs may change task progress."""
     candidates = {r["id"] for r in receipt["results"] if r["status"] == "ok"}
     count = snapshot["revision"] - receipt["revision"]
-    if not 0 < count <= len(candidates) * 2 or count % 2:
+    if not 0 < count <= len(snapshot["history"]):
+        return []
+    events = [
+        e for e in snapshot["history"][-count:] if e["action"] not in ("finding", "decide")
+    ]
+    if not events or len(events) > len(candidates) * 2 or len(events) % 2:
         return []
     key = fingerprint(receipt)
     recorded = []
-    events = snapshot["history"][-count:]
     for start, finish in zip(events[::2], events[1::2]):
         tid = finish["task"]
         if (

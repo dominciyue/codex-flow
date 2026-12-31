@@ -1,5 +1,6 @@
 """An in-memory review of the sibling-project fix, shared by the board and website."""
 
+from . import findings as triage
 from . import htmlreport, state
 
 BEFORE = "10ce7663739a2a5758cb56fde5376286488465da"
@@ -104,6 +105,33 @@ def example(language="en"):
         tid = task["id"]
         saved = state.transition(plan, saved, tid, "start")
         saved = state.transition(plan, saved, tid, "finish", *findings[tid])
+    # The observed rejection is real. Whether to broaden the implementation
+    # is a separate, illustrative human decision, tied to the reviewed scope.
+    issue = tr("Rejecting ../tool/.. is a regression", "拒绝 ../tool/.. 是一次功能回退")
+    for tid, signal in (("tests", "uncertain"), ("source-1", "refuted"), ("config", "refuted")):
+        saved = triage.append(
+            saved,
+            "finding",
+            dict(
+                task=tid,
+                title=issue,
+                impact="medium",
+                signal=signal,
+                citation=1,
+            ),
+        )
+    saved = triage.append(
+        saved,
+        "decide",
+        dict(
+            finding=triage.current(saved)[0]["id"],
+            verdict="skip",
+            reason=tr(
+                "Keep the restriction on ../tool/.. because only leading parent steps are in scope.",
+                "保留对 ../tool/.. 的限制。此次修复只处理开头的上级目录。",
+            ),
+        ),
+    )
     reopened = state.transition(
         plan,
         saved,
@@ -121,6 +149,7 @@ def example(language="en"):
             event["at"] = tr(f"Step {index}", f"第 {index} 步")
         return dict(
             statuses=state.statuses(plan, snapshot),
+            finding=triage.current(snapshot)[0],
             html=htmlreport.render(plan, snapshot, language),
         )
 

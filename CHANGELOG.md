@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.16.0
+
+- [Decide which findings warrant a change](docs/findings.md). Attach multiple issues to a completed review, combine matching titles across sources and see the evidence behind each suggestion.
+- Use **Handoff → Add finding**, or run `codex-flow finding`, `findings` and `decide`. Record a reason to override a suggestion. Conflicting or incomplete evidence goes to verification by default.
+- Markdown, offline HTML and the read-only MCP handoff include the prioritized list and decision history. A source change or reopen retires the affected decision. Older progress files load directly. After recording new findings or decisions, use 1.16 or later for that state file.
+- Run `codex-flow findings --example` or [try the browser case](https://dominciyue.github.io/codex-flow/#case) to see a no-change decision expire.
+
 ## 1.15.0
 
 - [Review a real fix](https://dominciyue.github.io/codex-flow/#case) from the homepage or a fresh local board. Compare three checks, catch an overbroad claim and download a practice handoff without creating a project or calling a model.

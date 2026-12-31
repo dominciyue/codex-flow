@@ -60,6 +60,7 @@ jobs:
       - run: node --check web/quick.js
       - run: node --check web/resume.js
       - run: node --check web/review.js
+      - run: node --check web/findings.js
       - run: node --check site/demo.js
       - run: node --check scripts/check_home.js
       - run: node --check scripts/check_site.js

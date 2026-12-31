@@ -26,7 +26,14 @@ class DemoSiteTests(unittest.TestCase):
                 self.assertIn(f"<strong>{count}/4</strong>", report)
                 self.assertIn("workbench/__main__.py:33-45", report)
                 self.assertIn("tests/test_first_run.py:183-224", report)
-                self.assertEqual(report.count('class="badge superseded"'), 4 - count)
+                issue = case[stage]["finding"]
+                self.assertEqual(issue["verdict"], "skip" if count == 4 else "verify")
+                self.assertEqual(len(issue["sources"]), 3 if count == 4 else 2)
+                self.assertEqual(bool(issue["decision"]), count == 4)
+                # Reopen invalidates two completions, one assessment and one decision.
+                self.assertEqual(
+                    report.count('class="badge superseded"'), 0 if count == 4 else 4
+                )
                 self.assertNotIn("<script", report)
             self.assertEqual(
                 after,
