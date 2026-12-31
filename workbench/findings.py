@@ -185,6 +185,16 @@ def current(snapshot):
     return ledger.rows()
 
 
+def changes(before, proposed):
+    """Show only issues touched by this batch, including any displaced decision."""
+    previous = {r["id"]: r["decision"] for r in current(before)}
+    return [
+        dict(row, previous_decision=previous.get(row["id"]))
+        for row in current(proposed)
+        if any(s["revision"] > before["revision"] for s in row["sources"])
+    ]
+
+
 def superseded(rows, history):
     active = {s["revision"] for r in rows for s in r["sources"]}
     active.update(r["decision"]["revision"] for r in rows if r["decision"])

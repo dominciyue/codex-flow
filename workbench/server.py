@@ -229,6 +229,16 @@ class Project:
             raise ValueError("状态文件无效")
         return plan, state.load(dest, plan), dest
 
+    def _example_receipt(self, demo, lang, plan, snapshot):
+        if not demo or self.plan_file != core.DEFAULT:
+            raise ValueError(
+                "Open the bundled demo to try this example."
+                if lang == "en"
+                else "请在默认演示计划中试用示例。"
+            )
+        name = "receipt.en.json" if lang == "en" else "receipt.json"
+        return receipts.load_bytes((core.BASE / "examples" / name).read_bytes(), plan, snapshot)
+
     def handle(self, op, data):
         if not isinstance(data, dict):
             raise ValueError("请求必须为对象")
@@ -304,6 +314,7 @@ class Project:
                 "bundle",
                 "review",
                 "review-example",
+                "preview-reviews",
                 "record-reviews",
                 "finding",
                 "decide",
@@ -323,16 +334,7 @@ class Project:
                 if op in ("review", "review-example"):
                     details = data.pop("details", False)
                     if op == "review-example":
-                        if not demo or self.plan_file != core.DEFAULT:
-                            raise ValueError(
-                                "Open the bundled demo to try this example."
-                                if lang == "en"
-                                else "请在默认演示计划中试用示例。"
-                            )
-                        name = "receipt.en.json" if lang == "en" else "receipt.json"
-                        receipt = receipts.load_bytes(
-                            (core.BASE / "examples" / name).read_bytes(), plan, s
-                        )
+                        receipt = self._example_receipt(demo, lang, plan, s)
                     else:
                         receipt = self._review(data, plan, s, lang)
                     if details is True:
@@ -348,14 +350,17 @@ class Project:
             if op == "brief":
                 source = core.brief_source(plan, display)
                 return {"text": core.task_prompt(source, s, data.get("task"), lang)}
-            if op == "record-reviews":
-                if dest is None:
+            if op in ("preview-reviews", "record-reviews"):
+                if dest is None and op == "record-reviews":
                     raise ValueError("状态文件无效")
                 # Revalidate the original bytes against this snapshot. Neither the
                 # displayed answer nor a client-provided result status is trusted.
                 records = data.pop("records", None)
                 expected_key = data.pop("receipt_key", None)
-                receipt = self._review(data, plan, s, lang)
+                if op == "preview-reviews" and data.pop("example", False) is True:
+                    receipt = self._example_receipt(demo, lang, plan, s)
+                else:
+                    receipt = self._review(data, plan, s, lang)
                 receipt_key = receipts.fingerprint(receipt)
                 if expected_key is not None and expected_key != receipt_key:
                     raise ValueError(
@@ -364,6 +369,11 @@ class Project:
                         else "回执已更改，请重新导入。"
                     )
                 receipts.check_records(receipt, records)
+                if op == "preview-reviews":
+                    proposed = state.propose_reviews(
+                        plan, s, records, receipt_fingerprint=receipt_key
+                    )
+                    return {"findings": findings.changes(s, proposed)}
                 s = state.save_reviews(dest, plan, s, records, receipt_fingerprint=receipt_key)
             elif op in findings.ACTIONS:
                 if dest is None:

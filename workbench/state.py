@@ -368,15 +368,14 @@ def save(path: Path, plan, state: dict, expected_revision: int) -> None:
         _write_snapshot(path, state)
 
 
-def save_reviews(
-    path: Path,
+def propose_reviews(
     plan,
     snapshot: dict,
     records: list[dict],
     *,
     receipt_fingerprint: str | None = None,
 ) -> dict:
-    """Publish verified reviews together, preserving ordinary start/finish history."""
+    """Build the exact event sequence for preview or save, without writing anything."""
     if not isinstance(records, list) or not 1 <= len(records) <= 6:
         raise ValueError("复核记录无效")
     if receipt_fingerprint is not None and (
@@ -390,7 +389,7 @@ def save_reviews(
     for item in records:
         if (
             not isinstance(item, dict)
-            or item.keys() != {"id", "note", "evidence"}
+            or item.keys() - {"finding"} != {"id", "note", "evidence"}
             or not _text(item["id"])
             or item["id"] not in tasks
             or item["id"] in seen
@@ -409,7 +408,35 @@ def save_reviews(
         _record(updated, item["id"], "finish", item["note"], item["evidence"])
         if receipt_fingerprint is not None:
             updated["history"][-1]["receipt_fingerprint"] = receipt_fingerprint
+    # Bind each optional assessment to its own new completion. Keep the start /
+    # finish pairs together so partial receipts resume exactly as before.
+    for item in records:
+        if "finding" not in item:
+            continue
+        assessment = item["finding"]
+        if not isinstance(assessment, dict) or assessment.keys() != {
+            "title",
+            "impact",
+            "signal",
+            "citation",
+        }:
+            raise ValueError("复核记录无效")
+        updated = findings.append(updated, "finding", dict(assessment, task=item["id"]))
+    if any("finding" in item for item in records):
+        _check(plan, updated)
+    return updated
 
+
+def save_reviews(
+    path: Path,
+    plan,
+    snapshot: dict,
+    records: list[dict],
+    *,
+    receipt_fingerprint: str | None = None,
+) -> dict:
+    """Publish verified reviews and their optional assessments in a single write."""
+    updated = propose_reviews(plan, snapshot, records, receipt_fingerprint=receipt_fingerprint)
     # No intermediate revision can escape, even if another process updated a
     # different task while the reviewer was checking the last entry.
     with _write_lock(path):

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.19.0
+
+- [Assess an issue as you review a reply](docs/findings.md). Preview matching claims together, compare counterexamples and see which prior decisions would expire. Save selected reviews and assessments in a single write.
+- Run `codex-flow record --triage` with manual replies or a receipt. Add `--handoff review.html` to export that revision. Summary-only reviews and the existing `record` prompts still work.
+- [Install from a direct skill folder](docs/skill.md#install-with-the-skills-cli) with the optional skills CLI. This avoids scanning similarly named documentation on Windows.
+
 ## 1.18.0
 
 - [Get the standalone skill](https://dominciyue.github.io/codex-flow/#install) and copy a first review prompt. The ZIP includes the MIT notice. Skill checks accept Windows and Unix line endings without rewriting an existing installation.

@@ -6,7 +6,17 @@ import hashlib
 from pathlib import Path
 import sys
 
-from . import contextpack, core, htmlreport, nextstep, planner, receipts, state, storage
+from . import (
+    contextpack,
+    core,
+    findings,
+    htmlreport,
+    nextstep,
+    planner,
+    receipts,
+    state,
+    storage,
+)
 
 _SOURCE_LIMIT = 1_000_000
 
@@ -146,11 +156,87 @@ def _prompt(task, answer, upstream, tr, root, checked):
     return {"id": task["id"], "note": note, "evidence": [evidence]}
 
 
-def _decide(tasks, answers, upstream, tr, root, checked):
+def _assess(row, tr):
+    """One opt-in issue per review. Never turn a note into an assessment by default."""
+    while True:
+        signal = input(
+            tr(
+                "Track issue? 1 confirmed / 2 uncertain / 3 refuted / Enter for summary only > ",
+                "登记问题？1 已确认 / 2 待证实 / 3 已反驳 / 回车仅保存总结 > ",
+            )
+        ).strip()
+        if not signal:
+            return
+        if signal in ("1", "2", "3"):
+            break
+    while True:
+        impact = input(
+            tr(
+                "Impact if true: 1 high / 2 medium / 3 low > ",
+                "若属实，影响程度：1 高 / 2 中 / 3 低 > ",
+            )
+        ).strip()
+        if impact in ("1", "2", "3"):
+            break
+    while True:
+        title = (
+            input(
+                tr(
+                    "Issue title (Enter uses summary, matching titles merge) > ",
+                    "问题标题（回车沿用总结，同名合并）> ",
+                )
+            ).strip()
+            or row["note"]
+        )
+        if title.isprintable() and len(title) <= 240:
+            break
+        print(
+            tr("Use one line of up to 240 characters.", "请填写不超过 240 个字符的单行标题。")
+        )
+    row["finding"] = dict(
+        title=title,
+        citation=1,
+        impact=findings.IMPACTS[int(impact) - 1],
+        signal=findings.SIGNALS[int(signal) - 1],
+    )
+
+
+def _preview(plan, snapshot, rows, tr):
+    if not any("finding" in row for row in rows):
+        return
+    proposed = state.propose_reviews(plan, snapshot, rows)
+    en = tr(True, False)
+    print(tr("Proposed findings · no decisions saved", "问题预览 · 不会代替你做决定"))
+    for issue in findings.changes(snapshot, proposed):
+        print(
+            issue["id"],
+            "·",
+            findings.label(issue["suggestion"], en),
+            "·",
+            _literal(issue["title"]),
+        )
+        for line in findings.details(issue, en):
+            print("  ", _literal(line))
+        if prior := issue["previous_decision"]:
+            print(
+                tr("Will retire decision", "原决定将失效"),
+                "·",
+                findings.label(prior["verdict"], en),
+                "·",
+                _literal(prior["reason"]),
+            )
+
+
+def _decide(tasks, answers, snapshot, tr, root, checked, plan, triage):
     def ask(i):
         task = tasks[i]
         checked[task["id"]] = {}
-        return _prompt(task, answers.get(task["id"]), upstream, tr, root, checked[task["id"]])
+        row = _prompt(
+            task, answers.get(task["id"]), snapshot["tasks"], tr, root, checked[task["id"]]
+        )
+        if row and triage:
+            _assess(row, tr)
+        return row
 
     choices = [ask(i) for i in range(len(tasks))]
     while any(choices):
@@ -160,6 +246,8 @@ def _decide(tasks, answers, upstream, tr, root, checked):
             print(f"{index}. {task['id']} · {label}")
             if row:
                 print("   ", row["evidence"][0])
+        rows = [row for row in choices if row]
+        _preview(plan, snapshot, rows, tr)
         reply = (
             input(
                 tr(
@@ -171,7 +259,7 @@ def _decide(tasks, answers, upstream, tr, root, checked):
             .casefold()
         )
         if reply in ("save", "保存"):
-            return [row for row in choices if row]
+            return rows
         if not reply:
             break
         if reply in {str(n) for n in range(1, len(tasks) + 1)}:
@@ -191,6 +279,7 @@ def collect(
     handoff: Path | None = None,
     *,
     root: Path,
+    triage: bool = False,
 ) -> int:
     """Prompt only for this batch. Recheck the inputs before the single state write."""
     zh = core.locale_for(plan, language) == "zh"
@@ -263,7 +352,7 @@ def collect(
     tasks = [core.get_task(display, tid) for tid in ids]
     checked = {}
     try:
-        records = _decide(tasks, answers, snapshot["tasks"], tr, root, checked)
+        records = _decide(tasks, answers, snapshot, tr, root, checked, plan, triage)
     except EOFError:
         records = []
     if not records:
@@ -303,13 +392,23 @@ def collect(
         receipt_fingerprint=receipts.fingerprint(receipt) if receipt is not None else None,
     )
     print(tr("Saved", "已保存"), "·", ", ".join(row["id"] for row in records))
-    print(
-        tr("Assess an issue with the same plan and state", "沿用同一计划与进度，逐条判断问题"),
-        "·",
-        "codex-flow finding",
-        records[0]["id"],
-        "--impact medium --signal uncertain",
-    )
+    if any("finding" in row for row in records):
+        print(
+            tr("Review suggestions with the same plan and state", "沿用同一计划与进度查看建议"),
+            "·",
+            "codex-flow findings",
+        )
+    else:
+        print(
+            tr(
+                "Assess an issue with the same plan and state",
+                "沿用同一计划与进度，逐条判断问题",
+            ),
+            "·",
+            "codex-flow finding",
+            records[0]["id"],
+            "--impact medium --signal uncertain",
+        )
     if handoff is not None:
         try:
             html = htmlreport.render(plan, saved, language, display=display)

@@ -16,7 +16,7 @@ Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT �
 
 ## 直接在代理里使用
 
-[下载独立 Skill](https://github.com/dominciyue/codex-flow/releases/download/v1.18.0/codex-flow-skill.zip)，或安装 CLI 后运行 `codex-flow skill install`。在 Codex 输入 `$` 并选择 `codex-flow`。[项目内安装和其他客户端](docs/skill.md#中文指南)。
+[下载独立 Skill](https://github.com/dominciyue/codex-flow/releases/download/v1.19.0/codex-flow-skill.zip)，或安装 CLI 后运行 `codex-flow skill install`。在 Codex 输入 `$` 并选择 `codex-flow`。[项目内安装和其他客户端](docs/skill.md#中文指南)。
 
 > $codex-flow 请并行审查当前改动。哪些问题值得在合并前修复？列出依据，保持文件不变。
 
@@ -24,20 +24,20 @@ Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT �
 
 ## 先审查手头的改动
 
-进入有未提交改动的可信 Git 仓库根目录，激活 Python 虚拟环境。运行下面两条命令，安装 [1.18.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.18.0) 并生成简报。
+进入有未提交改动的可信 Git 仓库根目录，激活 Python 虚拟环境。运行下面两条命令，安装 [1.19.0 发行版](https://github.com/dominciyue/codex-flow/releases/tag/v1.19.0) 并生成简报。
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.18.0/codex_flow_workbench-1.18.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.19.0/codex_flow_workbench-1.19.0-py3-none-any.whl
 codex-flow brief --changed --lang zh
 ```
 
 如果你改了 `README.md`、`main.py` 和 `tests/test_main.py`，会得到三份可分别交给审查者的简报。命令只输出路径和审查要求，不附源码、不保存计划，也不调用模型。[查看范围和限制](playbooks/changes.md#中文速览)。
 
-**需要交接？** 先运行 `codex-flow init --changed --lang zh`，按 `codex-flow brief --batch` 分发简报。核实回答后，运行 `codex-flow record --lang zh --handoff handoff.html`，一次登记并生成离线交接页。[复现三文件审查案例](docs/review-case.md#中文复现)。
+**需要交接？** 先运行 `codex-flow init --changed --lang zh`，按 `codex-flow brief --batch` 分发简报。核实回答后，运行 `codex-flow record --triage --lang zh --handoff handoff.html`，对照证据、一次保存并生成离线交接页。[复现三文件审查案例](docs/review-case.md#中文复现)。
 
 ## 决定哪些问题值得改
 
-验收后，打开 **交接记录 → 登记发现**，选择引用、影响程度和证据判断。点 **补充或更新来源**，对照另一项审查的结论。有分歧的问题先归到 **继续验证**，你可以记录最终决定和理由。[查看规则与命令行示例](docs/findings.md#中文指南)。
+在 **结果复核** 勾选 **同时登记一个问题**，选择一条证据，判断它是否支持该问题。预览时同名问题会合并，有分歧的先归到 **继续验证**。一次保存后，可在 **交接记录** 补充其他发现、记录最终决定和理由。[查看规则与命令行示例](docs/findings.md#中文指南)。
 
 在任意目录运行 `codex-flow findings --example --lang zh` 即可演练，不会读取项目内容。
 
@@ -100,7 +100,7 @@ python -m workbench
 - **编辑时误刷新**，在同一标签页点 **恢复草稿**。草稿由浏览器临时保存，只适用于当前服务和计划。关闭标签页或停止服务前，请另存计划或导出 JSON。
 - **另存了好几份计划**，点看板顶部的计划名，选前面带「·」的副本。点 **复制终端命令**，在项目根目录运行即可查看这份副本的下一批任务。[`codex-flow plans --lang zh`](docs/plans.md) 可以列出所有计划及其进度。
 - **想快速找到任务**，在看板按 **Ctrl+K** 或 **⌘K**，输入任务名或编号。
-- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.18.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
+- **交给同事查看**，点 **交接记录 → 导出 HTML**，得到一份[可离线打开和打印的网页](docs/images/handoff.zh-CN.png)。分享前请核对备注和历史证据。[下载中文 HTML 示例](https://github.com/dominciyue/codex-flow/releases/download/v1.19.0/handoff.zh-CN.html)或查看[导出说明](docs/html-report.md#中文速览)。
 
 ## 在终端里工作
 
@@ -161,7 +161,7 @@ codex-flow record --lang zh --handoff handoff.html
 检出仓库并配置 Python 后，将下面的步骤加入只读 GitHub Actions 作业，替换成仓库中已提交的计划路径。
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.18.0
+- uses: dominciyue/codex-flow@v1.19.0
   with:
     plan: plans/review.json
 ```

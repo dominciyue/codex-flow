@@ -141,5 +141,5 @@ window.FlowFindings = (() => {
     for (const button of root.querySelectorAll("[data-source]"))
       button.onclick = () => assess(rows.find(r => r.id === button.dataset.source));
   }
-  return { mount, eventText };
+  return { mount, eventText, wording };
 })();

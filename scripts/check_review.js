@@ -138,14 +138,39 @@ async (board) => {
       if (!(await control("evidence").evaluate(node => node === document.activeElement)))
         throw Error("Jump did not focus missing evidence");
       await control("evidence").fill("planner.py:12\nplanner.py:43");
+      await control("track").check();
+      await control("title").fill("Double count <em>total</em>");
+      await control("citation-number").selectOption("2");
+      await control("signal").selectOption("confirmed");
+      await control("citation-number").selectOption("1");
+      if (await control("signal").inputValue() !== "uncertain")
+        throw Error("A different citation inherited a confirmed verdict");
+      await control("citation-number").selectOption("2");
+      await control("signal").selectOption("confirmed");
+      await control("evidence").fill("planner.py:43\nplanner.py:12");
+      if (await control("citation-number").inputValue() !== "1")
+        throw Error("Moving evidence changed the selected reference");
+      await control("evidence").fill("planner.py:12\nplanner.py:17");
+      if (await control("citation-number").inputValue() !== "" || await control("signal").inputValue() !== "uncertain")
+        throw Error("Removed evidence must lose its assessment");
+      await control("citation-number").selectOption("2");
+      await control("signal").selectOption("confirmed");
       await checkWidth();
       await control("missing").click();
       if (!(await control("note").evaluate(node => node === document.activeElement)) ||
           await control("evidence").inputValue() !== "usage-demo.jsonl:4")
         throw Error("Jump did not preserve the other draft or focus its missing summary");
       await control("note").fill("Verified totals");
+      await control("track").check();
+      await control("title").fill("Double   count <em>total</em>");
+      await control("signal").selectOption("refuted");
       if (await control("missing").isVisible()) throw Error("Complete drafts still show a warning");
       await control("preview-notes").click();
+      const merged = page.locator(".review-proposal");
+      await merged.filter({hasText:/Conflicting evidence|证据冲突/}).waitFor({timeout:5000});
+      if (await merged.count() !== 1 || await merged.locator("em").count() ||
+          !(await merged.textContent()).includes("planner.py:17"))
+        throw Error("Practice should merge matching titles, escape text and bind exact evidence");
       if (await page.locator("[data-unreviewed]").count()) throw Error("Timeout shown as reviewable");
       if (await page.locator("#confirmReviews").count() || await page.locator(".review-entry").count() !== 2)
         throw Error("Practice must be preview-only");
@@ -190,6 +215,7 @@ async (board) => {
     await control("example").click();
     await control("note").fill("Keep this finding");
     await control("evidence").fill("planner.py:19");
+    await control("track").check();
     const language = page.locator("#language");
     const originalLanguage = await language.inputValue();
     for (const locale of [originalLanguage === "zh" ? "en" : "zh", originalLanguage]) {
@@ -199,6 +225,9 @@ async (board) => {
           await control("evidence").inputValue() !== "planner.py:19" ||
           !(await control("preview-notes").isEnabled()))
         throw Error("A language switch changed this review");
+      await control("preview-notes").click();
+      await page.locator(".review-proposal").filter({hasText:locale === "zh" ? "证据不足" : "Evidence incomplete"}).waitFor({timeout:5000});
+      await page.keyboard.press("Escape");
     }
     const refreshWith = async json => {
       await page.route("**/api/data", route => route.fulfill({json}), {times: 1});

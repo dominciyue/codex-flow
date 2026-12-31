@@ -26,6 +26,14 @@ window.FlowReview = (() => {
       help: "Verify the source yourself. Drafts stay in this tab and are cleared on reload.",
       summary: "Review summary",
       evidence: "Evidence · one item per line",
+      track: "Track an issue with this review",
+      issue: "Issue title · matching titles merge",
+      useSummary: "Uses the review summary",
+      chooseTitle: "Shorten the issue title",
+      cite: "Evidence for this issue",
+      chooseEvidence: "Select evidence",
+      impact: "Impact if true",
+      signal: "Does the evidence support the claim?",
       exampleNote:
         "Practice only. You can preview your notes without changing progress.",
       evidenceHint: "File and line number, or a test command and exit code",
@@ -95,6 +103,14 @@ window.FlowReview = (() => {
       help: "请自行核对原始文件。草稿仅保留在当前标签页，刷新网页后会清除。",
       summary: "验收总结",
       evidence: "证据（每行一条）",
+      track: "同时登记一个问题",
+      issue: "问题标题 · 相同标题将合并",
+      useSummary: "留空沿用验收总结",
+      chooseTitle: "请缩短问题标题",
+      cite: "这个问题的依据",
+      chooseEvidence: "请选择证据",
+      impact: "若属实，影响有多大",
+      signal: "证据是否支持该问题？",
       exampleNote: "演练模式下可以预览复核记录，不会修改进度。",
       evidenceHint: "文件与行号，或测试命令及退出码",
       citations: "核对引用行",
@@ -321,6 +337,9 @@ window.FlowReview = (() => {
     }
   }
 
+  const proofLines = (text) => text.split("\n").map(line => line.trim()).filter(Boolean);
+  const issueTitle = (draft) => draft.finding.title.trim() || draft.note.trim().replace(/\s+/g, " ");
+
   function draftRecords(receipt) {
     return receipt.results
       .filter((row) => receipt.drafts.has(row.id))
@@ -329,10 +348,8 @@ window.FlowReview = (() => {
         return {
           id,
           note: draft.note.trim(),
-          evidence: draft.evidence
-            .split("\n")
-            .map((line) => line.trim())
-            .filter(Boolean),
+          evidence: proofLines(draft.evidence),
+          ...(draft.finding ? { finding: { ...draft.finding, title: issueTitle(draft) } } : {}),
         };
       });
   }
@@ -429,7 +446,7 @@ window.FlowReview = (() => {
   function results(
     root,
     labels,
-    { data, receipt, onTask, onCopy, selectedId, onSelect, onPreview },
+    { data, receipt, onTask, onCopy, selectedId, onSelect, onPreview, t },
   ) {
     const tasks = new Map(data.plan.tasks.map((task) => [task.id, task]));
     const layout = element("div", "review-layout");
@@ -439,7 +456,15 @@ window.FlowReview = (() => {
     const detail = element("div", "review-detail");
     const rows = receipt.results;
     const drafts = receipt.drafts;
-    const complete = (record) => record.note && record.evidence.length;
+    function missingField(record) {
+      if (!record.note) return ["note", labels.missingNote];
+      if (!record.evidence.length) return ["evidence", labels.missingEvidence];
+      if (record.finding) {
+        if (Array.from(record.finding.title).length > 240) return ["title", labels.chooseTitle];
+        if (!record.finding.citation) return ["citation-number", labels.chooseEvidence];
+      }
+    }
+    const complete = (record) => !missingField(record);
     const answered = rows.filter(
       (row) => row.status === "ok" && !receipt.recorded?.includes(row.id),
     );
@@ -482,7 +507,7 @@ window.FlowReview = (() => {
       if (!first) return;
       const index = rows.findIndex((row) => row.id === first.id);
       if (choices[index].getAttribute("aria-pressed") !== "true") select(index);
-      const field = first.note ? "evidence" : "note";
+      const [field] = missingField(first);
       detail.querySelector('[data-review="' + field + '"]').focus();
     });
     missing.setAttribute("aria-live", "polite");
@@ -505,7 +530,7 @@ window.FlowReview = (() => {
       preview.disabled = !records.length || !!partial;
       missing.hidden = !partial;
       const hint = partial
-        ? (partial.note ? labels.missingEvidence : labels.missingNote) + " · " + partial.id
+        ? missingField(partial)[1] + " · " + partial.id
         : "";
       if (missing.textContent !== hint) missing.textContent = hint;
     }
@@ -517,9 +542,25 @@ window.FlowReview = (() => {
         const lines = new Set(proof.value.split("\n").map((line) => line.trim()));
         for (const [ref, item] of citations) item.disabled = lines.has(ref);
       }
-      function update() {
+      function update(event) {
         const draft = { note: summary.value, evidence: proof.value };
-        if (draft.note.trim() || draft.evidence.trim())
+        controls.hidden = !track.checked;
+        if (track.checked) {
+          if (event?.target === citation) signal.value = "uncertain";
+          const lines = proofLines(proof.value);
+          if (lines.join("\n") !== previousLines.join("\n")) {
+            const chosen = previousLines[Number(citation.value) - 1];
+            // Keep a selection only while the same evidence line is present.
+            const number = chosen ? lines.indexOf(chosen) + 1 : 0;
+            setLines(lines, number);
+            if (chosen && !number) signal.value = "uncertain";
+          }
+          draft.finding = {
+            title: titleInput.value, impact: impact.value, signal: signal.value,
+            citation: Number(citation.value),
+          };
+        }
+        if (draft.note.trim() || draft.evidence.trim() || draft.finding)
           drafts.set(row.id, draft);
         else drafts.delete(row.id);
         reset.hidden = !drafts.has(row.id);
@@ -535,11 +576,64 @@ window.FlowReview = (() => {
       );
       const summary = note.querySelector("textarea");
       const proof = evidence.querySelector("textarea");
+      const track = element("input", "");
+      track.type = "checkbox";
+      track.dataset.review = "track";
+      track.checked = !!value.finding;
+      track.disabled = receipt.stale;
+      const toggle = element("label", "review-track");
+      toggle.append(track, labels.track);
+      const controls = element("div", "review-fields review-assessment");
+      controls.hidden = !track.checked;
+      const w = window.FlowFindings.wording(t);
+      function field(name, text, tag, options = []) {
+        const label = element("label", "review-field", text);
+        const input = element(tag, "");
+        input.dataset.review = name;
+        input.autocomplete = "off";
+        input.disabled = receipt.stale;
+        for (const key of options) input.add(new Option(w[key], key));
+        input.addEventListener("input", update);
+        label.append(input);
+        controls.append(label);
+        return input;
+      }
+      const titleInput = field("title", labels.issue, "input");
+      titleInput.placeholder = labels.useSummary;
+      const titles = element("datalist", "");
+      titles.id = "review-issue-titles";
+      const names = new Set((data.findings || []).map(issue => issue.title));
+      for (const [id, draft] of drafts) {
+        if (id !== row.id && draft.finding) names.add(issueTitle(draft));
+      }
+      for (const name of names) if (name) titles.append(new Option(name, name));
+      titleInput.setAttribute("list", titles.id);
+      titleInput.after(titles);
+      const citation = field("citation-number", labels.cite, "select");
+      const impact = field("impact", labels.impact, "select", ["high", "medium", "low"]);
+      const signal = field("signal", labels.signal, "select", ["uncertain", "confirmed", "refuted"]);
+      let previousLines;
+      function setLines(lines, selected) {
+        previousLines = lines;
+        citation.replaceChildren(new Option(labels.chooseEvidence, ""));
+        lines.forEach((line, i) => citation.add(new Option("@" + (i+1) + " · " + line, i+1)));
+        citation.value = String(selected || (lines.length === 1 ? 1 : ""));
+      }
+      function populate(assessment) {
+        titleInput.value = assessment?.title || "";
+        impact.value = assessment?.impact || "medium";
+        signal.value = assessment?.signal || "uncertain";
+        setLines(proofLines(proof.value), assessment?.citation);
+      }
+      populate(value.finding);
+      track.onchange = () => { populate(); update(); };
       proof.placeholder = labels.evidenceHint;
       summary.readOnly = proof.readOnly = receipt.stale;
       const reset = button("reset", labels.reset, () => {
         if (!window.confirm(labels.reset + "?")) return;
         summary.value = proof.value = "";
+        track.checked = false;
+        populate();
         update();
         if (receipt.stale) panel.remove();
         else summary.focus();
@@ -550,6 +644,7 @@ window.FlowReview = (() => {
       const fields = element("div", "review-fields");
       fields.append(note, evidence);
       panel.append(title, fields);
+      if (!receipt.stale || value.finding) panel.append(toggle, controls);
       if (!receipt.stale) {
         const refs = receipt.references?.[row.id] || [];
         if (refs.length) {

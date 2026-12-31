@@ -1,6 +1,6 @@
 # Review from your agent
 
-[中文指南](#中文指南) · [Read the skill](../skills/codex-flow/SKILL.md) · [Download the ZIP](https://github.com/dominciyue/codex-flow/releases/download/v1.18.0/codex-flow-skill.zip)
+[中文指南](#中文指南) · [Read the skill](../skills/codex-flow/SKILL.md) · [Download the ZIP](https://github.com/dominciyue/codex-flow/releases/download/v1.19.0/codex-flow-skill.zip)
 
 ## Codex
 
@@ -31,6 +31,16 @@ Inspect the ZIP, then extract it into a **new** folder named `codex-flow` under 
 
 These paths are relative to the project root for a project installation or to your home directory for a personal installation. The [installer on the website](https://dominciyue.github.io/codex-flow/#install) shows the personal path and prompt for the selected client. In Claude Code and Cursor, look for `/codex-flow` in the slash menu. Installation layout tests cover all three targets. Client discovery, allowed tools and behavior depend on your host. Avoid duplicate installations where a client reads more than one directory.
 
+## Install with the skills CLI
+
+If you already use [Vercel’s skills CLI](https://github.com/vercel-labs/skills), run this from a trusted project. The direct folder link selects only the Codex Flow skill, including on case-insensitive filesystems.
+
+```sh
+npx skills@1.13.1 add https://github.com/dominciyue/codex-flow/tree/main/skills/codex-flow -a codex
+```
+
+This third-party installer fetches the current branch, adds project files and can update `skills-lock.json`. Review changes before confirming. It sends anonymous usage data by default. Set `DISABLE_TELEMETRY=1` in its environment to disable that behavior, or use the versioned ZIP above. Choose one installation method.
+
 ## What is checked
 
 `codex-flow skill check --json` compares the three bundled files and reports `installed` (exit 0), `missing` or `different` (exit 1). A check never installs anything. Use the same scope and target as installation. An identical install is safe to repeat. If files differ, save your changes and move the old skill folder outside the discovery directory before reinstalling. To uninstall, move only that folder out of the directory. A file check cannot prove host activation.
@@ -49,13 +59,15 @@ For maintainers, report counts by client and outcome. Use the first real-project
 
 ## 中文指南
 
+已使用 Vercel 工具的开发者也可选用[上方安装命令](#install-with-the-skills-cli)。第三方安装器读取主分支，在当前项目中写入 Skill，并可能更新 `skills-lock.json`。它默认发送匿名使用数据，可设置环境变量 `DISABLE_TELEMETRY=1` 关闭。需要固定版本可直接使用 ZIP。选择一种方式即可。
+
 [安装 CLI](../README.zh-CN.md#先审查手头的改动) 后，在可信项目根目录运行 `codex-flow skill install --project .`，再用 `codex-flow skill check --project .` 核对文件。只想安装一次供所有项目使用，两条命令都去掉 `--project .`。项目内安装会新增三个文件，Git 可能将其列为未跟踪文件。
 
 在 Codex 输入 `$`，选择 `codex-flow`，然后说：
 
 > $codex-flow 请并行审查当前未提交的改动。哪些问题值得在合并前修复？列出依据，保持文件不变。
 
-也可以[下载独立 Skill](https://github.com/dominciyue/codex-flow/releases/download/v1.18.0/codex-flow-skill.zip)，检查内容后解压到全新的 `.agents/skills/codex-flow/`，确保目录内直接包含 `SKILL.md`。没有安装 CLI 时，可使用宿主提供的 Git 和文件工具进行审查。需要保存计划、记录决定和导出报告时再安装 CLI。宿主控制并行能力与模型用量。
+也可以[下载独立 Skill](https://github.com/dominciyue/codex-flow/releases/download/v1.19.0/codex-flow-skill.zip)，检查内容后解压到全新的 `.agents/skills/codex-flow/`，确保目录内直接包含 `SKILL.md`。没有安装 CLI 时，可使用宿主提供的 Git 和文件工具进行审查。需要保存计划、记录决定和导出报告时再安装 CLI。宿主控制并行能力与模型用量。
 
 `skill check` 只核对文件，无法确认客户端是否已经加载。若内容有变动，安装器会拒绝覆盖。先备份并将旧目录移出扫描路径再安装。卸载时也只需移走这一目录。Claude Code 和 Cursor 可分别添加 `--target claude` 或 `--target cursor`，具体目录见上表。
 

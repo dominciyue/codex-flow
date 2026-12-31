@@ -6,7 +6,7 @@
 
 ### Try a review offline
 
-[Watch the 18-second walkthrough](review.gif) · [Download sample briefs](https://github.com/dominciyue/codex-flow/releases/download/v1.18.0/briefs.en.zip)
+[Watch the 18-second walkthrough](review.gif) · [Download sample briefs](https://github.com/dominciyue/codex-flow/releases/download/v1.19.0/briefs.en.zip)
 
 You sent out three checks. Two answers came back and one timed out. Can you verify the claim that the sample used **190 tokens**?
 
@@ -59,7 +59,7 @@ Start with the demo board open and the sample log ready in an editor.
 
 ### 离线体验结果复核
 
-[查看 18 秒操作演示](review.zh-CN.gif) · [下载中文示例任务包](https://github.com/dominciyue/codex-flow/releases/download/v1.18.0/briefs.zh-CN.zip)
+[查看 18 秒操作演示](review.zh-CN.gif) · [下载中文示例任务包](https://github.com/dominciyue/codex-flow/releases/download/v1.19.0/briefs.zh-CN.zip)
 
 分出去三项核查，收到两条回答，还有一项超时。只看两行日志，能核实回答里的 **190 个 token** 吗？
 

@@ -140,6 +140,63 @@ class RecordCliTests(unittest.TestCase):
             state.load(self.path, self.plan)["tasks"]["sources"]["status"], "pending"
         )
 
+    def test_triage_preview_cancel_then_export_merged_conflict(self):
+        handoff = self.root / "result.html"
+        args = (str(self.file), "--triage", "--handoff", str(handoff), "--lang", "en")
+        replies = [
+            "Double count",
+            "a:1",
+            "1",
+            "1",
+            "",
+            "Unique entry",
+            "b:2",
+            "3",
+            "2",
+            "Double  count",
+        ]
+        out = self.run_session([*replies, ""], *args, result=1)
+        self.assertIn("Conflicting evidence", out)
+        self.assertIn("Verify first", out)
+        self.assertFalse(self.path.exists())
+        self.assertFalse(handoff.exists())
+        with patch("workbench.state._write_snapshot", wraps=state._write_snapshot) as write:
+            self.run_session([*replies, "save"], *args)
+            write.assert_called_once()
+        self.assertIn("Conflicting evidence", handoff.read_text(encoding="utf-8"))
+        saved = state.load(self.path, self.plan)
+        self.assertEqual(saved["revision"], 6)
+        self.assertEqual(saved["tasks"]["sample"]["note"], "Unique entry")
+
+    def test_triage_revision_replaces_the_assessment_without_affecting_other_drafts(self):
+        args = (str(self.file), "--triage", "--lang", "zh")
+        out = self.run_session(
+            [
+                "误报",
+                "old:1",
+                "1",
+                "1",
+                "",
+                "普通记录",
+                "test:1",
+                "",
+                "1",
+                "待核实",
+                "new:2",
+                "2",
+                "3",
+                "待核实",
+                "保存",
+            ],
+            *args,
+        )
+        self.assertIn("证据不足", out)
+        saved = state.load(self.path, self.plan)
+        self.assertEqual(saved["revision"], 5)
+        self.assertNotIn("old:1", str(saved))
+        self.assertEqual(saved["history"][-1]["signal"], "uncertain")
+        self.assertEqual(saved["history"][-1]["task"], "map")
+
     def test_view_selected_lines_before_entering_a_finding_without_copying_source(self):
         path = self.source(b"\xef\xbb\xbfomit-this\r\nprivate\x1b[2J\r\nsave\r\nnot-this")
         dest = self.root / "checked.html"

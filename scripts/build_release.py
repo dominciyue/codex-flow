@@ -61,27 +61,24 @@ def review_examples(dest, scratch, timestamp):
         # already contains the proposed regression check in another module.
         source = next(item for item in records if item["id"] == "map")
         source["evidence"].append("tests/test_plan_format.py:103")
-        saved = project.handle(
-            "record-reviews", dict(options, content=content, records=records)
+        source["finding"] = dict(
+            citation=len(source["evidence"]),
+            impact="medium",
+            signal="refuted",
+            title="没有测试区分 src 和 src-old"
+            if zh
+            else "No test distinguishes src from src-old",
         )
-        if saved["state"]["revision"] != 4 or saved["statuses"]["sources"] != "ready":
-            raise ValueError("Expected two recorded reviews and one open source check.")
-        saved = project.handle(
-            "finding",
-            dict(
-                options,
-                revision=4,
-                fields=dict(
-                    task="map",
-                    citation=len(source["evidence"]),
-                    impact="medium",
-                    signal="refuted",
-                    title="没有测试区分 src 和 src-old"
-                    if zh
-                    else "No test distinguishes src from src-old",
-                ),
-            ),
-        )
+        batch = dict(options, content=content, records=records)
+        preview = project.handle("preview-reviews", batch)
+        saved = project.handle("record-reviews", batch)
+        if (
+            saved["state"]["revision"] != 5
+            or saved["statuses"]["sources"] != "ready"
+            or preview["findings"] != [dict(saved["findings"][0], previous_decision=None)]
+            or saved["findings"][0]["suggestion"] != "skip"
+        ):
+            raise ValueError("Expected the same no-change suggestion at preview and save.")
         saved = project.handle(
             "decide",
             dict(

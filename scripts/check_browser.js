@@ -56,7 +56,11 @@ async function verifySave(page) {
   await page.locator(".review-citations summary").click();
   await control("citation").first().click();
   assert.equal(await control("evidence").inputValue(), "examples/usage-demo.jsonl:3-4");
+  await control("track").check();
+  await control("title").fill("Duplicate totals <test>");
+  await control("signal").selectOption("refuted");
   await control("preview-notes").click();
+  await page.locator(".review-proposal").filter({hasText:"Conflicting evidence"}).waitFor({timeout:5000});
   assert.equal(await remaining.count(), 0);
   assert.equal(await page.locator("#modal .review-entry").count(), 1);
   await page.locator("#confirmReviews").click();
@@ -67,6 +71,7 @@ async function verifySave(page) {
   const html = fs.readFileSync(await download.path(), "utf8");
   assert.match(html, /Verified dependencies/);
   assert.match(html, /Verified totals/);
+  assert.match(html, /Conflicting evidence/);
   assert.match(html, /examples\/usage-demo\.jsonl:3-4/);
   assert.doesNotMatch(html, /Synthetic example\.|receipt_fingerprint/);
   await control("handoff").click();
@@ -77,9 +82,10 @@ async function verifySave(page) {
   assert.equal(await page.locator("#content .badge").filter({hasText: "Completed"}).count(), 2);
   await page.setViewportSize({width: 360, height: 800});
   await page.locator("[data-source]").click();
-  assert.equal(await field("task").inputValue(), "sample");
+  await field("task").selectOption("sample");
   assert.equal(await field("title").inputValue(), "Duplicate totals <test>");
-  await field("signal").selectOption("refuted");
+  assert.equal(await field("signal").inputValue(), "refuted");
+  await field("impact").selectOption("low");
   await save();
   assert.equal(await page.locator(".finding-item").count(), 1);
   assert.match(await page.locator(".finding-item").innerText(), /Conflicting evidence/);
@@ -106,7 +112,7 @@ async function verifySave(page) {
   await page.locator('#event button[type="submit"]').click();
   await page.locator("#modal").waitFor({state: "hidden"});
   await page.locator('#nav [data-val="report"]').click();
-  assert.equal(await page.locator("#content .badge").filter({hasText: "Superseded"}).count(), 3);
+  assert.equal(await page.locator("#content .badge").filter({hasText: "Superseded"}).count(), 4);
   assert.equal(await page.locator(".finding-item li").count(), 1);
   assert.match(await page.locator(".finding-item").innerText(), /All sources refute this/);
   assert.doesNotMatch(await page.locator(".finding-item").innerText(), /Cumulative totals include/);

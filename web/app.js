@@ -1082,7 +1082,7 @@ async function importReceipt(file) {
     if (!current()) return;
     if (!confirmReviewDiscard()) return;
     const { recorded, ...details } = receipt;
-    loadedReceipt = { ...details, example: !file, content, drafts: new Map() };
+    loadedReceipt = { ...details, example: !file, language, content, drafts: new Map() };
     reviewTask = "";
     selectRemaining(loadedReceipt, recorded, snapshot.state.revision);
     mountReview();
@@ -1090,8 +1090,8 @@ async function importReceipt(file) {
     if (current()) error(err);
   }
 }
-function previewReviews(records, showAnswer) {
-  ++reviewRequest;
+async function previewReviews(records, showAnswer) {
+  const request = ++reviewRequest;
   const receipt = loadedReceipt,
     snapshot = data;
   if (!receipt || receipt.stale || outdated) {
@@ -1135,7 +1135,7 @@ function previewReviews(records, showAnswer) {
     t("Check your findings", "核对验收记录") +
       " · " +
       count(records.length, "task", "项"),
-    `<p class="handoff-reminder">${notice}</p>${reviewLinks}${entries}
+    `<p class="handoff-reminder">${notice}</p>${reviewLinks}<div id="reviewProposals" role="status"></div>${entries}
     <div class="actions review-confirm">${btn("close", t("Back to editing", "返回编辑"))}
     ${receipt.example ? "" : `<button type="button" class="primary" id="confirmReviews">${t("Save and mark complete", "保存并标记完成")}</button>`}</div>`,
   );
@@ -1147,6 +1147,37 @@ function previewReviews(records, showAnswer) {
     };
   }
   const confirm = $("#confirmReviews");
+  if (records.some(row => row.finding)) {
+    const proposals = $("#reviewProposals");
+    if (confirm) confirm.disabled = true;
+    proposals.textContent = t("Comparing evidence…", "正在对照证据…");
+    const active = () => request === reviewRequest && snapshot === data &&
+      loadedReceipt === receipt && proposals.isConnected && $("#modal").open;
+    try {
+      const preview = await api("preview-reviews", {
+        ...snapshotFields(), records, content: receipt.content, receipt_key: receipt.receipt_key,
+        ...(receipt.example ? { example: true, language: receipt.language } : {}),
+      });
+      if (!active()) return;
+      const w = window.FlowFindings.wording(t);
+      proposals.innerHTML = preview.findings.map(issue => {
+        const prior = issue.previous_decision;
+        return `<section class="review-proposal">
+          <h3>${esc(issue.title)}</h3>
+          <p><b>${t("Suggested", "建议")} · ${w[issue.suggestion]}</b> · ${w[issue.basis]}</p>
+          ${issue.sources.map(source => `<p><code>${esc(source.task)}</code> · ${w[source.impact]} · ${w[source.signal]} · ${esc(source.evidence)}</p>`).join("")}
+          ${prior ? `<p class="retire">${t("Saving retires the previous decision", "保存后原决定将失效")} · ${w[prior.verdict]} · ${esc(prior.reason)}</p>` : ""}
+        </section>`;
+      }).join("");
+      if (confirm) confirm.disabled = false;
+    } catch (err) {
+      if (active()) {
+        proposals.textContent = "";
+        error(err);
+      }
+      return;
+    }
+  }
   if (!confirm) return;
   confirm.onclick = async () => {
     if (confirm.disabled) return;
@@ -1189,6 +1220,7 @@ function mountReview() {
   window.FlowReview.mount($("#reviewPanel"), {
     data,
     language,
+    t,
     receipt: loadedReceipt,
     selectedId: reviewTask,
     onSelect: (id) => {

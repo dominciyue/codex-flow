@@ -89,6 +89,71 @@ class RecordReviewsTests(unittest.TestCase):
         self.assertNotIn("receipt_fingerprint", json.dumps(filtered))
         self.assertIn("可用原回执继续复核 · map", receipts.render(filtered, language="zh"))
 
+    def test_preview_and_save_merge_assessments_in_one_write(self):
+        first = dict(title="Missing test", citation=1, impact="high", signal="confirmed")
+        second = dict(title="Missing  test", citation=2, impact="medium", signal="refuted")
+        records = [dict(self.first, finding=first), dict(self.second, finding=second)]
+        preview = self.project.handle("preview-reviews", dict(self.options, records=records))
+        self.assertFalse(self.path.exists())
+        (issue,) = preview["findings"]
+        self.assertEqual((issue["verdict"], issue["basis"]), ("verify", "conflict"))
+        self.assertIsNone(issue.pop("previous_decision"))
+        self.assertIsNone(issue["decision"])
+        self.assertEqual([s["evidence"] for s in issue["sources"]], ["planner.py:15", "log:4"])
+        with patch("workbench.state._write_snapshot", wraps=state._write_snapshot) as write:
+            saved = self.record(*records)
+            write.assert_called_once()
+        self.assertEqual(saved["findings"], [issue])
+        self.assertEqual(saved["recorded"], ["map", "sample"])
+        self.assertEqual(saved["state"]["revision"], 6)
+        self.assertNotIn("Synthetic example", self.path.read_text(encoding="utf-8"))
+        with self.assertRaises(ValueError):
+            self.project.handle("preview-reviews", dict(self.options, records=records))
+
+    def test_bad_assessment_cannot_commit_any_completions(self):
+        good = dict(title="Missing test", citation=1, impact="high", signal="confirmed")
+        for invalid in (
+            None,
+            [],
+            {},
+            dict(good, task="map"),
+            dict(good, verdict="now"),
+            dict(good, citation=True),
+            dict(good, citation=3),
+            dict(good, title="x\ny"),
+            dict(good, signal="now"),
+            dict(good, impact="critical"),
+        ):
+            rows = [dict(self.first, finding=good), dict(self.second, finding=invalid)]
+            for op in ("preview-reviews", "record-reviews"):
+                with self.subTest(op=op, invalid=invalid), self.assertRaises(ValueError):
+                    self.project.handle(op, dict(self.options, records=rows))
+                self.assertFalse(self.path.exists())
+
+    def test_new_source_warns_before_retiring_decision_and_resumes_the_same_receipt(self):
+        claim = dict(title="Retry", citation=1, impact="high", signal="confirmed")
+        self.record(dict(self.first, finding=claim))
+        self.project.handle(
+            "decide",
+            dict(
+                self.options,
+                revision=3,
+                fields=dict(finding="F3", verdict="now", reason="Trace A"),
+            ),
+        )
+        before = self.path.read_bytes()
+        record = dict(self.second, finding=dict(claim, signal="refuted"))
+        opts = dict(self.options, records=[record], revision=4)
+        (row,) = self.project.handle("preview-reviews", opts)["findings"]
+        self.assertEqual(row["previous_decision"]["reason"], "Trace A")
+        self.assertEqual(row["basis"], "conflict")
+        self.assertIsNone(row["decision"])
+        self.assertEqual(before, self.path.read_bytes())
+        saved = self.record(record, revision=4)
+        self.assertEqual(saved["recorded"], ["map", "sample"])
+        self.assertIsNone(saved["findings"][0]["decision"])
+        self.assertEqual(saved["state"]["history"][3]["note"], "Trace A")
+
     def test_same_receipt_can_continue_after_restart_without_storing_answers(self):
         view = self.project.handle("review", dict(self.options, details=True))
         first = self.record(self.second, receipt_key=view["receipt_key"])

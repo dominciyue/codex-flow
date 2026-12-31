@@ -240,6 +240,11 @@ def parser():
     )
     record.add_argument("--language", "--lang", choices=("en", "zh"))
     record.add_argument(
+        "--triage",
+        action="store_true",
+        help="Optionally assess one issue per review and preview merged suggestions before saving",
+    )
+    record.add_argument(
         "--handoff",
         type=Path,
         metavar="NEW.html",
@@ -607,7 +612,16 @@ def main(argv=None):
             from .record import collect
 
             return collect(
-                a.plan, path, plan, s, display, a.file, a.language, a.handoff, root=a.root
+                a.plan,
+                path,
+                plan,
+                s,
+                display,
+                a.file,
+                a.language,
+                a.handoff,
+                root=a.root,
+                triage=a.triage,
             )
         elif a.cmd in ("graph", "report"):
             if a.cmd == "graph":
