@@ -290,13 +290,15 @@ li + li { margin-top:4px }
 .skill-client { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px }
 .skill-client select { color:var(--ink); background:var(--paper); border:1px solid var(--edge); border-radius:5px; padding:6px; font-family:inherit }
 #skill .text-link,#trial .text-link { color:var(--accent) }
-.trial-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr)); gap:16px; align-items:end }
+.trial-fields { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr)); gap:16px; align-items:end }
 .trial-fields label { font-size:13px; font-weight:650; min-width:0 }
 .trial-fields select { display:block; margin-top:8px; width:100%; min-height:42px; padding:4px 8px; color:var(--ink); background:var(--paper); border:1px solid var(--edge); border-radius:6px; font-size:14px; font-family:inherit }
 #trial-privacy { margin-block:16px; font-size:14px }
 #trial-summary { width:100%; font:14px/1.65 var(--mono); overflow-wrap:anywhere }
 #trial-summary:empty { display:none }
 #trial :disabled { opacity:.55; cursor:default }
+#project-feedback { color:var(--accent) }
+.walk-panel .case-feedback { margin:14px 0 0; font:inherit; font-size:14px; color:var(--walk-accent); text-decoration:underline; text-underline-offset:3px }
 summary { list-style:none; display:flex; align-items:center; justify-content:space-between; gap:12px }
 summary::-webkit-details-marker { display:none }
 summary::after { content:"+"; color:var(--subtle); font:18px var(--mono) }
@@ -704,6 +706,7 @@ codex-flow brief --batch --plan flow-demo.json</code><button class="secondary" i
       <div class="install-links">
         <a class="text-link" href="https://github.com/dominciyue/codex-flow/blob/v1.22.0/docs/skill.md">Setup for Codex, Claude Code and Cursor ↗</a>
         <a class="text-link" href="https://github.com/dominciyue/codex-flow/blob/main/README.md">Read the guide <svg class="icon"><use href="#external"/></svg></a>
+          <a class="text-link" id="project-feedback" href="#trial">Share a result or report a blocker ↓</a>
       </div>
     </div>
     <div class="terminal">
@@ -736,21 +739,26 @@ codex-flow</code></div>
       <div class="terminal-bottom"><span id="skill-cost">Git · Uses agent credits</span><span id="cli-cost" hidden>Python 3.11+ · MIT</span><a href="https://github.com/dominciyue/codex-flow/releases/tag/v1.22.0">v1.22.0 ↗</a></div>
     </div>
   </section>
-  <section id="trial" class="split">
+  <section id="trial" class="split" aria-labelledby="trial-title">
     <div>
-      <h2>What did you decide?</h2>
-      <p>Tell us how the first review went, including where you got stuck. Count setup time. Check the summary, then paste it into the public discussion if you want to share it.</p>
-      <a class="text-link" href="https://github.com/dominciyue/codex-flow/blob/v1.22.0/docs/click-review.md">Why Click lets a line exceed its width ↗</a>
+      <h2 id="trial-title">Would you act on the first finding?</h2>
+      <p>We’re looking for 3–5 developers to try one change they can share with their agent. Check one finding against the code, a test or a requirement. Count from setup to your first decision. If you stopped earlier, tell us where.</p>
+      <div class="install-links">
+        <a class="text-link" href="#install">Try your own change ↑</a>
+        <a class="text-link" href="#case">Practice with a public example ↑</a>
+        <a class="text-link" href="https://github.com/dominciyue/codex-flow/blob/v1.22.0/docs/click-review.md">Why Click lets a line exceed its width ↗</a>
+      </div>
     </div>
     <div>
       <div class="trial-fields">
         <label>What did you try?<select autocomplete="off" id="trial-host"></select></label>
         <label>What happened?<select autocomplete="off" id="trial-outcome"></select></label>
-        <label>Time to a useful decision<select autocomplete="off" id="trial-time"></select></label>
+        <label hidden><span id="trial-detail-label">What did you check?</span><select autocomplete="off" id="trial-detail"></select></label>
+        <label><span id="trial-time-label">Time to a useful decision</span><select autocomplete="off" id="trial-time"></select></label>
       </div>
-      <p id="trial-privacy">Only your choices go into the summary. Nothing is sent automatically. Leave private details out of your reply.</p>
+      <p id="trial-privacy">Review your summary, then paste it into the public GitHub discussion if you choose. Nothing is submitted here. Omit names, paths, code, logs and prompts.</p>
       <div class="snippet">
-        <output id="trial-summary" for="trial-host trial-outcome trial-time"></output>
+        <output id="trial-summary" for="trial-host trial-outcome trial-detail trial-time" aria-live="polite"></output>
         <button class="secondary" id="copy-trial" disabled>Copy summary</button>
         <a id="trial-reply" class="text-link" href="https://github.com/dominciyue/codex-flow/discussions/3" target="_blank" rel="noopener noreferrer">Reply on GitHub ↗</a>
       </div>
@@ -876,8 +884,8 @@ window.FlowWalkthrough = (() => {
     function result(reopened, verdict) {
       const state = verdict === "verify" ? (reopened ? data.verifyReopened : data.verify)
         : (reopened ? data.reopened : data.accepted);
-      const title = node("h3", reopened ? t("2/4 complete · Recheck required", "已完成 2/4 · 需要复核")
-        : t("4/4 complete · Example handoff", "已完成 4/4 · 示例交接"));
+      const title = node("h3", reopened ? t("Practice · 2/4 reviews current", "演练 · 仍有效的审查 2/4")
+        : t("Practice · 4/4 reviews recorded", "演练 · 已记录审查 4/4"));
       title.tabIndex = -1;
       const conclusion = node("p", reopened
         ? t("The summary depends on the implementation. Tests and release notes keep their evidence.",
@@ -920,6 +928,12 @@ window.FlowWalkthrough = (() => {
       panel.replaceChildren(title, conclusion, rows, decision);
       if (state.brief) panel.append(briefPanel(state.brief));
       panel.append(actions);
+      if (next?.feedback) {
+        const report = button("case-feedback", t("Share feedback on this exercise", "反馈这次演练体验"),
+          () => next.feedback(reopened ? "reopen" : verdict));
+        report.className = "case-feedback";
+        panel.append(report);
+      }
       title.focus();
     }
     question(false);
@@ -1191,10 +1205,13 @@ window.FlowWalkthrough = (() => {
     ["claude", "Project · Claude Code", "项目 · Claude Code"],
     ["cursor", "Project · Cursor", "项目 · Cursor"],
     ["cli", "Project · CLI", "项目 · CLI"],
+    ["board", "Project · Local board", "项目 · 本地看板"],
   ]);
   const outcome = choices("outcome", [
     ["narrow", "Narrowed the claim", "收窄交接结论"],
-    ["reopen", "Rechecked a decision", "重开后重新判断"],
+    ["skip", "Kept the restriction", "选择保留限制"],
+    ["recheck", "Asked for a recheck", "选择继续验证"],
+    ["reopen", "Reopened the review", "重开了审查"],
     ["fix", "Made a fix", "采纳建议并修复"],
     ["keep", "Kept the code", "决定保留原有代码"],
     ["verify", "Chose a next check", "明确下一步验证"],
@@ -1202,6 +1219,55 @@ window.FlowWalkthrough = (() => {
     ["stuck", "Setup failed", "安装或启用失败"],
     ["none", "No useful decision", "没有得到有用结论"],
   ]);
+  const details = {
+    evidence: [
+      ["code", "Code or diff", "代码或改动对比"],
+      ["test", "Test or reproduction", "测试或实际复现"],
+      ["requirement", "Requirement or docs", "需求或文档"],
+      ["reply", "Only the agent’s reply", "只看了代理回答"],
+      ["unknown", "Nothing yet", "尚未核对"],
+    ],
+    setup: [
+      ["download", "Download", "下载"],
+      ["install", "Installation", "安装"],
+      ["activate", "Finding the skill", "找不到 Skill"],
+      ["launch", "Starting the CLI or board", "启动命令行或看板"],
+      ["other", "Other setup step", "其他准备步骤"],
+    ],
+    review: [
+      ["scope", "Choosing changes", "选择改动范围"],
+      ["brief", "Getting a brief", "获取简报"],
+      ["reply", "Getting an answer", "获取审查回答"],
+      ["evidence", "Checking evidence", "核对证据"],
+      ["decision", "Deciding what to fix", "决定是否修改"],
+      ["handoff", "Saving a handoff", "保存交接记录"],
+      ["other", "Another review step", "其他审查步骤"],
+    ],
+    practice: [
+      ["claim", "Understanding the claim", "理解结论"],
+      ["evidence", "Reading the evidence", "核对案例证据"],
+      ["choice", "Choosing an action", "选择处理方式"],
+      ["brief", "Finding the recheck brief", "找到复核简报"],
+      ["reopen", "Understanding reopen", "理解重开后的变化"],
+      ["other", "Another practice step", "其他演练步骤"],
+    ],
+  };
+  const detail = el("trial-detail");
+  const detailLabel = el("trial-detail-label");
+  const timeLabel = el("trial-time-label");
+  const evidenceLabel = detailLabel.textContent;
+  const projectTiming = timeLabel.textContent;
+  const practiceOutcomes = new Set(["narrow", "skip", "recheck", "reopen"]);
+  function askDetail(kind) {
+    if (detail.dataset.kind === kind) return;
+    detail.dataset.kind = kind;
+    detail.disabled = detail.parentElement.hidden = !kind;
+    detail.replaceChildren();
+    if (kind) {
+      detailLabel.textContent = kind === "evidence" ? evidenceLabel : t("Where did you stop?", "卡在哪一步？");
+      choices("detail", details[kind]);
+    }
+  }
   const elapsed = choices("time", [
     ["fast", "Under 1 min", "不到 1 分钟"],
     ["mid", "1–5 min", "1 至 5 分钟"],
@@ -1212,21 +1278,40 @@ window.FlowWalkthrough = (() => {
     const practice = host.value === "practice";
     outcome.disabled = !host.value;
     for (const item of outcome.options) {
-      const example = ["narrow", "reopen"].includes(item.value);
+      const example = practiceOutcomes.has(item.value);
       item.hidden = item.disabled = !!item.value && item.value !== "none" && example !== practice;
     }
     if (outcome.selectedOptions[0]?.disabled) outcome.value = "";
-    elapsed.disabled = ["stuck", "none"].includes(outcome.value);
+    const blocked = ["stuck", "none"].includes(outcome.value);
+    const kind = !outcome.value ? "" : outcome.value === "stuck" ? "setup"
+      : blocked ? (practice ? "practice" : "review") : practice ? "" : "evidence";
+    askDetail(kind);
+    timeLabel.textContent = practice ? t("Time spent on the example", "演练用时") : projectTiming;
+    elapsed.parentElement.hidden = blocked;
+    elapsed.disabled = blocked || !outcome.value;
     if (elapsed.disabled) elapsed.value = "";
-    const fields = elapsed.disabled ? [host, outcome] : [host, outcome, elapsed];
-    const ready = fields.every(field => field.value);
+    const fields = [host, outcome];
+    if (kind) fields.push(detail);
+    if (!elapsed.disabled) fields.push(elapsed);
+    const ready = fields.every(field => field.value && !field.selectedOptions[0]?.disabled);
     el("trial-summary").textContent = ready
       ? fields.map(field => field.selectedOptions[0].text).join(" / ") : "";
     el("copy-trial").disabled = !ready;
   }
-  host.onchange = () => {
-    outcome.value = elapsed.value = "";
+  function setTrial(client, result = "") {
+    host.value = client;
+    outcome.value = result;
+    detail.value = elapsed.value = "";
     previewTrial();
+  }
+  host.onchange = () => setTrial(host.value);
+  outcome.onchange = () => {
+    detail.value = elapsed.value = "";
+    previewTrial();
+  };
+  el("project-feedback").onclick = () => {
+    const client = el("skill").hidden ? "" : el("skill-client").value;
+    if (!outcome.value || host.value === "practice") setTrial(client);
   };
   previewTrial();
   copy("copy-trial", () => el("trial-summary").textContent);
@@ -1238,6 +1323,11 @@ window.FlowWalkthrough = (() => {
     t("en", "zh"), example.dataset.repo, {
       label: t("Try your repo →", "换成我的项目 →"),
       run: () => { location.hash = "install"; },
+      feedback: verdict => {
+        setTrial("practice", verdict === "verify" ? "recheck" : verdict);
+        location.hash = "trial";
+        elapsed.focus({preventScroll:true});
+      },
     });
   render();
   new ResizeObserver(drawEdges).observe(el("canvas"));
