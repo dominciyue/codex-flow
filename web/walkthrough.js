@@ -101,8 +101,8 @@ window.FlowWalkthrough = (() => {
     function result(reopened, verdict) {
       const state = verdict === "verify" ? (reopened ? data.verifyReopened : data.verify)
         : (reopened ? data.reopened : data.accepted);
-      const title = node("h3", reopened ? t("2/4 complete · Recheck required", "已完成 2/4 · 需要复核")
-        : t("4/4 complete · Example handoff", "已完成 4/4 · 示例交接"));
+      const title = node("h3", reopened ? t("Practice · 2/4 reviews current", "演练 · 仍有效的审查 2/4")
+        : t("Practice · 4/4 reviews recorded", "演练 · 已记录审查 4/4"));
       title.tabIndex = -1;
       const conclusion = node("p", reopened
         ? t("The summary depends on the implementation. Tests and release notes keep their evidence.",
@@ -145,6 +145,12 @@ window.FlowWalkthrough = (() => {
       panel.replaceChildren(title, conclusion, rows, decision);
       if (state.brief) panel.append(briefPanel(state.brief));
       panel.append(actions);
+      if (next?.feedback) {
+        const report = button("case-feedback", t("Share feedback on this exercise", "反馈这次演练体验"),
+          () => next.feedback(reopened ? "reopen" : verdict));
+        report.className = "case-feedback";
+        panel.append(report);
+      }
       title.focus();
     }
     question(false);

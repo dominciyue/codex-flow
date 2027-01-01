@@ -114,6 +114,13 @@ class DemoSiteTests(unittest.TestCase):
                 self.assertIn(f"/blob/v{__version__}/docs/click-review.md", html)
                 self.assertIn('id="skill-prompt">$codex-flow ', html)
                 self.assertIn('id="copy-trial" disabled', html)
+                self.assertIn('id="trial-detail"', html)
+                self.assertIn('id="project-feedback" href="#trial"', html)
+                self.assertIn(
+                    'id="trial-summary" for="trial-host trial-outcome trial-detail trial-time"',
+                    html,
+                )
+                self.assertNotIn("/discussions/3?", html)
                 self.assertNotIn("<form", html)
                 suffix = " --lang zh" if filename.startswith("zh/") else ""
                 self.assertIn(f"<code>codex-flow brief --changed{suffix}</code>", html)

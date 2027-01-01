@@ -20,7 +20,9 @@ Python 3.11 及以上 · 零第三方运行时依赖 · 中英文界面 · MIT �
 
 > $codex-flow 请并行审查当前改动。哪些问题值得在合并前修复？列出依据，保持文件不变。
 
-[为什么 Click 的一行超宽却无需修复？](docs/click-review.md#中文复现) · [反馈首次审查结果或安装问题](https://dominciyue.github.io/codex-flow/zh/#trial)
+**招募 3–5 位开发者试用 v1.22。** 挑一次实际改动，用代码或测试核对一条建议。[告诉我们你的决定或卡住的步骤](https://dominciyue.github.io/codex-flow/zh/#trial)。一句话就够，公开回复请隐去项目细节。
+
+[为什么 Click 的一行超宽却无需修复？](docs/click-review.md#中文复现)
 
 ## 先审查手头的改动
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Include changed HTML and HTM pages in `brief --changed` and `init --changed`. [Check the selected paths](playbooks/changes.md) for custom exports. Common handoff and report names are skipped.
+- [Share a first review](https://dominciyue.github.io/codex-flow/#trial) from the website. The feedback summary distinguishes practice from project reviews and asks what you checked or where you stopped. Preview the text locally before deciding whether to post it.
+
 ## 1.22.0
 
 - Turn a **Verify first** finding into a [read-only recheck brief](docs/findings.md#recheck-one-finding). Open it from the handoff or run `codex-flow findings F3 --brief` with a current ID. After triage, the terminal suggests a command pinned to the saved revision.

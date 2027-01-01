@@ -73,6 +73,17 @@ async (home) => {
       await page.locator("#case-correct").click();
       const reason = await page.locator("#case-verify span").textContent();
       await page.locator("#case-verify").click();
+      const trialCopy = page.locator("#copy-trial");
+      const host = page.locator("#trial-host");
+      const outcome = page.locator("#trial-outcome");
+      const detail = page.locator("#trial-detail");
+      const time = page.locator("#trial-time");
+      check(await trialCopy.isDisabled() && !await host.inputValue(), "A click alone cannot submit a trial");
+      await page.locator("#case-feedback").click();
+      check(page.url().endsWith("#trial") && await host.inputValue() === "practice" &&
+        await outcome.inputValue() === "recheck" && await trialCopy.isDisabled(), "Lost the practice decision");
+      await time.selectOption("unknown");
+      check(await trialCopy.isEnabled() && await detail.isHidden(), "Unexpected project questions in practice");
       check((await exportCase("review-complete.html", "4/4")).includes(reason), "Wrong reviewer decision in export");
       await page.locator(".walk-brief summary").click();
       await page.locator("#case-copy").click();
@@ -82,6 +93,8 @@ async (home) => {
       await page.locator("#case-change").click();
       await page.locator("#case-skip").click();
       check(!await page.locator(".walk-brief").count(), "Recheck survived a no-change decision");
+      await page.locator("#case-feedback").click();
+      check(await outcome.inputValue() === "skip" && !await time.inputValue(), "Changed decision retained old answers");
       await page.locator("#case-change").click();
       await page.locator("#case-verify").click();
       await page.locator("#reopen").click();
@@ -89,6 +102,8 @@ async (home) => {
       check(!revised.includes(reason) && !revised.includes("__main__.py") && revised.includes("test_first_run.py"),
         "Reopened task left stale evidence in the recheck brief");
       check((await exportCase("review-reopened.html", "2/4")).includes(reason), "Decision history lost on reopen");
+      await page.locator("#case-feedback").click();
+      check(await outcome.inputValue() === "reopen", "Reopen must not count as a real review");
       await page.locator("#case-next").click();
       check(page.url().endsWith("#install"),"Missing route to local use");
       check(await page.locator("#download-skill").isVisible(), "Missing standalone skill");
@@ -104,16 +119,28 @@ async (home) => {
           (id === "codex" ? "$" : "/") + "codex-flow "), "Wrong invocation for " + id);
         await fits();
       }
-      const trialCopy = page.locator("#copy-trial");
-      const host = page.locator("#trial-host");
-      const outcome = page.locator("#trial-outcome");
-      const time = page.locator("#trial-time");
-      check(await trialCopy.isDisabled(), "Unanswered trial");
-      await host.selectOption("codex");
+      await page.locator("#project-feedback").click();
+      check(await host.inputValue() === "codex" && !await outcome.inputValue() &&
+        await trialCopy.isDisabled(), "Project inherited a practice result");
       await outcome.selectOption("stuck");
-      check(await time.isDisabled() && await trialCopy.isEnabled(), "Failed setup needs no timing");
+      check(await trialCopy.isDisabled() && await time.isHidden(), "Missing setup step");
+      await detail.selectOption("activate");
+      check(await trialCopy.isEnabled(), "Failed setup needs no timing");
+      await outcome.selectOption("verify");
+      check(!await detail.inputValue() && await trialCopy.isDisabled(), "Setup step leaked into project evidence");
+      await detail.selectOption("test");
+      await time.selectOption("mid");
+      await trialCopy.click();
+      const projectSummary = lang ? "项目 · Codex / 明确下一步验证 / 测试或实际复现 / 1 至 5 分钟"
+        : "Project · Codex / Chose a next check / Test or reproduction / 1–5 min";
+      check(await page.evaluate(() => navigator.clipboard.readText()) === projectSummary, "Wrong project trial summary");
+      await fits();
+      await outcome.selectOption("none");
+      await detail.selectOption("evidence");
+      check(await time.isDisabled() && await trialCopy.isEnabled(), "Missing review blocker");
       await host.selectOption("practice");
-      check(await trialCopy.isDisabled() && await time.isEnabled(), "Browser cannot fail setup");
+      check(await trialCopy.isDisabled() && await detail.isHidden() &&
+        await outcome.locator('[value="stuck"]').isDisabled(), "Browser cannot fail setup");
       await outcome.selectOption("narrow");
       await time.selectOption("fast");
       await trialCopy.click();
@@ -125,6 +152,8 @@ async (home) => {
       await fits();
       await outcome.selectOption("none");
       check(await time.isDisabled() && !await time.inputValue(), "Clear obsolete timing");
+      await detail.selectOption("claim");
+      check(await trialCopy.isEnabled(), "Practice blocker should not require timing");
       await page.locator('.actions a[href="#workflow"]').click();
       check(page.url() === root + lang + "#workflow","Planner should open inline");
       await page.locator(".task").nth(3).click();

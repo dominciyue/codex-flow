@@ -262,10 +262,13 @@
     ["claude", "Project · Claude Code", "项目 · Claude Code"],
     ["cursor", "Project · Cursor", "项目 · Cursor"],
     ["cli", "Project · CLI", "项目 · CLI"],
+    ["board", "Project · Local board", "项目 · 本地看板"],
   ]);
   const outcome = choices("outcome", [
     ["narrow", "Narrowed the claim", "收窄交接结论"],
-    ["reopen", "Rechecked a decision", "重开后重新判断"],
+    ["skip", "Kept the restriction", "选择保留限制"],
+    ["recheck", "Asked for a recheck", "选择继续验证"],
+    ["reopen", "Reopened the review", "重开了审查"],
     ["fix", "Made a fix", "采纳建议并修复"],
     ["keep", "Kept the code", "决定保留原有代码"],
     ["verify", "Chose a next check", "明确下一步验证"],
@@ -273,6 +276,55 @@
     ["stuck", "Setup failed", "安装或启用失败"],
     ["none", "No useful decision", "没有得到有用结论"],
   ]);
+  const details = {
+    evidence: [
+      ["code", "Code or diff", "代码或改动对比"],
+      ["test", "Test or reproduction", "测试或实际复现"],
+      ["requirement", "Requirement or docs", "需求或文档"],
+      ["reply", "Only the agent’s reply", "只看了代理回答"],
+      ["unknown", "Nothing yet", "尚未核对"],
+    ],
+    setup: [
+      ["download", "Download", "下载"],
+      ["install", "Installation", "安装"],
+      ["activate", "Finding the skill", "找不到 Skill"],
+      ["launch", "Starting the CLI or board", "启动命令行或看板"],
+      ["other", "Other setup step", "其他准备步骤"],
+    ],
+    review: [
+      ["scope", "Choosing changes", "选择改动范围"],
+      ["brief", "Getting a brief", "获取简报"],
+      ["reply", "Getting an answer", "获取审查回答"],
+      ["evidence", "Checking evidence", "核对证据"],
+      ["decision", "Deciding what to fix", "决定是否修改"],
+      ["handoff", "Saving a handoff", "保存交接记录"],
+      ["other", "Another review step", "其他审查步骤"],
+    ],
+    practice: [
+      ["claim", "Understanding the claim", "理解结论"],
+      ["evidence", "Reading the evidence", "核对案例证据"],
+      ["choice", "Choosing an action", "选择处理方式"],
+      ["brief", "Finding the recheck brief", "找到复核简报"],
+      ["reopen", "Understanding reopen", "理解重开后的变化"],
+      ["other", "Another practice step", "其他演练步骤"],
+    ],
+  };
+  const detail = el("trial-detail");
+  const detailLabel = el("trial-detail-label");
+  const timeLabel = el("trial-time-label");
+  const evidenceLabel = detailLabel.textContent;
+  const projectTiming = timeLabel.textContent;
+  const practiceOutcomes = new Set(["narrow", "skip", "recheck", "reopen"]);
+  function askDetail(kind) {
+    if (detail.dataset.kind === kind) return;
+    detail.dataset.kind = kind;
+    detail.disabled = detail.parentElement.hidden = !kind;
+    detail.replaceChildren();
+    if (kind) {
+      detailLabel.textContent = kind === "evidence" ? evidenceLabel : t("Where did you stop?", "卡在哪一步？");
+      choices("detail", details[kind]);
+    }
+  }
   const elapsed = choices("time", [
     ["fast", "Under 1 min", "不到 1 分钟"],
     ["mid", "1–5 min", "1 至 5 分钟"],
@@ -283,21 +335,40 @@
     const practice = host.value === "practice";
     outcome.disabled = !host.value;
     for (const item of outcome.options) {
-      const example = ["narrow", "reopen"].includes(item.value);
+      const example = practiceOutcomes.has(item.value);
       item.hidden = item.disabled = !!item.value && item.value !== "none" && example !== practice;
     }
     if (outcome.selectedOptions[0]?.disabled) outcome.value = "";
-    elapsed.disabled = ["stuck", "none"].includes(outcome.value);
+    const blocked = ["stuck", "none"].includes(outcome.value);
+    const kind = !outcome.value ? "" : outcome.value === "stuck" ? "setup"
+      : blocked ? (practice ? "practice" : "review") : practice ? "" : "evidence";
+    askDetail(kind);
+    timeLabel.textContent = practice ? t("Time spent on the example", "演练用时") : projectTiming;
+    elapsed.parentElement.hidden = blocked;
+    elapsed.disabled = blocked || !outcome.value;
     if (elapsed.disabled) elapsed.value = "";
-    const fields = elapsed.disabled ? [host, outcome] : [host, outcome, elapsed];
-    const ready = fields.every(field => field.value);
+    const fields = [host, outcome];
+    if (kind) fields.push(detail);
+    if (!elapsed.disabled) fields.push(elapsed);
+    const ready = fields.every(field => field.value && !field.selectedOptions[0]?.disabled);
     el("trial-summary").textContent = ready
       ? fields.map(field => field.selectedOptions[0].text).join(" / ") : "";
     el("copy-trial").disabled = !ready;
   }
-  host.onchange = () => {
-    outcome.value = elapsed.value = "";
+  function setTrial(client, result = "") {
+    host.value = client;
+    outcome.value = result;
+    detail.value = elapsed.value = "";
     previewTrial();
+  }
+  host.onchange = () => setTrial(host.value);
+  outcome.onchange = () => {
+    detail.value = elapsed.value = "";
+    previewTrial();
+  };
+  el("project-feedback").onclick = () => {
+    const client = el("skill").hidden ? "" : el("skill-client").value;
+    if (!outcome.value || host.value === "practice") setTrial(client);
   };
   previewTrial();
   copy("copy-trial", () => el("trial-summary").textContent);
@@ -309,6 +380,11 @@
     t("en", "zh"), example.dataset.repo, {
       label: t("Try your repo →", "换成我的项目 →"),
       run: () => { location.hash = "install"; },
+      feedback: verdict => {
+        setTrial("practice", verdict === "verify" ? "recheck" : verdict);
+        location.hash = "trial";
+        elapsed.focus({preventScroll:true});
+      },
     });
   render();
   new ResizeObserver(drawEdges).observe(el("canvas"));

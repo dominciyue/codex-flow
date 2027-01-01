@@ -11,7 +11,9 @@ sharing them. No excerpts or diffs are included.
 Git status supplies staged, unstaged and untracked names. Reviewers see
 the current working files, which can differ from the index. A renamed
 file can be reviewed at its new path. Changed-file reviews also pick up
-CSS, Sass, SCSS, Less and JSON files such as translation catalogs.
+HTML and HTM pages, CSS, Sass, SCSS, Less and JSON files such as translation
+catalogs. Common HTML report and handoff names are excluded. A custom export
+name can still look like a source page.
 Deleted files, hidden paths, links, common generated files, lockfiles,
 likely secrets and unsupported file types are skipped. These filters use
 names only. Inspect the selected paths before handing them to a reviewer.
@@ -43,7 +45,7 @@ brief in the first wave.
 
 在可信的 Git 仓库根目录运行 `codex-flow brief --changed --lang zh`，即可按改动生成只读简报。它不读取旧计划、不写入进度，也不调用模型。分享前请检查路径。简报不含源码和差异片段。
 
-范围包括已暂存、未暂存和未跟踪的文件，也涵盖 CSS、Sass、SCSS、Less 以及翻译文案等 JSON 改动。审查者看到的是工作区当前版本，可能与暂存区不同。已删除的文件、隐藏项、链接、常见生成文件和锁文件、疑似敏感或不支持的文件会跳过。敏感信息只按路径名筛查，请在分发前核对。
+范围包括已暂存、未暂存和未跟踪的文件，也涵盖 HTML、HTM、CSS、Sass、SCSS、Less 以及翻译文案等 JSON 改动。审查者看到的是工作区当前版本，可能与暂存区不同。已删除的文件、隐藏项、链接、常见生成文件和锁文件、疑似敏感或不支持的文件会跳过。常见的交接页和测试报告按路径名排除，自定义文件名的导出页仍有可能入选，请在分发前核对。
 
 每项最多选 24 个文件，最多分为 4 个源码区域，另有测试、文档与配置。改名前后的路径分别计数，根目录的 `.workbench/` 不计入。若提示只覆盖部分路径，请对照 `git status` 核查。没有可审查的改动时退出码为 2。
 

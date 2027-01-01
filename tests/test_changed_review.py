@@ -135,6 +135,42 @@ class ChangedReviewTests(unittest.TestCase):
         self.assertEqual(index.read_bytes(), before)
         self.assertFalse(self.flow.exists())
 
+    def test_changed_web_pages_exclude_local_reports_and_session_outputs(self):
+        self.put("site/index.html", "original")
+        self.git("add", "site/index.html")
+        self.git("-c", "commit.gpgsign=false", "commit", "-qm", "website")
+        pages = ["site/index.html", "templates/item.htm", "web/help.HTML"]
+        omitted = [
+            "handoff.zh-CN.html",
+            "review-reopened.html",
+            "trial.html",
+            "example/replay.html",
+            "demo.zh-CN.html",
+            "receipt.htm",
+            "trace-77.html",
+            "schedule.en.html",
+            "playwright-report/index.html",
+            "exports/plan.htm",
+            "coverage/index.html",
+            "reports/last.html",
+            "sessions/view.html",
+            "auth/index.html",
+            "dist/index.html",
+            "pages/view.generated.html",
+        ]
+        for name in pages + omitted:
+            self.put(name)
+        self.git("add", "templates/item.htm", "handoff.zh-CN.html")
+        before = (self.root / ".git/index").read_bytes()
+        packet = json.loads(self.cli("brief", "--changed", "--json"))
+        plan = json.loads(self.cli("init", "--preview", "--changed"))
+        self.assertCountEqual([f for b in packet["briefs"] for f in b["reads"]], pages)
+        self.assertCountEqual([f for t in plan["tasks"] for f in t["reads"]], pages)
+        self.assertEqual(packet["coverage"], dict(included=3, total=len(pages + omitted)))
+        self.assertNotIn("DO_NOT_INCLUDE_FILE_CONTENT", str(packet))
+        self.assertEqual(before, (self.root / ".git/index").read_bytes())
+        self.assertFalse(self.flow.exists())
+
     def test_mixed_style_and_json_edits_include_only_current_paths(self):
         tracked = ["web/base.css", "locale/en.json", "locale/old.json", "web/old.scss"]
         for name in tracked:

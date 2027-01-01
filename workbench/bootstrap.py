@@ -29,14 +29,20 @@ _SOURCE = set(
     hpp hh cs rb php swift kt kts scala dart lua ex exs fs clj erl hs sh
 """.split()
 )
-_WEB_SOURCE = {".css", ".scss", ".sass", ".less"}
+_MARKUP = {".html", ".htm"}
+_WEB_SOURCE = {".css", ".scss", ".sass", ".less"} | _MARKUP
 _GENERATED = re.compile(r"\.(min|bundle|generated|gen|g|pb|d)\.")
-_LOCAL_JSON = re.compile(
+_LOCAL_DATA = re.compile(
     r"(^|[-._ /])(lock|state|receipts?|sessions?|cookies?|review|replies|reply|"
     r"answers?|login|accounts?|oauth2|keyring|kubeconfig|keystore)([-._ /]|$)"
 )
 _OUTPUT_JSON = re.compile(
     r"(?:outputs?|reports?|results?|test-results?|coverage(?:-final|-summary)?)\.json"
+)
+_OUTPUT_HTML = re.compile(
+    r"(^|[-._ /])(handoffs?|reports?|results?|coverage|exports?|outputs?|traces?|"
+    r"schedules?|playwright-report|allure-report|testng-results)([-._ /]|$)"
+    r"|(^|/)(trial|replay|demo\.(en|zh-cn))\.html$"
 )
 _CONFIG = set(
     """
@@ -152,11 +158,15 @@ def _category(path: Path, *, changed: bool = False) -> str | None:
         return "config"
     if _GENERATED.search(name):
         return None
-    if changed and suffix == ".json":
-        # Skip common lockfiles, session data and review outputs at any depth.
-        if _LOCAL_JSON.search(path.as_posix().casefold()) or _OUTPUT_JSON.fullmatch(name):
+    if changed and (suffix == ".json" or suffix in _MARKUP):
+        # A changed page may be an exported handoff or a test report.
+        relative = path.as_posix().casefold()
+        if _LOCAL_DATA.search(relative):
             return None
-        return "config"
+        if suffix == ".json":
+            return None if _OUTPUT_JSON.fullmatch(name) else "config"
+        if _OUTPUT_HTML.search(relative):
+            return None
     if suffix[1:] not in _SOURCE and not (changed and suffix in _WEB_SOURCE):
         return None
     if re.fullmatch(r"(vite|webpack|jest|vitest|eslint|rollup|playwright)\.config\.\w+", name):

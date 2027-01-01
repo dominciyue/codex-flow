@@ -132,6 +132,7 @@ codex-flow brief --batch --plan flow-demo.json</code><button class="secondary" i
       <div class="install-links">
         <a class="text-link" href="$repo/blob/v$version/docs/skill.md$skillAnchor">$skillGuide ↗</a>
         <a class="text-link" href="$repo/blob/main/$readme">$guide <svg class="icon"><use href="#external"/></svg></a>
+          <a class="text-link" id="project-feedback" href="#trial">$trialReport ↓</a>
       </div>
     </div>
     <div class="terminal">
@@ -164,21 +165,26 @@ codex-flow</code></div>
       <div class="terminal-bottom"><span id="skill-cost">$skillCost</span><span id="cli-cost" hidden>Python 3.11+ · MIT</span><a href="$repo/releases/tag/v$version">v$version ↗</a></div>
     </div>
   </section>
-  <section id="trial" class="split">
+  <section id="trial" class="split" aria-labelledby="trial-title">
     <div>
-      <h2>$trialTitle</h2>
+      <h2 id="trial-title">$trialTitle</h2>
       <p>$trialIntro</p>
-      <a class="text-link" href="$repo/blob/v$version/docs/click-review.md$caseAnchor">$clickReview ↗</a>
+      <div class="install-links">
+        <a class="text-link" href="#install">$trialStart ↑</a>
+        <a class="text-link" href="#case">$trialPractice ↑</a>
+        <a class="text-link" href="$repo/blob/v$version/docs/click-review.md$caseAnchor">$clickReview ↗</a>
+      </div>
     </div>
     <div>
       <div class="trial-fields">
         <label>$trialHost<select autocomplete="off" id="trial-host"></select></label>
         <label>$trialOutcome<select autocomplete="off" id="trial-outcome"></select></label>
-        <label>$trialTime<select autocomplete="off" id="trial-time"></select></label>
+        <label hidden><span id="trial-detail-label">$trialDetails</span><select autocomplete="off" id="trial-detail"></select></label>
+        <label><span id="trial-time-label">$trialTime</span><select autocomplete="off" id="trial-time"></select></label>
       </div>
       <p id="trial-privacy">$trialPrivacy</p>
       <div class="snippet">
-        <output id="trial-summary" for="trial-host trial-outcome trial-time"></output>
+        <output id="trial-summary" for="trial-host trial-outcome trial-detail trial-time" aria-live="polite"></output>
         <button class="secondary" id="copy-trial" disabled>$trialCopy</button>
         <a id="trial-reply" class="text-link" href="$repo/discussions/3" target="_blank" rel="noopener noreferrer">$feedbackReply ↗</a>
       </div>

@@ -20,7 +20,9 @@ No install, account or repository access. The example uses recorded test results
 
 > $codex-flow Review my local changes in parallel. What needs fixing before merge? Cite the evidence and leave files unchanged.
 
-[See why a long line in Click needs no fix](docs/click-review.md) · [Share a first review or a failed setup](https://dominciyue.github.io/codex-flow/#trial)
+**Help test v1.22.** We're looking for 3–5 developers to check one finding against their own code or tests. [Share one decision or where you got stuck](https://dominciyue.github.io/codex-flow/#trial). A sentence is enough. Leave private project details out of the public reply.
+
+[See why a long line in Click needs no fix](docs/click-review.md)
 
 ## Review your changes
 
