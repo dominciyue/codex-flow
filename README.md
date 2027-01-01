@@ -16,7 +16,7 @@ No install, account or repository access. The example uses recorded test results
 
 ## Ask your agent
 
-[Download the Codex Flow skill](https://github.com/dominciyue/codex-flow/releases/download/v1.21.0/codex-flow-skill.zip) or run `codex-flow skill install` after installing the CLI. In Codex, type `$` and choose `codex-flow`. [Project-only setup and other clients](docs/skill.md).
+[Download the Codex Flow skill](https://github.com/dominciyue/codex-flow/releases/download/v1.22.0/codex-flow-skill.zip) or run `codex-flow skill install` after installing the CLI. In Codex, type `$` and choose `codex-flow`. [Project-only setup and other clients](docs/skill.md).
 
 > $codex-flow Review my local changes in parallel. What needs fixing before merge? Cite the evidence and leave files unchanged.
 
@@ -24,10 +24,10 @@ No install, account or repository access. The example uses recorded test results
 
 ## Review your changes
 
-Install [1.21.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.21.0) in a Python virtual environment. From the root of a trusted Git repo with uncommitted changes, run these two commands.
+Install [1.22.0](https://github.com/dominciyue/codex-flow/releases/tag/v1.22.0) in a Python virtual environment. From the root of a trusted Git repo with uncommitted changes, run these two commands.
 
 ```sh
-python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.21.0/codex_flow_workbench-1.21.0-py3-none-any.whl
+python -m pip install https://github.com/dominciyue/codex-flow/releases/download/v1.22.0/codex_flow_workbench-1.22.0-py3-none-any.whl
 codex-flow brief --changed
 ```
 
@@ -43,7 +43,7 @@ Choose a decision and give a reason in the preview, or leave the issue undecided
 
 Try `codex-flow findings --example` anywhere. It replays a sample decision without opening your project.
 
-**From source** · For a **Verify first** issue, open **Recheck brief** in the handoff or run `codex-flow findings F3 --brief` with its current ID. [See what the next reviewer receives](docs/findings.md#recheck-one-finding).
+For a **Verify first** issue, open **Recheck brief** in the handoff or run `codex-flow findings F3 --brief` with its current ID. [See what the next reviewer receives](docs/findings.md#recheck-one-finding).
 
 [![Sample fix list with a release blocker, a missing test, conflicting evidence and a declined change](docs/images/findings.en.png)](docs/findings.md)
 
@@ -104,7 +104,7 @@ Open a project with recorded progress to see [the last activity and a shortcut b
 - **Reloaded while editing?** Choose **Resume draft** in the same tab. Recovery uses browser session storage tied to the running server and plan. Save a copy or export JSON before closing the tab or stopping the server.
 - **Several copies?** Open the plan menu at the top of the board. Saved copies start with a dot (·). Select one and choose **Copy CLI command** to see its next batch from the project folder. [`codex-flow plans`](docs/plans.md) lists all saved plans and their progress.
 - **Looking for a task?** Press **Ctrl+K** or **⌘K** on the board to jump to it.
-- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.21.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
+- **Sharing results?** Choose **Handoff → Export HTML** for a [printable offline page](docs/images/handoff.png). Check notes and history before sending it. [Download a sample HTML file](https://github.com/dominciyue/codex-flow/releases/download/v1.22.0/handoff.en.html) or see [what the export contains](docs/html-report.md).
 
 ## Work from the terminal
 
@@ -167,7 +167,7 @@ To keep a result for later review, add `--save .workbench/review-01.json` to an 
 After checkout and Python setup, add this step to a read-only GitHub Actions job. Replace the path with a plan committed to your repository.
 
 ```yaml
-- uses: dominciyue/codex-flow@v1.21.0
+- uses: dominciyue/codex-flow@v1.22.0
   with:
     plan: plans/review.json
 ```

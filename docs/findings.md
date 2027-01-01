@@ -18,7 +18,7 @@ After saving, **Issues from this receipt** shows each related issue once. **Open
 
 ![Preview with a test citation that refutes a missing-test claim](images/triage.en.png)
 
-One real example is in the [sample handoff](https://github.com/dominciyue/codex-flow/releases/download/v1.21.0/handoff.en.html). A simulated reviewer spotted missing coverage in [one test file](../tests/test_planner.py#L49-L65). A check of the [wider suite](../tests/test_plan_format.py#L103) found the exact assertion elsewhere. The handoff explains why adding a duplicate test would do little good.
+One real example is in the [sample handoff](https://github.com/dominciyue/codex-flow/releases/download/v1.22.0/handoff.en.html). A simulated reviewer spotted missing coverage in [one test file](../tests/test_planner.py#L49-L65). A check of the [wider suite](../tests/test_plan_format.py#L103) found the exact assertion elsewhere. The handoff explains why adding a duplicate test would do little good.
 
 1. [Save a review](receipts.md#record-verified-findings) or finish a task with evidence. In **Review** or **Handoff**, choose **Add finding**.
 2. Pick the completed review, one piece of evidence and a short issue title. Include the location when two symptoms look alike. Choose the impact if the claim is true, then assess whether the citation confirms or refutes it. Leave it uncertain if the check is incomplete.
@@ -60,10 +60,10 @@ Expect one issue, two sources, `basis: conflict`, and a human decision of `verif
 
 ## Recheck one finding
 
-In a source checkout, choose **Recheck brief** on a **Verify first** issue in the handoff. For the example above, run this from the repository root.
+Choose **Recheck brief** on a **Verify first** issue in the handoff. For the example above, run this from the repository root.
 
 ```sh
-python -m workbench findings F3 --brief --revision 7 --plan examples/plan.json --state trial.state.json --lang en
+codex-flow findings F3 --brief --revision 7 --plan examples/plan.json --state trial.state.json --lang en
 ```
 
 The next reviewer gets the claim, your reason if recorded, and only the current citations. Here they need to explain why one trace shows two charges and the other shows one. For incomplete evidence, the brief asks for a minimal example instead. Check the text for sensitive details before sharing. Generating the brief starts no agent and leaves progress untouched.
@@ -96,7 +96,7 @@ Markdown, HTML and the read-only MCP handoff include decisions and reasons. Insp
 
 保存后，「这份回执涉及的问题」会列出关联问题。点「在交接中查看」直接定位到对应证据和决定，切回「结果复核」可以继续处理同一标签页里的草稿。更换问题或证据时，判断会重置为「待证实」，需要重新核对。
 
-**源码版** · 如果问题需要「继续验证」，点「复核简报」即可复制或导出纯文本。也可以运行 `python -m workbench findings F3 --brief --lang zh`，将 F3 换成当前问题编号。简报只带上问题、已记录的复核理由和当前引用。遇到矛盾时要求对照复现条件，证据不足时要求给出最小用例。生成简报不会启动代理或写入进度，分享前请检查是否含有敏感信息。
+如果问题需要「继续验证」，点「复核简报」即可复制或导出纯文本。也可以运行 `codex-flow findings F3 --brief --lang zh`，将 F3 换成当前问题编号。简报只带上问题、已记录的复核理由和当前引用。遇到矛盾时要求对照复现条件，证据不足时要求给出最小用例。生成简报不会启动代理或写入进度，分享前请检查是否含有敏感信息。
 
 `record --triage` 保存后会给出第一项待验证问题的复核命令，其中的 `--revision` 会检查进度是否仍是刚保存的版本。若版本已变，请重新查看问题清单。每次只可选择一个待验证问题，不可与 `--json` 或 `--example` 合用。
 
@@ -104,7 +104,7 @@ Markdown, HTML and the read-only MCP handoff include decisions and reasons. Insp
 
 终端可运行 `codex-flow record --triage --lang zh`。如果有回执，还可用 `codex-flow record review.json --triage --lang zh --handoff review.html` 完成复核并导出同一版本。[查看交互命令说明](receipts.md#在终端登记)。
 
-[示例交接页](https://github.com/dominciyue/codex-flow/releases/download/v1.21.0/handoff.zh-CN.html)里有一个本项目的例子。模拟审查者指出[一个测试文件](../tests/test_planner.py#L49-L65)没有覆盖两个相似目录名。[另一份测试](../tests/test_plan_format.py#L103)已经包含相同断言，维护者据此决定不再重复添加。
+[示例交接页](https://github.com/dominciyue/codex-flow/releases/download/v1.22.0/handoff.zh-CN.html)里有一个本项目的例子。模拟审查者指出[一个测试文件](../tests/test_planner.py#L49-L65)没有覆盖两个相似目录名。[另一份测试](../tests/test_plan_format.py#L103)已经包含相同断言，维护者据此决定不再重复添加。
 
 [在线体验](https://dominciyue.github.io/codex-flow/zh/#case) 或运行 `codex-flow findings --example --lang zh`，对比重开前后的样例。案例使用真实回归测试结果和模拟的审查判断。
 

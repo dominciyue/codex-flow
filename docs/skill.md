@@ -1,6 +1,6 @@
 # Review from your agent
 
-[中文指南](#中文指南) · [Read the skill](../skills/codex-flow/SKILL.md) · [Download the ZIP](https://github.com/dominciyue/codex-flow/releases/download/v1.21.0/codex-flow-skill.zip)
+[中文指南](#中文指南) · [Read the skill](../skills/codex-flow/SKILL.md) · [Download the ZIP](https://github.com/dominciyue/codex-flow/releases/download/v1.22.0/codex-flow-skill.zip)
 
 ## Codex
 
@@ -67,7 +67,7 @@ For maintainers, report counts by client and outcome. Use the first real-project
 
 > $codex-flow 请并行审查当前未提交的改动。哪些问题值得在合并前修复？列出依据，保持文件不变。
 
-也可以[下载独立 Skill](https://github.com/dominciyue/codex-flow/releases/download/v1.21.0/codex-flow-skill.zip)，检查内容后解压到全新的 `.agents/skills/codex-flow/`，确保目录内直接包含 `SKILL.md`。没有安装 CLI 时，可使用宿主提供的 Git 和文件工具进行审查。需要保存计划、记录决定和导出报告时再安装 CLI。宿主控制并行能力与模型用量。
+也可以[下载独立 Skill](https://github.com/dominciyue/codex-flow/releases/download/v1.22.0/codex-flow-skill.zip)，检查内容后解压到全新的 `.agents/skills/codex-flow/`，确保目录内直接包含 `SKILL.md`。没有安装 CLI 时，可使用宿主提供的 Git 和文件工具进行审查。需要保存计划、记录决定和导出报告时再安装 CLI。宿主控制并行能力与模型用量。
 
 `skill check` 只核对文件，无法确认客户端是否已经加载。若内容有变动，安装器会拒绝覆盖。先备份并将旧目录移出扫描路径再安装。卸载时也只需移走这一目录。Claude Code 和 Cursor 可分别添加 `--target claude` 或 `--target cursor`，具体目录见上表。
 
