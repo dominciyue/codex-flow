@@ -17,9 +17,13 @@ _ABSOLUTE = re.compile(
 )
 
 
-def _text(value):
+def redacted_text(value):
     clean = _CONTROLS.sub("", value.replace("\r\n", "\n").replace("\r", "\n"))
-    return escape(_ABSOLUTE.sub("[…]", clean))
+    return _ABSOLUTE.sub("[…]", clean)
+
+
+def _text(value):
+    return escape(redacted_text(value))
 
 
 def _presentation(plan, display):

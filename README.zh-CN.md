@@ -43,6 +43,8 @@ codex-flow brief --changed --lang zh
 
 在任意目录运行 `codex-flow findings --example --lang zh` 即可演练，不会读取项目内容。
 
+**源码版** · 对于需要继续验证的问题，在交接记录中点 **复核简报**，或将 `codex-flow findings F3 --brief --lang zh` 中的 F3 换成当前问题编号。[了解简报包含哪些证据](docs/findings.md#中文指南)。
+
 [![模拟审查示例，涵盖发版前必须修复的问题、缺失测试、冲突证据和无需修改的决定](docs/images/findings.zh-CN.png)](docs/findings.md#中文指南)
 
 ## 在自己的项目里打开看板

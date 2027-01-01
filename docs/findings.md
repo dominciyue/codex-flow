@@ -58,6 +58,18 @@ codex-flow report --format html --out trial.html --lang en --plan examples/plan.
 
 Expect one issue, two sources, `basis: conflict`, and a human decision of `verify`. Use the IDs printed by your own commands in an existing project. With the default project plan and state, omit `--plan` and `--state`.
 
+## Recheck one finding
+
+In a source checkout, choose **Recheck brief** on a **Verify first** issue in the handoff. For the example above, run this from the repository root.
+
+```sh
+python -m workbench findings F3 --brief --revision 7 --plan examples/plan.json --state trial.state.json --lang en
+```
+
+The next reviewer gets the claim, your reason if recorded, and only the current citations. Here they need to explain why one trace shows two charges and the other shows one. For incomplete evidence, the brief asks for a minimal example instead. Check the text for sensitive details before sharing. Generating the brief starts no agent and leaves progress untouched.
+
+After saving a review, `record --triage` suggests a command for the first issue needing verification. Its revision guard rejects stale progress. If a source changes, list current IDs and review the remaining evidence before sharing a new brief. The text-only `--brief` option requires one active **Verify first** ID and cannot be combined with `--json` or `--example`.
+
 ## CLI reference
 
 For new reviews, start with `codex-flow record --triage`. To check saved answers and export the same revision, use `codex-flow record review.json --triage --handoff review.html`. Type an issue ID such as `F5` during preview to include a decision and its reason before saving. [See prompt choices and cancellation](receipts.md#record-in-the-terminal). For additional issues on an already completed review, use the commands below.
@@ -65,7 +77,8 @@ For new reviews, start with `codex-flow record --triage`. To check saved answers
 ```text
 codex-flow finding TASK --impact high|medium|low --signal confirmed|uncertain|refuted [--title TEXT | --issue ID] [--citation N] [--revision R]
 codex-flow decide ID now|later|verify|skip --reason TEXT [--revision R]
-codex-flow findings [ID ...]
+codex-flow findings [ID ...] [--revision R]
+codex-flow findings ID --brief [--revision R]
 codex-flow findings --example
 ```
 
@@ -82,6 +95,10 @@ Markdown, HTML and the read-only MCP handoff include decisions and reasons. Insp
 导入回执后，在「结果复核」勾选「同时登记一个问题」。同一问题可从其他草稿或已存问题中选用标题。选择证据、影响和判断，点「预览验收记录」，先看合并建议和哪些旧决定会失效。每个合并问题默认「暂不决定」。也可以直接选择处理方式，写明理由，随复核记录一起保存。离开预览会清除决定草稿。试用示例只允许预览。
 
 保存后，「这份回执涉及的问题」会列出关联问题。点「在交接中查看」直接定位到对应证据和决定，切回「结果复核」可以继续处理同一标签页里的草稿。更换问题或证据时，判断会重置为「待证实」，需要重新核对。
+
+**源码版** · 如果问题需要「继续验证」，点「复核简报」即可复制或导出纯文本。也可以运行 `python -m workbench findings F3 --brief --lang zh`，将 F3 换成当前问题编号。简报只带上问题、已记录的复核理由和当前引用。遇到矛盾时要求对照复现条件，证据不足时要求给出最小用例。生成简报不会启动代理或写入进度，分享前请检查是否含有敏感信息。
+
+`record --triage` 保存后会给出第一项待验证问题的复核命令，其中的 `--revision` 会检查进度是否仍是刚保存的版本。若版本已变，请重新查看问题清单。每次只可选择一个待验证问题，不可与 `--json` 或 `--example` 合用。
 
 ![验收预览，另一份测试里的断言反驳了缺少测试的说法](images/triage.zh-CN.png)
 

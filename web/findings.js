@@ -76,7 +76,7 @@ window.FlowFindings = (() => {
     };
   }
 
-  function mount(root, { data, t, esc, modal, submit, showReport, compact }) {
+  function mount(root, { data, t, esc, modal, submit, recheck, showReport, compact }) {
     const rows = data.findings;
     if (!rows) return;
     const tasks = data.plan.tasks.filter((task) => data.state.tasks[task.id].status === "done");
@@ -100,7 +100,9 @@ window.FlowFindings = (() => {
         <div><span class="finding-verdict ${r.verdict}">${w[r.verdict]}</span>
         <small>${r.id} · ${w[r.impact]} · ${r.decision ? t("Decided", "已决定") : t("Suggested", "待决定")}</small></div>
         <div><h3>${esc(r.title)}</h3>${details(r)}</div>
-        <div class="actions"><button type="button" data-decide="${r.id}">${r.decision ? t("Revise decision", "改判") : decide}</button>
+        <div class="actions">
+        ${r.verdict === "verify" ? `<button type="button" data-recheck="${r.id}">${t("Recheck brief", "复核简报")}</button>` : ""}
+        <button type="button" data-decide="${r.id}">${r.decision ? t("Revise decision", "改判") : decide}</button>
         <button type="button" data-source="${r.id}">${t("Assess source", "补充或更新来源")}</button></div>
       </article>`).join("")}` : "";
     root.innerHTML = compact
@@ -203,6 +205,8 @@ window.FlowFindings = (() => {
       bind("decide", fd => ({ finding: row.id, ...Object.fromEntries(fd) }));
     }
     root.querySelector("#addFinding").onclick = () => assess(null);
+    for (const button of root.querySelectorAll("[data-recheck]"))
+      button.onclick = () => recheck(button.dataset.recheck);
     for (const button of root.querySelectorAll("[data-decide]"))
       button.onclick = () => choose(rows.find(r => r.id === button.dataset.decide));
     for (const button of root.querySelectorAll("[data-source]"))

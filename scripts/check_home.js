@@ -40,6 +40,9 @@ async (home) => {
         !await page.locator("#case-download").count(), "An overbroad claim passed the checks");
       await fits();
       await page.locator("#case-correct").click();
+      check(!await page.locator("#case-download").count(), "Demo chose a decision for the reader");
+      await fits();
+      await page.locator("#case-skip").click();
       const exportCase = async (name, progress) => {
         const [file] = await Promise.all([
           page.waitForEvent("download"), page.locator("#case-download").click(),
@@ -54,6 +57,7 @@ async (home) => {
           html.includes('id="other"') &&
           (html.match(/class="badge superseded"/g) || []).length === (progress === "2/4" ? 4 : 0),
           "Downloaded handoff disagrees with the review");
+        return html;
       };
       await exportCase("review-complete.html", "4/4");
       check(await page.locator('[data-verdict="skip"]').isVisible(), "Missing no-change decision");
@@ -67,6 +71,24 @@ async (home) => {
       check(await page.locator("#case-correct").isVisible() && !await page.locator("#case-download").count(),
         "Case failed to reset");
       await page.locator("#case-correct").click();
+      const reason = await page.locator("#case-verify span").textContent();
+      await page.locator("#case-verify").click();
+      check((await exportCase("review-complete.html", "4/4")).includes(reason), "Wrong reviewer decision in export");
+      await page.locator(".walk-brief summary").click();
+      await page.locator("#case-copy").click();
+      const brief = await page.evaluate(() => navigator.clipboard.readText());
+      check(brief.includes(reason) && brief.includes("workbench/__main__.py:33-45"), "Incomplete recheck brief");
+      await fits();
+      await page.locator("#case-change").click();
+      await page.locator("#case-skip").click();
+      check(!await page.locator(".walk-brief").count(), "Recheck survived a no-change decision");
+      await page.locator("#case-change").click();
+      await page.locator("#case-verify").click();
+      await page.locator("#reopen").click();
+      const revised = await page.locator(".walk-brief pre").textContent();
+      check(!revised.includes(reason) && !revised.includes("__main__.py") && revised.includes("test_first_run.py"),
+        "Reopened task left stale evidence in the recheck brief");
+      check((await exportCase("review-reopened.html", "2/4")).includes(reason), "Decision history lost on reopen");
       await page.locator("#case-next").click();
       check(page.url().endsWith("#install"),"Missing route to local use");
       check(await page.locator("#download-skill").isVisible(), "Missing standalone skill");

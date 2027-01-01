@@ -57,12 +57,50 @@ window.FlowWalkthrough = (() => {
         hint.textContent = t("The second test contradicts “any”. The path ../tool/.. still fails. Narrow the finding to keep it accurate.",
           "第二条测试就是反例。../tool/.. 仍被拒绝，请缩小结论范围后再交接。");
       });
-      actions.append(accept, button("case-correct", t("Limit it to leading ..", "改为仅限开头的 .."), () => result(false)));
+      actions.append(accept, button("case-correct", t("Limit it to leading ..", "改为仅限开头的 .."), decide));
       panel.replaceChildren(title, claim, checks, hint, actions);
       if (focus) accept.focus({preventScroll:true});
     }
-    function result(reopened) {
-      const state = reopened ? data.reopened : data.accepted;
+    function decide() {
+      const title = node("h3", t("Your decision", "由你决定"));
+      title.tabIndex = -1;
+      const claim = node("p", t("Is rejecting ../tool/.. a regression?", "拒绝 ../tool/.. 算功能回退吗？"), "walk-claim");
+      const evidence = node("p", t("The release notes promise support for leading .. only. The test shows the rejection, but does that warrant a fix?",
+        "更新说明只承诺支持路径开头的 ..。测试证实这条路径仍被拒绝，是否需要修复？"));
+      const choices = node("div", "", "walk-choices");
+      for (const [state, label] of [[data.accepted, t("No change", "无需修改")], [data.verify, t("Verify first", "继续验证")]]) {
+        const {verdict, reason} = state.finding.decision;
+        const action = button("case-" + verdict, "", () => result(false, verdict));
+        action.append(node("strong", label), node("span", reason));
+        choices.append(action);
+      }
+      const actions = node("div", "", "walk-actions");
+      actions.append(button("case-back", t("Review evidence", "返回查看证据"), () => question(true)));
+      panel.replaceChildren(title, claim, evidence, choices, actions);
+      title.focus();
+    }
+    function briefPanel(text) {
+      const details = node("details", "", "walk-brief");
+      const body = node("pre", text);
+      const actions = node("div", "", "walk-actions");
+      const status = node("span");
+      status.setAttribute("role", "status");
+      actions.append(button("case-copy", t("Copy brief", "复制简报"), async () => {
+        try {
+          await navigator.clipboard.writeText(text);
+          status.textContent = t("Copied", "已复制");
+        } catch {
+          if (!body.isConnected || !details.open) return;
+          window.getSelection().selectAllChildren(body);
+          status.textContent = t("Text selected. Copy it manually.", "文本已选中，请手动复制。");
+        }
+      }), status);
+      details.append(node("summary", t("View recheck brief", "查看复核简报")), body, actions);
+      return details;
+    }
+    function result(reopened, verdict) {
+      const state = verdict === "verify" ? (reopened ? data.verifyReopened : data.verify)
+        : (reopened ? data.reopened : data.accepted);
       const title = node("h3", reopened ? t("2/4 complete · Recheck required", "已完成 2/4 · 需要复核")
         : t("4/4 complete · Example handoff", "已完成 4/4 · 示例交接"));
       title.tabIndex = -1;
@@ -95,16 +133,19 @@ window.FlowWalkthrough = (() => {
       });
       actions.append(download, button("reopen",
         reopened ? t("Try again", "重新演练") : t("Reopen implementation", "重开实现审查"),
-        () => reopened ? question(true) : result(true)));
+        () => reopened ? question(true) : result(true, verdict)));
+      if (!reopened) actions.append(button("case-change", t("Change decision", "改判"), decide));
       if (next) actions.append(button("case-next", next.label, next.run));
       const finding = state.finding;
       const decision = node("p", finding.decision
-        ? t("No code change · ", "无需改代码 · ") + finding.decision.reason
+        ? (verdict === "verify" ? t("Verify first · ", "继续验证 · ") : t("No code change · ", "无需改代码 · ")) + finding.decision.reason
         : t("Verify first · The earlier decision expired. Check the implementation before changing how ../tool/.. works.",
           "继续验证 · 此前的决定已失效，先核实实现，再判断是否需要放行 ../tool/..。"), "walk-explain");
       decision.dataset.verdict = finding.verdict;
-      panel.replaceChildren(title, conclusion, rows, decision, actions);
-      title.focus({preventScroll:true});
+      panel.replaceChildren(title, conclusion, rows, decision);
+      if (state.brief) panel.append(briefPanel(state.brief));
+      panel.append(actions);
+      title.focus();
     }
     question(false);
   }

@@ -21,6 +21,7 @@ from . import (
     catalog,
     core,
     findings,
+    recheck,
     state,
     planner,
     schedule_report,
@@ -312,6 +313,7 @@ class Project:
                 "html-report",
                 "action",
                 "briefs",
+                "verification-brief",
                 "bundle",
                 "review",
                 "review-example",
@@ -330,6 +332,12 @@ class Project:
                     return {"html": htmlreport.render(plan, s, lang, display=display)}
                 if op == "briefs":
                     return {"briefs": bundle.preview(plan, s, language=lang, display=display)}
+                if op == "verification-brief":
+                    return {
+                        "text": recheck.brief(
+                            s, data.get("finding"), core.locale_for(plan, lang)
+                        )
+                    }
                 if op == "bundle":
                     return bundle.build(plan, s, language=lang, display=display)
                 if op in ("review", "review-example"):

@@ -60,6 +60,36 @@
 .walk-checks b { font-weight: 600; }
 .walk-checks [data-status]:not([data-status="done"]) b { color: var(--walk-accent); }
 .walk-actions { margin-top: 16px; }
+.walk-choices { display: grid; margin-top: 14px; }
+.walk-choices button {
+  display: grid;
+  grid-template-columns: minmax(100px, 22%) 1fr;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 15px 8px;
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  white-space: normal;
+  color: inherit;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  cursor: pointer;
+}
+.walk-choices strong, .walk-brief summary { color: var(--walk-accent); }
+.walk-choices button:hover strong { text-decoration: underline; text-underline-offset: 4px; }
+.walk-brief { padding: 12px 0; border-block: 1px solid var(--line); font-size: 14px; }
+.walk-brief summary { cursor: pointer; font-weight: 600; }
+.walk-brief pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 12px 0;
+  font: 12px/1.65 var(--mono, monospace);
+  color: inherit;
+  background: transparent;
+}
 .walk-actions button {
   display: inline-flex;
   justify-content: center;
@@ -90,5 +120,6 @@
   .walk-checks > div > :last-child { grid-area: 1/2/3/3; align-self: center; max-width: 155px; }
   .walk-checks a { font-size: 11px; }
   .walk-actions button { flex-grow: 1; }
+  .walk-choices button { grid-template-columns: 1fr; }
   .walk-panel p.walk-claim { font-size: 15px; }
 }

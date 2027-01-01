@@ -21,6 +21,18 @@ class DemoSiteTests(unittest.TestCase):
             self.assertLess(html.index('id="case"'), html.index('id="workflow"'))
             self.assertIn('class="primary" href="#case"', html)
             self.assertEqual(case["commit"][:7], "7e95c03")
+            self.assertNotIn("brief", case["accepted"])
+            verify = case["verify"]
+            reason = verify["finding"]["decision"]["reason"]
+            self.assertIn(reason, verify["html"])
+            self.assertIn(reason, verify["brief"])
+            self.assertIn("workbench/__main__.py:33-45", verify["brief"])
+            revised = case["verifyReopened"]
+            self.assertEqual(revised["finding"], case["reopened"]["finding"])
+            self.assertIn(reason, revised["html"])
+            self.assertNotIn(reason, revised["brief"])
+            self.assertNotIn("__main__.py", revised["brief"])
+            self.assertIn("tests/test_first_run.py:183-224", revised["brief"])
             for stage, count in (("accepted", 4), ("reopened", 2)):
                 report = case[stage]["html"]
                 self.assertIn(f"<strong>{count}/4</strong>", report)

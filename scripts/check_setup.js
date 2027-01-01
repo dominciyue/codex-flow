@@ -10,6 +10,7 @@ async (page) => {
   await page.locator("#case-accept").click();
   check(!await page.locator("#case-download").count(), "Unverified answer enabled export");
   await page.locator("#case-correct").click();
+  await page.locator("#case-verify").click();
   await page.locator("#reopen").click();
   check((await page.locator("#practiceReview h3").textContent()).includes("2/4"), "Wrong practice status");
   await page.locator("#case-next").click();
@@ -19,6 +20,7 @@ async (page) => {
   await setup.filter({hasText: "预览当前项目"}).waitFor();
   await practice.click();
   await page.locator("#case-correct").filter({hasText:"仅限开头"}).click();
+  await page.locator("#case-skip").click();
   check((await page.locator("#practiceReview h3").textContent()).includes("4/4"), "Demo retained a previous run");
   await page.keyboard.press("Escape");
   await page.route("**/api/setup-preview", route => route.abort(), {times: 1});

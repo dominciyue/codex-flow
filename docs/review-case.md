@@ -17,9 +17,9 @@ saved records. It does not measure elapsed time, model quality or token use.
 
 [![Two different paths and the scope of the release note](images/first-review.en.png)](https://dominciyue.github.io/codex-flow/#case)
 
-**Start in the [browser exercise](https://dominciyue.github.io/codex-flow/#case)** or choose **Try a 1-minute review** on the local demo board. Compare the two paths and the release note. If you approve an overbroad claim, the exercise points to the counterexample. Correct the claim, download the 4/4 handoff, then choose **Reopen implementation** and download the 2/4 handoff. Open both offline and compare the history.
+**Start in the [browser exercise](https://dominciyue.github.io/codex-flow/#case)**. Compare the two paths and the release note. Correct the claim and choose **No change** to keep the existing restriction or **Verify first** to compare behavior across revisions. The second option gives you a recheck brief to inspect and copy.
 
-The browser also demonstrates a [review decision](findings.md). The reviewer keeps the restriction on `../tool/..`. Reopening the implementation retires that decision and the remaining sources leave the question open. Try `codex-flow findings --example` to see both versions.
+Download the 4/4 handoff, choose **Reopen implementation**, then download the 2/4 handoff. The old decision stays in the history. Only the test and release note remain in the new brief. The CLI replay `codex-flow findings --example` follows the no-change branch.
 
 This exercise uses a simulated claim and prewritten findings. It reads no project files and runs no tests or agents in your browser. The state transitions and HTML renderer are the same ones used for a local review. The command below reruns the two historical revisions, checks the source ranges and compares the exercise statuses to the CLI.
 
@@ -61,11 +61,11 @@ infer from a source edit that a review needs reopening.
 
 [![相邻项目路径、反例和更新说明](images/first-review.zh-CN.png)](https://dominciyue.github.io/codex-flow/zh/#case)
 
-[打开一分钟复核](https://dominciyue.github.io/codex-flow/zh/#case)，或在本地示例看板点击「一分钟复核」。对照两条路径和更新说明作出判断。如果结论范围过宽，演练会给出反例。修正结论后下载 4/4 的交接页，再点「重开实现审查」，下载 2/4 的交接页。离线打开两份文件，展开事件记录，比较哪两项验收已失效。
+[打开一分钟复核](https://dominciyue.github.io/codex-flow/zh/#case)，对照两条路径和更新说明判断结论范围。修正结论后，选「无需修改」保留当前限制，或选「继续验证」查看并复制复核简报，对比修复前后的表现。
 
 演练使用模拟的代理结论和预先写好的审查记录，复用本地版的任务状态逻辑和 HTML 导出器。网页不会读取你的项目、启动模型或现场执行测试。下方脚本会运行两个历史版本，检查引用范围，并比对演练与命令行的任务状态。
 
-演练中的审查者选择保留对 `../tool/..` 的限制。重开实现后，这项决定失效，剩余来源只够支持「继续验证」。运行 `codex-flow findings --example --lang zh` 可查看两次判断及其依据。[查看判断规则](findings.md#中文指南)。
+下载 4/4 的交接页，再点「重开实现审查」，下载 2/4 的交接页。此前的决定仍可在历史中查看，新简报只引用仍然有效的测试和更新说明。运行 `codex-flow findings --example --lang zh` 可以回放「无需修改」这条路径。[查看判断规则](findings.md#中文指南)。
 
 把工具解压到下载目录后，用户想用 `--root "../../审查 project"` 预览相邻项目。修复前，即使目录存在，预览也会以退出码 2 失败。修复后只展开路径开头的 `..`，预览返回 0，准确列出目标项目的两个文件。两次预览都没有创建计划。
 

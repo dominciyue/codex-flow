@@ -1,7 +1,7 @@
 """An in-memory review of the sibling-project fix, shared by the board and website."""
 
 from . import findings as triage
-from . import htmlreport, state
+from . import htmlreport, recheck, state
 
 BEFORE = "10ce7663739a2a5758cb56fde5376286488465da"
 FIX = "7e95c03f571b9cf2e2ad7e20a6c741f19259a37e"
@@ -120,38 +120,54 @@ def example(language="en"):
                 citation=1,
             ),
         )
-    saved = triage.append(
-        saved,
-        "decide",
-        dict(
-            finding=triage.current(saved)[0]["id"],
-            verdict="skip",
-            reason=tr(
-                "Keep the restriction on ../tool/.. because only leading parent steps are in scope.",
-                "保留对 ../tool/.. 的限制。此次修复只处理开头的上级目录。",
-            ),
-        ),
-    )
-    reopened = state.transition(
-        plan,
-        saved,
-        "source-1",
-        "reopen",
+    fid = triage.current(saved)[0]["id"]
+
+    def decide(verdict, reason):
+        return triage.append(saved, "decide", dict(finding=fid, verdict=verdict, reason=reason))
+
+    accepted = decide(
+        "skip",
         tr(
-            "Recheck path handling before relying on the summary.",
-            "请先复核路径处理，再使用汇总结论。",
+            "Keep the restriction on ../tool/.. because only leading parent steps are in scope.",
+            "保留对 ../tool/.. 的限制。此次修复只处理开头的上级目录。",
         ),
     )
+    verify = decide(
+        "verify",
+        tr(
+            "Compare ../tool/.. before and after the fix to check whether an existing behavior changed.",
+            "对比修复前后 ../tool/.. 的结果，确认已有行为是否改变。",
+        ),
+    )
+
+    def reopen(snapshot):
+        return state.transition(
+            plan,
+            snapshot,
+            "source-1",
+            "reopen",
+            tr(
+                "Recheck path handling before relying on the summary.",
+                "请先复核路径处理，再使用汇总结论。",
+            ),
+        )
 
     def outcome(snapshot):
         # Use illustrated step numbers instead of inventing review timestamps.
         for index, event in enumerate(snapshot["history"], 1):
             event["at"] = tr(f"Step {index}", f"第 {index} 步")
-        return dict(
+        finding = triage.current(snapshot)[0]
+        result = dict(
             statuses=state.statuses(plan, snapshot),
-            finding=triage.current(snapshot)[0],
+            finding=finding,
             html=htmlreport.render(plan, snapshot, language),
         )
+        if finding["verdict"] == "verify":
+            context = tr("Practice only · Codex Flow", "仅供演练 · Codex Flow")
+            result["brief"] = f"{context} {BEFORE} → {FIX}\n\n" + recheck.brief(
+                snapshot, fid, language
+            )
+        return result
 
     return dict(
         commit=FIX,
@@ -160,6 +176,8 @@ def example(language="en"):
         sources=sources,
         titles={task["id"]: task["title"] for task in tasks},
         summary=findings["synthesis"][0],
-        accepted=outcome(saved),
-        reopened=outcome(reopened),
+        accepted=outcome(accepted),
+        reopened=outcome(reopen(accepted)),
+        verify=outcome(verify),
+        verifyReopened=outcome(reopen(verify)),
     )

@@ -25,6 +25,7 @@ from . import (
     htmlreport,
     graph,
     findings,
+    recheck,
     receipts,
     bundle,
     capacity,
@@ -204,6 +205,12 @@ def parser():
         "Show the prioritized fix list and findings needing verification or no change",
     )
     queue.add_argument("ids", metavar="ID", nargs="*", help="Show only these current findings")
+    queue.add_argument(
+        "--brief",
+        action="store_true",
+        help="Prepare a read-only verification brief for one ‘Verify first’ ID",
+    )
+    queue.add_argument("--revision", type=int, help="Require this progress revision")
     queue.add_argument(
         "--example",
         action="store_true",
@@ -420,11 +427,17 @@ def main(argv=None):
         return 0 if result["ok"] else 1
     if a.cmd == "dispatch" and a.save and not a.execute:
         raise ValueError("--save requires --execute. Preview never writes a receipt.")
+    if a.cmd == "findings" and a.brief and (a.example or a.json or len(a.ids) != 1):
+        raise ValueError(
+            "Use findings ID --brief without --json or --example. 复核简报仅支持一个当前问题编号。"
+        )
     if a.cmd == "findings" and a.example:
         from .walkthrough import example
 
         if a.ids:
             raise ValueError("Use --example without finding IDs.")
+        if a.revision is not None:
+            raise ValueError("Use --example without --revision.")
         if a.plan or a.state:
             raise ValueError("Use --example without --plan or --state.")
         demo = example(a.language or "en")
@@ -583,7 +596,7 @@ def main(argv=None):
         path = a.state or core.default_state(a.plan, a.root)
         s = state.load(path, plan)
         if (
-            a.cmd in ("finding", "decide", "report")
+            a.cmd in ("finding", "decide", "findings", "report")
             and a.revision is not None
             and a.revision != s["revision"]
         ):
@@ -657,6 +670,9 @@ def main(argv=None):
                 output_file.write(archive)
             output(str(a.out))
         elif a.cmd in ("finding", "decide", "findings"):
+            if a.cmd == "findings" and a.brief:
+                output(recheck.brief(s, a.ids[0], core.locale_for(plan, a.language)))
+                return 0
             if a.cmd != "findings":
                 if a.cmd == "finding":
                     if a.id not in s["tasks"]:

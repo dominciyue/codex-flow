@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Turn a **Verify first** finding into a [read-only recheck brief](docs/findings.md#recheck-one-finding). Open it from the handoff or run `codex-flow findings F3 --brief` with a current ID. After triage, the terminal suggests a command pinned to the saved revision.
+- [Try the real path regression](https://dominciyue.github.io/codex-flow/#case). Choose whether to keep the restriction or ask for another check, then reopen the review and compare the remaining evidence.
+
 ## 1.21.0
 
 - [Decide during review](docs/findings.md). In the board preview or at the `record --triage` prompt, choose a decision for a merged issue and give a reason. Save once to include it in the first handoff. Leaving it undecided preserves the existing workflow.

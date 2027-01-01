@@ -402,7 +402,7 @@ function markOutdatedBrief() {
   controls.disabled = true;
   $("#briefWarning").hidden = false;
 }
-function showBriefs(items, batch) {
+function showBriefs(items, batch, finding = null) {
   const multiple = items.length > 1;
   preview = items.map((item) => item.text).join("\n\n---\n\n");
   const picker = multiple
@@ -416,13 +416,15 @@ function showBriefs(items, batch) {
   const save = multiple ? t("Export all", "导出全部") : t("Export brief", "导出简报");
   const copyLabel = multiple ? t("Copy all", "复制全部") : t("Copy brief", "复制简报");
   modal(
-    t("Task briefs · ", "任务简报 · ") + count(items.length, "task", "项"),
+    finding ? t("Recheck brief · ", "复核简报 · ") + finding
+      : t("Task briefs · ", "任务简报 · ") + count(items.length, "task", "项"),
     `<div id="briefWarning" class="flow-notice" role="alert" hidden>
       <strong>${t("Progress changed. Refresh before sharing this brief.", "进度已变化，请刷新后再分发简报。")}</strong>
       ${btn("sync", t("Refresh status", "刷新状态"), "refresh")}
     </div>
     <fieldset id="briefControls" aria-labelledby="dialogTitle">
     ${picker}<pre id="briefText" tabindex="0"></pre>
+    ${finding ? `<p class="handoff-reminder">${t("Check the quoted evidence for private details before sharing. No agent has been started.", "分享前请检查引文是否含有敏感信息。尚未启动代理。")}</p>` : ""}
     ${batch ? `<p class="handoff-reminder">${t("Check paths and prior evidence. Share only the brief each person needs.", "核对路径和上游证据，只向每位协作者发送其所需的简报。")}</p>` : ""}
     <div class="actions">
       ${batch ? btn("bundle", t("Download ZIP", "下载 ZIP"), "down") : ""}
@@ -432,6 +434,7 @@ function showBriefs(items, batch) {
   );
   markOutdatedBrief();
   const body = $("#briefText");
+  if (finding) body.dataset.recheckId = finding;
   body.textContent = items[0].text;
   if (!multiple) return;
   const pickerElement = $("#briefTask"),
@@ -1272,6 +1275,23 @@ function mountFindings() {
   const showReport = () => action("page", "report").catch(error);
   window.FlowFindings.mount($("#findingTools"), {
     data, t, esc, modal, showReport, compact: page === "review",
+    async recheck(finding) {
+      if (snapshot !== data || outdated) {
+        error(Error(t("Progress changed. Refresh the board.", "进度已变化，请刷新看板。")));
+        return;
+      }
+      modal(t("Recheck brief", "复核简报"), `<p id="recheckLoading" role="status">${t("Checking sources…", "正在核对来源…")}</p>`);
+      const loading = $("#recheckLoading");
+      const current = () => loading.isConnected && $("#modal").open && data === snapshot;
+      try {
+        const { text } = await api("verification-brief", { ...snapshotFields(), finding });
+        if (current()) showBriefs([{ id: finding, text }], false, finding);
+      } catch (err) {
+        if (!current()) return;
+        loading.remove();
+        error(err);
+      }
+    },
     async submit(op, fields) {
       if (snapshot !== data || outdated) {
         error(Error(t("Progress changed. Refresh the board.", "进度已变化，请刷新看板。")));
@@ -1708,7 +1728,10 @@ async function action(act, val) {
       act === "briefs",
     );
   }
-  if (act === "saveBrief") download(preview, "brief.md");
+  if (act === "saveBrief") {
+    const id = $("#briefText")?.dataset.recheckId;
+    download(preview, id ? `recheck-${id}.txt` : "brief.md");
+  }
   if (act === "bundle") {
     const snapshot = data;
     const controls = $("#briefControls");

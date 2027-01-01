@@ -183,6 +183,7 @@ class RecordCliTests(unittest.TestCase):
         self.assertIn("请选择上方列出的问题编号", out)
         self.assertIn("不超过 500", out)
         self.assertIn("已记录决定 · F5", out)
+        self.assertNotIn("--brief", out)
         self.assertIn("人工决定 · 无需修改 · " + reason, out)
         saved = state.load(self.path, self.plan)
         self.assertEqual(saved["revision"], 7)
@@ -266,6 +267,7 @@ class RecordCliTests(unittest.TestCase):
         self.assertIn("Unknown code", out)
         self.assertIn("Using @1 · Duplicate payment", out)
         self.assertIn("codex-flow findings F5", out)
+        self.assertIn("codex-flow findings F5 --brief --revision 6", out)
         (issue,) = findings.current(state.load(self.path, self.plan))
         self.assertEqual(issue["basis"], "conflict")
         self.assertEqual(

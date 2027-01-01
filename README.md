@@ -43,6 +43,8 @@ Choose a decision and give a reason in the preview, or leave the issue undecided
 
 Try `codex-flow findings --example` anywhere. It replays a sample decision without opening your project.
 
+**From source** · For a **Verify first** issue, open **Recheck brief** in the handoff or run `codex-flow findings F3 --brief` with its current ID. [See what the next reviewer receives](docs/findings.md#recheck-one-finding).
+
 [![Sample fix list with a release blocker, a missing test, conflicting evidence and a declined change](docs/images/findings.en.png)](docs/findings.md)
 
 ## Open a board in your project

@@ -522,6 +522,13 @@ def collect(
             "·",
             follow_up("findings " + " ".join(issue["id"] for issue in changed)),
         )
+        pending = next((issue for issue in changed if issue["verdict"] == "verify"), None)
+        if pending:
+            print(
+                tr("Prepare a recheck brief", "生成复核简报"),
+                "·",
+                follow_up(f"findings {pending['id']} --brief --revision {saved['revision']}"),
+            )
     elif not triage and handoff is None:
         print(
             tr(

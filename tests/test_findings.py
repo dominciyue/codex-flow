@@ -90,6 +90,78 @@ class FindingsTests(unittest.TestCase):
             )
         return captured.getvalue()
 
+    def test_recheck_matches_board_uses_only_active_citations_and_never_writes(self):
+        self.save(self.first, self.second)
+        self.add()
+        self.add(task="sample", signal="refuted")
+        saved = self.choose("F5", "verify", 'Check "edge" inputs')["state"]
+        original = self.path.read_bytes()
+        options = self.project.handle("revision", {})
+        for lang in ("en", "zh"):
+            text = self.cli(
+                "findings", "F5", "--brief", "--lang", lang, "--revision", "7"
+            ).strip()
+            board = self.project.handle(
+                "verification-brief", dict(options, finding="F5", language=lang)
+            )
+            self.assertEqual(text, board["text"])
+            self.assertIn("Conflicting evidence" if lang == "en" else "证据冲突", text)
+            self.assertIn("main.py:1", text)
+            self.assertIn("tests.py:8", text)
+            self.assertIn(r"Check \"edge\" inputs", text)
+            self.assertNotIn("exit 2", text)
+            self.assertNotIn(self.first["note"], text)
+        self.assertEqual(original, self.path.read_bytes())
+        updated = state.transition(self.plan, saved, "map", "reopen", "Recheck code")
+        state.save(self.path, self.plan, updated, saved["revision"])
+        with self.assertRaises(ValueError):
+            self.project.handle("verification-brief", dict(options, finding="F5"))
+        self.add(task="sample", signal="uncertain")
+        brief = self.cli("findings", "F5", "--brief", "--lang", "en")
+        self.assertIn("tests.py:8", brief)
+        self.assertNotIn("main.py:1", brief)
+        self.assertNotIn("edge", brief)
+
+    def test_recheck_rejects_stale_or_ambiguous_requests(self):
+        self.save()
+        self.add(signal="uncertain")
+        original = self.path.read_bytes()
+        for args in (
+            [],
+            ["F3", "F3"],
+            ["F3", "--json"],
+            ["F3", "--example"],
+            ["F9"],
+            ["F3", "--revision", "2"],
+        ):
+            with self.subTest(args=args), self.assertRaises(ValueError):
+                self.cli("findings", *args, "--brief")
+        for changes in (
+            {"finding": []},
+            {"revision": True},
+            {"fingerprint": "other"},
+            {"finding": None},
+        ):
+            fields = dict(self.project.handle("revision", {}), finding="F3")
+            fields.update(changes)
+            with self.assertRaises(ValueError):
+                self.project.handle("verification-brief", fields)
+        with self.assertRaises(ValueError):
+            self.project.handle("verification-brief", {"finding": "F3"})
+        self.assertEqual(original, self.path.read_bytes())
+        self.choose("F3")
+        with self.assertRaisesRegex(ValueError, "Verify first"):
+            self.cli("findings", "F3", "--brief")
+
+    def test_recheck_redacts_local_paths_in_every_quoted_field(self):
+        self.save(dict(self.first, evidence=[r"src/a.py:8 C:\private\log"]))
+        self.add("Unexpected result /home/private/example")
+        self.choose("F3", "verify", "See https://private.example/path")
+        brief = self.cli("findings", "F3", "--brief", "--lang", "en")
+        self.assertIn("src/a.py:8", brief)
+        self.assertNotIn("private", brief)
+        self.assertEqual(brief.count("[…]"), 3)
+
     def test_multiple_issues_ranked_independently_and_evidence_selected(self):
         initial = self.save()
         self.add("Missing coverage", impact="medium")
